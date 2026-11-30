@@ -20,12 +20,14 @@
 
 export const TEST_ENVIRONMENT_INTEGRATION_SPECS = [
   './test/specs/integration/seeded-organisation.integration.js',
-  './test/specs/integration/accreditation-workflow.integration.js'
+  './test/specs/integration/accreditation-workflow.integration.js',
+  './test/specs/integration/ra-460-sign-out.integration.js'
 ]
 
 export const ONE_LOGIN_INTEGRATION_SPECS = [
   './test/specs/integration/reaccreditation-2027.integration.js',
-  './test/specs/integration/case-management-query-2027.integration.js'
+  './test/specs/integration/case-management-query-2027.integration.js',
+  './test/specs/integration/ra-460-sign-out.integration.js'
 ]
 
 /**
