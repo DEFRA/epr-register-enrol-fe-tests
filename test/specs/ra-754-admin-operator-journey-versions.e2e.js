@@ -54,6 +54,8 @@ import { nonAdminApiClient } from '../config.js'
  */
 describe('RA-754: Operator journey versions on the admin API @docker-only', () => {
   const OBJECT_ID = /^[0-9a-f]{24}$/
+  // The list's dates: text, to the millisecond.
+  const ISO_MILLIS = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/
   // A current version's validTo, as stored.
   const OPEN_ENDED = '9999-12-31T23:59:59.999Z'
 
@@ -171,8 +173,8 @@ describe('RA-754: Operator journey versions on the admin API @docker-only', () =
           expect(item).toEqual({
             id: expect.stringMatching(OBJECT_ID),
             version: expect.any(Number),
-            validFrom: expect.stringMatching(/^\d{4}-\d{2}-\d{2}T/),
-            validTo: expect.stringMatching(/^\d{4}-\d{2}-\d{2}T/),
+            validFrom: expect.stringMatching(ISO_MILLIS),
+            validTo: expect.stringMatching(ISO_MILLIS),
             isCurrent: expect.any(Boolean),
             status: expect.any(String),
             lastChange: expect.objectContaining({
@@ -323,7 +325,7 @@ describe('RA-754: Operator journey versions on the admin API @docker-only', () =
           `/admin/operator-journey/${type}/${records[type]}/versions`,
           { method: 'POST' }
         )
-        expect(response.status).toBe(405)
+        expectProblem(response, 405, 'method_not_allowed')
       })
     })
   }
