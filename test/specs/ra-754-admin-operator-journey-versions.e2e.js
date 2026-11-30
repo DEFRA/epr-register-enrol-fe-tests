@@ -1,4 +1,4 @@
-import { randomBytes } from 'node:crypto'
+import { randomBytes, randomUUID } from 'node:crypto'
 
 import { browser, expect } from '@wdio/globals'
 import LoginPage from 'page-objects/login.page'
@@ -9,10 +9,8 @@ import {
 } from '../helpers/case-management.js'
 import { skipDockerOnlyOnDeployedEnvironment } from '../helpers/docker-only.js'
 import { disposableYear } from '../helpers/disposable-year.js'
-import {
-  openApplicationForYear,
-  submitApplicationForYear
-} from '../helpers/accreditation-journey.js'
+import { submitApplicationForYear } from '../helpers/accreditation-journey.js'
+import { createOrsWithInterimSite } from '../helpers/interim-site-journey.js'
 import {
   expectProblem,
   getAdminApi,
@@ -45,12 +43,12 @@ import { nonAdminApiClient } from '../config.js'
  * is missing, a malformed id and a caller that is not the admin service
  * client each get the answer the contract promises.
  *
- * Each record is one this spec's own run-unique disposableYear()
- * applications wrote, found through the RA-753 search, so records other specs
- * write in parallel cannot change what it reads. Organisation 50003 (Delta
- * Green Ltd, Plastic) and 50006 (Glass exporter) are shared with other
- * specs, as are their registrations, so for those it asserts only what holds
- * whatever else those specs write.
+ * Each record is one this spec wrote itself, found through the RA-753 search:
+ * an application of a run-unique disposableYear() and the accreditation its
+ * approval created, and an overseas site with a run-unique name. Organisation
+ * 50003 (Delta Green Ltd, Plastic) and the interim site test organisation are
+ * shared with other specs, as is the registration of the first, so for that
+ * registration it asserts only what holds whatever else those specs write.
  */
 describe('RA-754: Operator journey versions on the admin API @docker-only', () => {
   const OBJECT_ID = /^[0-9a-f]{24}$/
@@ -65,6 +63,19 @@ describe('RA-754: Operator journey versions on the admin API @docker-only', () =
   // An application with several versions: opened, saved, submitted and then
   // approved by case management.
   let application
+
+  // What this stack's real flows leave each type with. The oldest version of
+  // an accreditation is the one the approval wrote; of a registration or an
+  // overseas site, the one that added it; a registration has also been
+  // refreshed from ReEx since, so has a second; the interim site added to the
+  // overseas site is its second. An approval leaves an accreditation at the
+  // one version, and no flow this suite drives gives it another.
+  const SEEDED = {
+    accreditations: { oldestReason: 'ApplicationApproved', minVersions: 1 },
+    'accreditation-applications': { minVersions: 2 },
+    registrations: { oldestReason: 'ReExImport', minVersions: 2 },
+    'overseas-sites': { oldestReason: 'SiteProposed', minVersions: 2 }
+  }
 
   // A well-formed id that no record has.
   const unknownId = () => randomBytes(12).toString('hex')
@@ -117,29 +128,30 @@ describe('RA-754: Operator journey versions on the admin API @docker-only', () =
     expect(registrations.status).toBe(200)
     expect(registrations.body.totalItems).toBe(1)
 
-    // Glass exporter (organisation 50006): opening a year's application seeds
-    // its registration's overseas sites from the ReEx stub.
-    const exporterYear = disposableYear()
+    // An overseas reprocessing site an operator adds to an application and
+    // then adds an interim site to: a version for each. The application is
+    // the interim site test organisation's, shared with other specs, so the
+    // site is found by its run-unique name among its registration's, which
+    // the search lists most recently changed first.
+    const orsName = `RA-754 ORS ${randomUUID()}`
     await OperatorPage.open()
-    await OperatorPage.navigateToExporterAccreditationGlass()
-    await openApplicationForYear(exporterYear)
-    const exporterApplication = await searchOperatorJourney(
+    const { applicationId: orsApplicationId } = await createOrsWithInterimSite({
+      orsName,
+      interimSiteName: `RA-754 interim ${randomUUID()}`
+    })
+    const orsApplication = await searchOperatorJourney(
       'accreditation-applications',
-      { year: exporterYear }
+      { q: orsApplicationId, searchFields: 'id' }
     )
-    expect(exporterApplication.status).toBe(200)
-    expect(exporterApplication.body.totalItems).toBe(1)
-    const { registrationId, registrationNumber } =
-      exporterApplication.body.items[0]
+    expect(orsApplication.status).toBe(200)
+    expect(orsApplication.body.totalItems).toBe(1)
     const sites = await searchOperatorJourney('overseas-sites', {
-      q: registrationNumber,
+      q: orsApplication.body.items[0].registrationNumber,
       searchFields: 'registrationNumber',
       limit: 100
     })
     expect(sites.status).toBe(200)
-    const site = sites.body.items.find(
-      (each) => each.registrationId === registrationId
-    )
+    const site = sites.body.items.find((each) => each.siteName === orsName)
     expect(site).toBeDefined()
 
     records = {
@@ -166,7 +178,14 @@ describe('RA-754: Operator journey versions on the admin API @docker-only', () =
       it('lists every version, newest first, with exactly one current, and the total (AC07, AC08)', () => {
         expect(versions.contentType).toContain('application/json')
         expect(versions.body.entityId).toBe(records[type])
-        expect(versions.body.items.length).toBeGreaterThanOrEqual(1)
+        expect(versions.body.items.length).toBeGreaterThanOrEqual(
+          SEEDED[type].minVersions
+        )
+        if (SEEDED[type].oldestReason) {
+          expect(versions.body.items.at(-1).lastChange.reason).toBe(
+            SEEDED[type].oldestReason
+          )
+        }
         expect(versions.body.totalVersions).toBe(versions.body.items.length)
 
         for (const item of versions.body.items) {
