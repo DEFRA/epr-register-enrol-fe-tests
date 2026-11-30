@@ -277,7 +277,7 @@ describe('RA-739: an add-ORS change request reaches case management @monorepo', 
         'Application summary',
         'Accreditation summary',
         // RA-770: counts every site in the submission (two here).
-        'Related applications (2)',
+        'Related change applications (2)',
         'Application history'
       ])
     })
