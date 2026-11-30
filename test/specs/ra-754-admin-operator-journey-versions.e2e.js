@@ -174,10 +174,12 @@ describe('RA-754: Operator journey versions on the admin API @docker-only', () =
             validFrom: expect.stringMatching(/^\d{4}-\d{2}-\d{2}T/),
             validTo: expect.stringMatching(/^\d{4}-\d{2}-\d{2}T/),
             isCurrent: expect.any(Boolean),
+            status: expect.any(String),
             lastChange: expect.objectContaining({
               reason: expect.any(String)
             })
           })
+          expect(item.status).not.toBe('')
           expect(item.lastChange.reason).not.toBe('')
         }
 
@@ -205,6 +207,7 @@ describe('RA-754: Operator journey versions on the admin API @docker-only', () =
           expect(document.body._id).toEqual({ $oid: item.id })
           expect(document.body.entityId).toEqual({ $oid: records[type] })
           expect(document.body.version).toBe(item.version)
+          expect(document.body.status).toBe(item.status)
         }
       })
 
@@ -345,8 +348,10 @@ describe('RA-754: Operator journey versions on the admin API @docker-only', () =
           getOperatorJourneyRecord('accreditation-applications', item.id)
         )
       )
-      expect(read[0].body.status).toBe('Approved')
-      expect(read[1].body.status).not.toBe('Approved')
+      expect(current.status).toBe('Approved')
+      expect(earlier.at(-1).status).not.toBe('Approved')
+      expect(read[0].body.status).toBe(current.status)
+      expect(read[1].body.status).toBe(earlier.at(-1).status)
     })
   })
 
