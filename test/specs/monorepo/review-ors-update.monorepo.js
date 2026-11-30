@@ -315,14 +315,14 @@ describe('RA-782: an ORS update reviewed, approved and refused in case managemen
         state: WORK_ITEM_STATES.notStarted,
         submissionReference: submission,
         site: `${ORS.a.siteName} (${ORS.a.orsId})`,
-        requestType: 'Request type: Accreditation: ORS update'
+        requestType: 'Request type: Update approved ORS'
       })
     )
     expect(cCard).toEqual(
       expect.objectContaining({
         reference: progress.c.applicationReference,
         submissionReference: submission,
-        requestType: 'Request type: Accreditation: add registered ORS'
+        requestType: 'Request type: Add registered ORS to accreditation'
       })
     )
 

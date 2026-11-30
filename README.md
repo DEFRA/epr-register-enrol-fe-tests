@@ -69,7 +69,7 @@ run in CI, and no other config picks them up.
   overseas reprocessing sites to org 50019's accreditation and submits the
   request; case management raises one application per site, each with its
   own `IYC-ORS-…` reference and the shared `SUB-…` reference, listed as
-  "New ORS accreditation" with "(2 requests)" under the "In-year change"
+  "Add registered ORS to accreditation" with "(2 requests)" under the "In-year change"
   application type; the operator's change request shows each site's own
   reference. The monorepo's operator backend has
   `AccreditationChanges__SubmitToCaseManagement` on for this.
@@ -97,8 +97,8 @@ run in CI, and no other config picks them up.
   straight to the confirmation with no payment page.
 - `review-ors-update` (RA-782, RA-767): the operator changes the name of
   org 50025's ORS A and one of its interim sites, adds registered C in the
-  same request and submits; case management lists A's "Update ORS
-  Accreditation" and C's "New ORS accreditation" under one `SUB-…` reference
+  same request and submits; case management lists A's "Update approved
+  ORS" and C's "Add registered ORS to accreditation" under one `SUB-…` reference
   with "(2 requests)"; the regulator opens A's update (the changed name is
   marked against the current version, the interim site change shows, and
   Related change requests lists both), assigns it to themselves, duly makes

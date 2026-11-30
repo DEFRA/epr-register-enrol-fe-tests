@@ -53,8 +53,8 @@ import {
 //
 //   1 operator    adds two registered ORSs to org 50019's current
 //                 accreditation and submits the request
-//   2 regulator   sees each site as its own "Accreditation: add registered
-//                 ORS" card, with its own IYC-ORS reference and the shared
+//   2 regulator   sees each site as its own "Add registered ORS
+//                 to accreditation" card, with its own IYC-ORS reference and the shared
 //                 SUB reference with "(2 requests)", under the "In-year
 //                 change" application type
 //   3 regulator   opens Lyon's application from the list: its header has the
@@ -238,8 +238,7 @@ describe('RA-739: an add-ORS change request reaches case management @monorepo', 
           applicationReference: item.reference,
           submissionReference,
           submissionSize: SITES.length,
-          // RA-681: an add is an accreditation request, so case management
-          // labels it "Accreditation:"
+          // RA-681: an add is always sent as selected
           selected: true
         })
       )
@@ -248,7 +247,7 @@ describe('RA-739: an add-ORS change request reaches case management @monorepo', 
     progress.raised = true
   })
 
-  it('Regulator: lists each site as its own "Accreditation: add registered ORS" request under the In-year change filter', async function () {
+  it('Regulator: lists each site as its own "Add registered ORS to accreditation" request under the In-year change filter', async function () {
     requireStage(this, progress, 'raised')
     await signInToCaseManagement()
 
@@ -276,7 +275,7 @@ describe('RA-739: an add-ORS change request reaches case management @monorepo', 
           state: WORK_ITEM_STATES.notStarted,
           submissionReference: `${progress.submissionReference} (${SITES.length} requests)`,
           site: `${item.siteName} (${item.orsId})`,
-          requestType: 'Request type: Accreditation: add registered ORS'
+          requestType: 'Request type: Add registered ORS to accreditation'
         })
       )
     }
