@@ -1,5 +1,6 @@
 import { browser, expect, $ } from '@wdio/globals'
 
+import { reexFrontendUrl } from '../../config.js'
 import { registerEnrolFrontendUrl } from '../../helpers/integration-organisation/index.js'
 
 // RA-460 — A Defra ID user is signed out of Defra ID first, which returns
@@ -15,7 +16,11 @@ describe('RA-460 sign-out - integration', () => {
   it('hands a sign-out with no session to the Re-Ex "You have signed out" page', async () => {
     await browser.url(`${registerEnrolFrontendUrl()}/auth/logout`)
 
-    await expect(browser).toHaveUrl(expect.stringContaining('/logged-out'))
+    // This environment's Re-Ex frontend, not just any /logged-out: the address
+    // comes from the per-environment Re-Ex base URL setting (RA-460 AC4).
+    await expect(browser).toHaveUrl(
+      expect.stringContaining(`${reexFrontendUrl}/logged-out`)
+    )
     await expect($('h1')).toHaveText('You have signed out')
   })
 })
