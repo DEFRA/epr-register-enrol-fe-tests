@@ -1,0 +1,375 @@
+import { browser, expect } from '@wdio/globals'
+import AccreditationRequestsPage from 'page-objects/accreditation-requests.page'
+import AddToAccreditationPage from 'page-objects/add-to-accreditation.page'
+import ManageOverseasSitesPage from 'page-objects/manage-overseas-sites.page'
+import SubmitApplicationPage from 'page-objects/submit-application.page'
+import UpdateOverseasSitePage from 'page-objects/update-overseas-site.page'
+import WithdrawOverseasSitePage from 'page-objects/withdraw-overseas-site.page'
+
+import { getAccreditationChanges } from '../../helpers/case-management.js'
+import { assertDeclarationContent } from '../../helpers/declaration.js'
+import {
+  DEACCREDIT_OVERSEAS_SITE_TYPE_ID as DEACCREDIT,
+  clearChangeRequests,
+  discardOverseasSitesSnapshot,
+  markOverseasSiteWithdrawn,
+  orsWorkItemsFor,
+  resetOverseasSites,
+  skipUnlessMonorepoRun
+} from '../../helpers/monorepo.js'
+import { signInAsOperator } from '../../helpers/monorepo-journey.js'
+import { reportDetails } from '../../helpers/report-step.js'
+import { requireStage } from '../../helpers/require-stage.js'
+import { readSeededYear } from '../../helpers/seeded-year.js'
+import { waitForPath } from '../../helpers/wait-for-url.js'
+import {
+  INTERIM,
+  MANAGE_PATH,
+  MATERIAL,
+  ORGANISATION_ID,
+  ORGANISATION_NAME,
+  ORS,
+  OVERSEAS_SITES_PATH,
+  accreditationApplicationId,
+  changeRequestPath
+} from '../../fixtures/in-year-update-org.js'
+
+// Runs only against the DEFRA/epr-register-enrol monorepo's local stack:
+// npm run test:monorepo (wdio.monorepo.conf.js). Never in CI.
+//
+// RA-676: an operator withdraws accredited ORSs from their accreditation.
+// Org 50025: ORSs A (two interim sites), B and E accredited; C and D
+// registered.
+//
+//   1 AC01/AC02  every free approved ORS has a red Withdraw link and no
+//                registered ORS has one; A's confirmation asks for it, warns
+//                about PERNs, lists the interim sites that go with it and
+//                says the ORS stays on the registration; Cancel goes back
+//   2            withdrawing A puts it in the request ("Accreditation: ORS
+//                withdrawal", nothing to pay) and A shows In progress with
+//                View, and no Change or Withdraw
+//   3            withdrawing B too, then taking B's withdrawal out again
+//   4 AC06       submit: no payment page, straight to the confirmation, with
+//                A's reference and the text that the regulator must approve
+//   5 AC04       A is pending, and still reads Approved until the regulator
+//                decides; E can still be withdrawn
+//   6            case management raised one free ORS withdrawal work item
+//   7 Q9         a withdrawn ORS (B, put in the state a granted withdrawal
+//                leaves it in) is Registered, and is added again through the
+//                normal journey: its old answers are filled in and editable,
+//                and the request is charged for it
+//
+// The run first deletes 50025's change requests and the case management work
+// items and submissions they raised, so it can be run again and again.
+// Nothing here is approved, so the seeded ORSs never change, except B in the
+// last test, which `after` puts back. The decision itself is covered by
+// mgmt-tests' ra-676 spec. The tests share one request and run in order:
+// each skips when the one before did not get as far as it needs. Never run it
+// at the same time as the other specs on org 50025.
+
+const IN_YEAR_CHANGE_REFERENCE = /^IYC-ORS-\d{4}-\d{5}$/
+
+describe('RA-676: withdraw an accredited ORS from the accreditation @monorepo', () => {
+  const progress = {}
+  let applicationId
+
+  async function resetOrganisation() {
+    const cleared = await clearChangeRequests({
+      organisationId: ORGANISATION_ID
+    })
+    const { sites, ...reset } = await resetOverseasSites({
+      organisationId: ORGANISATION_ID,
+      siteIds: [ORS.a.siteId, ORS.b.siteId, ORS.e.siteId]
+    })
+    reportDetails(`Reset organisation ${ORGANISATION_ID}`, {
+      ...cleared,
+      ...reset,
+      names: sites.map((s) => s.siteName)
+    })
+  }
+
+  async function openRequests() {
+    await browser.url(`${changeRequestPath(applicationId)}/requests`)
+    await waitForPath('/requests')
+  }
+
+  async function openWithdraw(site) {
+    await browser.url(OVERSEAS_SITES_PATH)
+    await ManageOverseasSitesPage.withdrawSite(site.siteId)
+    await waitForPath(`/withdraw/${site.siteId}`)
+  }
+
+  before(function () {
+    skipUnlessMonorepoRun(this)
+  })
+
+  before(async () => {
+    await resetOrganisation()
+    await browser.deleteCookies()
+    await signInAsOperator()
+    const year = await readSeededYear({
+      managePath: MANAGE_PATH,
+      organisationName: ORGANISATION_NAME,
+      material: MATERIAL
+    })
+    applicationId = accreditationApplicationId(year)
+  })
+
+  after(async () => {
+    // Puts B back if the last test withdrew it, then drops the snapshot.
+    await resetOrganisation()
+    await discardOverseasSitesSnapshot(ORGANISATION_ID)
+  })
+
+  it('AC01/AC02: A offers Withdraw, and its confirmation says what happens', async () => {
+    await browser.url(OVERSEAS_SITES_PATH)
+    for (const site of [ORS.a, ORS.b, ORS.e]) {
+      await expect(
+        ManageOverseasSitesPage.withdrawSiteLink(site.siteId)
+      ).toBeDisplayed()
+    }
+    // A registered ORS is added, not withdrawn.
+    for (const site of [ORS.c, ORS.d]) {
+      await expect(
+        ManageOverseasSitesPage.withdrawSiteLink(site.siteId)
+      ).not.toExist()
+    }
+
+    await ManageOverseasSitesPage.withdrawSite(ORS.a.siteId)
+    await waitForPath(`/withdraw/${ORS.a.siteId}`)
+    const page = WithdrawOverseasSitePage
+    await expect(page.pageHeading).toHaveText(
+      `Are you sure you want to withdraw ${ORS.a.siteName} (${ORS.a.orsId}) from your accreditation?`
+    )
+    await expect(page.warning).toHaveText(
+      expect.stringContaining(
+        'Loads sent to this site after the withdrawal is approved will not be eligible for PERNs.'
+      )
+    )
+    await expect(page.interimIntro).toHaveText(
+      'These interim sites will also be withdrawn:'
+    )
+    await expect(page.interimSites).toBeElementsArrayOfSize(2)
+    await expect(page.interimSite(INTERIM.gdynia.siteId)).toHaveText(
+      INTERIM.gdynia.siteName
+    )
+    await expect(page.interimSite(INTERIM.szczecin.siteId)).toHaveText(
+      INTERIM.szczecin.siteName
+    )
+    await expect(page.staysOnRegistration).toHaveText(
+      'The site will stay on your registration. Your regulator must approve the withdrawal.'
+    )
+
+    // Cancel changes nothing.
+    await page.cancel()
+    await waitForPath('/overseas-sites')
+    await expect(
+      ManageOverseasSitesPage.siteStatusTag(ORS.a.siteId)
+    ).not.toExist()
+    await expect(
+      ManageOverseasSitesPage.withdrawSiteLink(ORS.a.siteId)
+    ).toBeDisplayed()
+    progress.confirm = true
+  })
+
+  it('Withdrawing A puts it in the request, free, and holds A in progress', async function () {
+    requireStage(this, progress, 'confirm')
+    await openWithdraw(ORS.a)
+    await WithdrawOverseasSitePage.withdraw()
+    await waitForPath('/requests')
+
+    await expect(AccreditationRequestsPage.requestRows).toBeElementsArrayOfSize(
+      1
+    )
+    await expect(AccreditationRequestsPage.requestType(ORS.a.orsId)).toHaveText(
+      'Accreditation: ORS withdrawal'
+    )
+    await expect(
+      AccreditationRequestsPage.requestStatus(ORS.a.orsId)
+    ).toHaveText('In progress')
+    await expect(AccreditationRequestsPage.chargeInset).not.toExist()
+
+    await browser.url(OVERSEAS_SITES_PATH)
+    await expect(
+      ManageOverseasSitesPage.siteStatusTag(ORS.a.siteId)
+    ).toHaveText('In progress')
+    await expect(
+      ManageOverseasSitesPage.viewRequestLink(ORS.a.siteId)
+    ).toBeDisplayed()
+    await expect(
+      ManageOverseasSitesPage.changeSiteLink(ORS.a.siteId)
+    ).not.toExist()
+    await expect(
+      ManageOverseasSitesPage.withdrawSiteLink(ORS.a.siteId)
+    ).not.toExist()
+    // Still approved.
+    await expect(ManageOverseasSitesPage.orsStatusTag(ORS.a.siteId)).toHaveText(
+      'Approved'
+    )
+    progress.a = true
+  })
+
+  it("Withdraws B as well, then takes B's withdrawal out of the request", async function () {
+    requireStage(this, progress, 'a')
+    await openWithdraw(ORS.b)
+    await WithdrawOverseasSitePage.withdraw()
+    await waitForPath('/requests')
+    await expect(AccreditationRequestsPage.requestRows).toBeElementsArrayOfSize(
+      2
+    )
+
+    await AccreditationRequestsPage.removeRequest(ORS.b.orsId)
+    await waitForPath('/requests')
+    await expect(AccreditationRequestsPage.requestRows).toBeElementsArrayOfSize(
+      1
+    )
+    await expect(
+      AccreditationRequestsPage.requestRow(ORS.b.orsId)
+    ).not.toExist()
+
+    // B is free again, and still approved.
+    await browser.url(OVERSEAS_SITES_PATH)
+    await expect(
+      ManageOverseasSitesPage.withdrawSiteLink(ORS.b.siteId)
+    ).toBeDisplayed()
+    progress.ready = true
+  })
+
+  it('AC06: submits the request: nothing to pay, so no payment page', async function () {
+    requireStage(this, progress, 'ready')
+    await openRequests()
+    await AccreditationRequestsPage.continue()
+    await waitForPath('/declaration')
+    await assertDeclarationContent(SubmitApplicationPage)
+    await SubmitApplicationPage.submitApplication()
+    await waitForPath('/submitted')
+
+    await expect(UpdateOverseasSitePage.submittedPanel).toHaveText(
+      expect.stringContaining('In year change application submitted')
+    )
+    await expect(
+      UpdateOverseasSitePage.submittedReferences
+    ).toBeElementsArrayOfSize(1)
+    await expect(UpdateOverseasSitePage.submittedReference).toHaveText(
+      IN_YEAR_CHANGE_REFERENCE
+    )
+    await expect(UpdateOverseasSitePage.submittedNext).toHaveText(
+      expect.stringContaining(
+        'Your regulator must approve your application to withdraw the overseas reprocessing site.'
+      )
+    )
+    await expect(UpdateOverseasSitePage.submittedNext).toHaveText(
+      expect.stringContaining('There is no charge for withdrawing a site.')
+    )
+
+    const { requests } = await getAccreditationChanges(
+      ORGANISATION_ID,
+      applicationId
+    )
+    // One request: the before hook cleared 50025's earlier ones.
+    expect(requests).toHaveLength(1)
+    const [request] = requests
+    expect(request.status).toBe('Submitted')
+    expect(request.changeType).toBe(DEACCREDIT)
+    expect(request.charge.totalPence).toBe(0)
+    expect(request.sites).toHaveLength(1)
+    expect(request.sites[0].orsId).toBe(ORS.a.orsId)
+    expect(request.sites[0].caseManagementReference).toMatch(
+      IN_YEAR_CHANGE_REFERENCE
+    )
+    progress.submitted = true
+  })
+
+  it('AC04: A is pending and still Approved until the regulator decides; E can still be withdrawn', async function () {
+    requireStage(this, progress, 'submitted')
+    await browser.url(OVERSEAS_SITES_PATH)
+    await expect(
+      ManageOverseasSitesPage.siteStatusTag(ORS.a.siteId)
+    ).toHaveText('Pending')
+    await expect(ManageOverseasSitesPage.orsStatusTag(ORS.a.siteId)).toHaveText(
+      'Approved'
+    )
+    await expect(
+      ManageOverseasSitesPage.withdrawSiteLink(ORS.a.siteId)
+    ).not.toExist()
+    await expect(
+      ManageOverseasSitesPage.changeSiteLink(ORS.a.siteId)
+    ).not.toExist()
+    await expect(
+      ManageOverseasSitesPage.withdrawSiteLink(ORS.e.siteId)
+    ).toBeDisplayed()
+
+    // The confirmation of a held ORS is not offered: back to the list.
+    await browser.url(
+      `${changeRequestPath(applicationId)}/withdraw/${ORS.a.siteId}`
+    )
+    await waitForPath('/overseas-sites')
+  })
+
+  it('Case management: one free ORS withdrawal work item', async function () {
+    requireStage(this, progress, 'submitted')
+    const workItems = await browser.waitUntil(
+      async () => {
+        const items = await orsWorkItemsFor({ organisationId: ORGANISATION_ID })
+        return items.length > 0 ? items : false
+      },
+      {
+        timeout: 30000,
+        timeoutMsg: 'Case management raised no work item for the withdrawal'
+      }
+    )
+    reportDetails('Work items', workItems)
+
+    expect(workItems).toHaveLength(1)
+    const [workItem] = workItems
+    expect(workItem.typeId).toBe(DEACCREDIT)
+    expect(Number(workItem.siteId)).toBe(ORS.a.siteId)
+    expect(workItem.chargePence).toBe(0)
+    expect(workItem.applicationReference).toMatch(IN_YEAR_CHANGE_REFERENCE)
+  })
+
+  it('Q9: a withdrawn ORS is Registered, and is added again with its answers editable and a fee to pay', async function () {
+    requireStage(this, progress, 'submitted')
+    await markOverseasSiteWithdrawn({
+      organisationId: ORGANISATION_ID,
+      siteId: ORS.b.siteId
+    })
+
+    await browser.url(OVERSEAS_SITES_PATH)
+    await expect(ManageOverseasSitesPage.orsStatusTag(ORS.b.siteId)).toHaveText(
+      'Registered'
+    )
+    // A registered ORS is added, not withdrawn or changed.
+    await expect(
+      ManageOverseasSitesPage.withdrawSiteLink(ORS.b.siteId)
+    ).not.toExist()
+    await expect(
+      ManageOverseasSitesPage.addToAccreditationButton(ORS.b.siteId)
+    ).toBeDisplayed()
+
+    await ManageOverseasSitesPage.addToAccreditation(ORS.b.siteId)
+    await waitForPath(`/add/${ORS.b.siteId}`)
+
+    // Its old answers are filled in, and none is locked: each has a Change.
+    await expect(AddToAccreditationPage.rowValue('coordinates')).toHaveText(
+      expect.stringContaining('41.1579')
+    )
+    for (const row of ['location', 'coordinates', 'recycling-operation']) {
+      await expect(AddToAccreditationPage.rowAction(row)).toBeDisplayed()
+      await expect(AddToAccreditationPage.rowAction(row)).toHaveText(
+        expect.stringContaining('Change')
+      )
+    }
+
+    await AddToAccreditationPage.continue()
+    await waitForPath('/requests')
+    await expect(AccreditationRequestsPage.requestType(ORS.b.orsId)).toHaveText(
+      'New ORS'
+    )
+    // The normal, charged add journey.
+    await expect(AccreditationRequestsPage.chargeCount).toHaveText(
+      'Number of overseas reprocessing sites: 1'
+    )
+    await expect(AccreditationRequestsPage.chargeTotal).not.toHaveText('£0.00')
+  })
+})

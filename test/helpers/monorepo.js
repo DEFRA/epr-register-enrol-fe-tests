@@ -165,9 +165,12 @@ export const ADD_OVERSEAS_SITE_TYPE_ID = 'add-overseas-site'
 // RA-682: ORS changes are add-ORS or ORS update work items. RA-782: a request
 // holding both is sent as one submission, under the request's own id.
 export const UPDATE_OVERSEAS_SITE_TYPE_ID = 'update-overseas-site'
+// RA-676: withdrawing an accredited ORS from the accreditation.
+export const DEACCREDIT_OVERSEAS_SITE_TYPE_ID = 'deaccredit-overseas-site'
 const ORS_CHANGE_TYPE_IDS = [
   ADD_OVERSEAS_SITE_TYPE_ID,
-  UPDATE_OVERSEAS_SITE_TYPE_ID
+  UPDATE_OVERSEAS_SITE_TYPE_ID,
+  DEACCREDIT_OVERSEAS_SITE_TYPE_ID
 ]
 
 /**
@@ -265,6 +268,41 @@ export async function unaccreditOverseasSite({
         ...unanswered.filter((name) => name !== 'operationCodes')
       ].map((name) => [field(name), ''])
     )
+  })
+  const arrayFilters = JSON.stringify([{ 'site.siteId': siteId }])
+
+  return mongosh(`
+    const applications = db.getSiblingDB('${OPERATOR_DATABASE}')
+      .accreditationApplications
+      .updateMany(${filter}, ${update}, { arrayFilters: ${arrayFilters} })
+      .modifiedCount
+    print(JSON.stringify({ applications }))
+  `)
+}
+
+/**
+ * RA-676: puts an accredited ORS in the state a granted withdrawal leaves it
+ * in on the organisation's accreditation applications: no longer selected,
+ * with the date it was withdrawn, and everything else (its answers, BES
+ * files, ids) kept, so a spec can add it again. Only the legacy application:
+ * the monorepo stack runs without dual-write. A spec that does this restores
+ * the site with `resetOverseasSites`.
+ *
+ * @param {{ organisationId: string, siteId: number, validTo?: string }} site
+ * @returns {Promise<{ applications: number }>} how many were changed
+ */
+export async function markOverseasSiteWithdrawn({
+  organisationId,
+  siteId,
+  validTo = '2026-03-01T00:00:00.000Z'
+}) {
+  const filter = JSON.stringify({
+    organisationId,
+    'overseasSites.sites.siteId': siteId
+  })
+  const field = (name) => `overseasSites.sites.$[site].${name}`
+  const update = JSON.stringify({
+    $set: { [field('selected')]: false, [field('validTo')]: validTo }
   })
   const arrayFilters = JSON.stringify([{ 'site.siteId': siteId }])
 
@@ -621,14 +659,15 @@ async function readSavedSnapshot(file, expected) {
  * pushed onto `mismatches` rather than skipped silently.
  */
 const ROLL_BACK_GRANTS = `
-  const GRANTED = 'ChangeRequestGranted'
+  // RA-676: a withdrawal writes its own reason.
+  const GRANTED = ['ChangeRequestGranted', 'ChangeRequestDeaccredited']
   const mismatches = []
   function rollBackGrants(versions, filter, label) {
     let deleted = 0
     // Not migrated: nothing in the model to roll back.
     if (versions.countDocuments(filter) === 0) return 0
     const [firstGrant] = versions
-      .find({ ...filter, 'lastChange.reason': GRANTED })
+      .find({ ...filter, 'lastChange.reason': { $in: GRANTED } })
       .sort({ version: 1 })
       .limit(1)
       .toArray()
@@ -637,7 +676,7 @@ const ROLL_BACK_GRANTS = `
         .find({
           ...filter,
           version: { $gt: firstGrant.version },
-          'lastChange.reason': { $ne: GRANTED }
+          'lastChange.reason': { $nin: GRANTED }
         })
         .forEach((v) => mismatches.push(
           label + ' version ' + v.version + ' (' + v.lastChange?.reason +
@@ -659,7 +698,7 @@ const ROLL_BACK_GRANTS = `
     const current = versions.find({ ...filter, isCurrent: true }).toArray()
     if (current.length !== 1) {
       mismatches.push(label + ' has ' + current.length + ' current versions')
-    } else if (current[0].lastChange?.reason === GRANTED) {
+    } else if (GRANTED.includes(current[0].lastChange?.reason)) {
       mismatches.push(label + ' version ' + current[0].version + ', now current, is a grant')
     }
     return deleted
@@ -781,7 +820,7 @@ export async function resetOverseasSites({ organisationId, siteIds }) {
     ${ROLL_BACK_GRANTS}
     const asNumber = (v) => (typeof v?.toNumber === 'function' ? v.toNumber() : Number(v))
     function grantsLeft(versions, filter, label) {
-      const grants = versions.countDocuments({ ...filter, 'lastChange.reason': GRANTED })
+      const grants = versions.countDocuments({ ...filter, 'lastChange.reason': { $in: GRANTED } })
       if (grants > 0) {
         mismatches.push(
           label + ' has ' + grants + ' grant version(s), left as they are: ' +
