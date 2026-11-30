@@ -41,8 +41,8 @@ import { seededRegistrationYear } from '../fixtures/year-suffix.js'
  *   - 50026-50029 (test/fixtures/reapply-orgs.js), one per banner case
  *
  * Re-runnable without changing any data: nothing here starts an application.
- * Landing on a year with no application seeds one, which would hide the
- * banner on the next run, so only 50028's link is followed: its offered year
+ * Landing on a year with no application seeds one, so the link would read
+ * "Continue" on the next run, so only 50028's is followed: its offered year
  * already holds a refused application, which the apply page shows with
  * "start new" (left unpressed).
  *
@@ -111,8 +111,8 @@ describe(`RA-765: the manage page offers the accreditation year to apply for ${D
     await expect(ManageRegistrationAccreditationPage.pageCaption).toHaveText(
       expect.stringContaining(MANAGE_EXPORTER_ORGANISATION_NAME)
     )
-    // Not followed: landing on next year would seed its application and hide
-    // the banner on the next run.
+    // Not followed: landing on next year would seed its application, and the
+    // link would read "Continue" on the next run.
     await expectApplyBanner(
       nextYear,
       `/operator-accreditation/${MANAGE_EXPORTER_ORGANISATION_ID}/${manageExporterRegistrationNumber(seededYear)}/${MANAGE_EXPORTER_MATERIAL}/${nextYear}`
