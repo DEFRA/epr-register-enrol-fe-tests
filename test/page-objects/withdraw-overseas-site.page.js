@@ -1,9 +1,10 @@
 import { Page } from 'page-objects/page'
 
 // RA-676: confirming the withdrawal of an approved ORS from the accreditation,
-// at .../manage-overseas-sites/{applicationId}/withdraw/{siteId}. "Withdraw
-// site" adds the withdrawal to the in-progress request and opens the requests
-// page; Cancel goes back to Manage overseas reprocessing sites.
+// at .../manage-overseas-sites/{applicationId}/withdraw/{siteId} (the "Remove
+// accredited" design). "Withdraw site from accreditation" adds the withdrawal
+// to the in-progress request and opens the requests page; Cancel goes back to
+// Manage overseas reprocessing sites.
 class WithdrawOverseasSitePage extends Page {
   get pageHeading() {
     return $('[data-testid="page-heading"]')
@@ -13,16 +14,18 @@ class WithdrawOverseasSitePage extends Page {
     return $('[data-testid="back-link"]')
   }
 
-  // "Loads sent to this site after the withdrawal is approved will not be
-  // eligible for PERNs."
-  get warning() {
-    return $('[data-testid="withdraw-warning"]')
+  // The summary: "Overseas reprocessing site" ("001 Name"), "Address" and,
+  // only when the ORS has any, "Interim sites", one line each.
+  get siteValue() {
+    return $('[data-testid="row-site-value"]')
   }
 
-  // "These interim sites will also be withdrawn:", with a list, only when the
-  // ORS has interim sites.
-  get interimIntro() {
-    return $('[data-testid="withdraw-interim-intro"]')
+  get addressValue() {
+    return $('[data-testid="row-address-value"]')
+  }
+
+  get interimSitesRow() {
+    return $('[data-testid="row-interim-sites"]')
   }
 
   get interimSites() {
@@ -33,10 +36,32 @@ class WithdrawOverseasSitePage extends Page {
     return $(`[data-testid="withdraw-interim-site-${siteId}"]`)
   }
 
-  // "The site will stay on your registration. Your regulator must approve the
-  // withdrawal."
+  // "If you withdraw this overseas reprocessing site (ORS), you will not be
+  // able to issue PERNs for any packaging waste that you export to it."
+  get warning() {
+    return $('[data-testid="withdraw-warning"]')
+  }
+
+  // "What else will happen if you withdraw this ORS"
+  get whatElseHeading() {
+    return $('[data-testid="withdraw-what-else"]')
+  }
+
+  // "will be withdrawn from your {year} accreditation for {material}, along
+  // with the {n} interim sites"
+  get withdrawnBullet() {
+    return $('[data-testid="withdraw-withdrawn"]')
+  }
+
+  // "will stay on your registration so that you can still export to it"
   get staysOnRegistration() {
     return $('[data-testid="withdraw-stays"]')
+  }
+
+  // "You can apply to add it back to your accreditation at a later date if you
+  // need to."
+  get addBackLater() {
+    return $('[data-testid="withdraw-add-back"]')
   }
 
   get withdrawButton() {

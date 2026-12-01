@@ -42,15 +42,16 @@ import {
 // registered.
 //
 //   1 AC01/AC02  every free approved ORS has a red Withdraw link and no
-//                registered ORS has one; A's confirmation asks for it, warns
-//                about PERNs, lists the interim sites that go with it and
-//                says the ORS stays on the registration; Cancel goes back
+//                registered ORS has one; A's confirmation asks for it, sums
+//                up the ORS and the interim sites that go with it, warns
+//                about PERNs and says the ORS stays on the registration;
+//                Cancel goes back
 //   2            withdrawing A puts it in the request ("Accreditation: ORS
-//                withdrawal", nothing to pay) and A shows In progress with
+//                withdraw", nothing to pay) and A shows In progress with
 //                View, and no Change or Withdraw
 //   3            withdrawing B too, then taking B's withdrawal out again
 //   4 AC06       submit: no payment page, straight to the confirmation, with
-//                A's reference and the text that the regulator must approve
+//                A's reference and the text that a regulator will assess it
 //   5 AC04       A is pending, and still reads Approved until the regulator
 //                decides; E can still be withdrawn
 //   6            case management raised one free ORS withdrawal work item
@@ -72,6 +73,7 @@ const IN_YEAR_CHANGE_REFERENCE = /^IYC-ORS-\d{4}-\d{5}$/
 describe('RA-676: withdraw an accredited ORS from the accreditation @monorepo', () => {
   const progress = {}
   let applicationId
+  let year
 
   async function resetOrganisation() {
     const cleared = await clearChangeRequests({
@@ -107,7 +109,7 @@ describe('RA-676: withdraw an accredited ORS from the accreditation @monorepo', 
     await resetOrganisation()
     await browser.deleteCookies()
     await signInAsOperator()
-    const year = await readSeededYear({
+    year = await readSeededYear({
       managePath: MANAGE_PATH,
       organisationName: ORGANISATION_NAME,
       material: MATERIAL
@@ -139,25 +141,36 @@ describe('RA-676: withdraw an accredited ORS from the accreditation @monorepo', 
     await waitForPath(`/withdraw/${ORS.a.siteId}`)
     const page = WithdrawOverseasSitePage
     await expect(page.pageHeading).toHaveText(
-      `Are you sure you want to withdraw ${ORS.a.siteName} (${ORS.a.orsId}) from your accreditation?`
+      `Are you sure you want to withdraw ${ORS.a.siteName} from your accreditation?`
+    )
+    await expect(page.siteValue).toHaveText(`${ORS.a.orsId} ${ORS.a.siteName}`)
+    await expect(page.addressValue).toBeDisplayed()
+    await expect(page.interimSites).toBeElementsArrayOfSize(2)
+    await expect(page.interimSite(INTERIM.gdynia.siteId)).toHaveText(
+      expect.stringContaining(INTERIM.gdynia.siteName)
+    )
+    await expect(page.interimSite(INTERIM.szczecin.siteId)).toHaveText(
+      expect.stringContaining(INTERIM.szczecin.siteName)
     )
     await expect(page.warning).toHaveText(
       expect.stringContaining(
-        'Loads sent to this site after the withdrawal is approved will not be eligible for PERNs.'
+        'If you withdraw this overseas reprocessing site (ORS), you will not be able to issue PERNs for any packaging waste that you export to it.'
       )
     )
-    await expect(page.interimIntro).toHaveText(
-      'These interim sites will also be withdrawn:'
+    await expect(page.whatElseHeading).toHaveText(
+      'What else will happen if you withdraw this ORS'
     )
-    await expect(page.interimSites).toBeElementsArrayOfSize(2)
-    await expect(page.interimSite(INTERIM.gdynia.siteId)).toHaveText(
-      INTERIM.gdynia.siteName
-    )
-    await expect(page.interimSite(INTERIM.szczecin.siteId)).toHaveText(
-      INTERIM.szczecin.siteName
+    await expect(page.withdrawnBullet).toHaveText(
+      `will be withdrawn from your ${year} accreditation for ${MATERIAL.toLowerCase()}, along with the 2 interim sites`
     )
     await expect(page.staysOnRegistration).toHaveText(
-      'The site will stay on your registration. Your regulator must approve the withdrawal.'
+      'will stay on your registration so that you can still export to it'
+    )
+    await expect(page.addBackLater).toHaveText(
+      'You can apply to add it back to your accreditation at a later date if you need to.'
+    )
+    await expect(page.withdrawButton).toHaveText(
+      'Withdraw site from accreditation'
     )
 
     // Cancel changes nothing.
@@ -182,7 +195,7 @@ describe('RA-676: withdraw an accredited ORS from the accreditation @monorepo', 
       1
     )
     await expect(AccreditationRequestsPage.requestType(ORS.a.orsId)).toHaveText(
-      'Accreditation: ORS withdrawal'
+      'Accreditation: ORS withdraw'
     )
     await expect(
       AccreditationRequestsPage.requestStatus(ORS.a.orsId)
@@ -254,12 +267,7 @@ describe('RA-676: withdraw an accredited ORS from the accreditation @monorepo', 
       IN_YEAR_CHANGE_REFERENCE
     )
     await expect(UpdateOverseasSitePage.submittedNext).toHaveText(
-      expect.stringContaining(
-        'Your regulator must approve your application to withdraw the overseas reprocessing site.'
-      )
-    )
-    await expect(UpdateOverseasSitePage.submittedNext).toHaveText(
-      expect.stringContaining('There is no charge for withdrawing a site.')
+      "A regulator will assess your application and email you when they've made their determination."
     )
 
     const { requests } = await getAccreditationChanges(
