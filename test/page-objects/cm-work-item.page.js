@@ -122,13 +122,13 @@ class CmWorkItemPage extends Page {
     )
   }
 
-  // RA-770: the Related change requests tab and its rows.
+  // RA-770: the Related change applications tab and its rows.
   get relatedRequestsTab() {
     return $('[data-testid="tab-related-requests"]')
   }
 
   /**
-   * The Related change requests tab's rows.
+   * The Related change applications tab's rows.
    *
    * @returns {Promise<Array<{ reference: string, site: string, type: string,
    *   charge: string, status: string }>>}
