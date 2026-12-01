@@ -96,7 +96,8 @@ describe(`RA-600: pay for an in-year change ${DOCKER_ONLY_TAG}`, () => {
 
     await waitForPath('/pay')
     await expect(PayPage.submittedPanel).toBeDisplayed()
-    await expect(PayPage.references).toBeElementsArrayOfSize(2)
+    // No case references here: this sandbox submits without case management
+    // (AccreditationChanges__SubmitToCaseManagement=false), so none are shown.
     await expect(PayPage.total).toHaveText('£656.00')
     await expect(PayPage.payByCard).toBeExisting()
     await expect(PayPage.payByBankTransferOption).toBeExisting()
