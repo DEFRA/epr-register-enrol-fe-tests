@@ -31,7 +31,10 @@ import {
 // data the run owns) and on every accreditation the year has on test
 // (searched without it, other teams' data included).
 
-const SEARCH_ITEM_FIELDS = [...SUMMARY_FIELDS, 'overseasSites']
+// RA-831: every item has the accreditation's statusTimeline; only an
+// exporter's has overseasSites.
+const REPROCESSOR_ITEM_FIELDS = [...SUMMARY_FIELDS, 'statusTimeline']
+const SEARCH_ITEM_FIELDS = [...REPROCESSOR_ITEM_FIELDS, 'overseasSites']
 
 const PAGE_LIMIT = 100
 // RA-820: the largest page the search takes.
@@ -178,8 +181,9 @@ function assertSearchItemSites(item, { fullShape = true } = {}) {
 
 /**
  * The search item against getting the same accreditation: the same
- * overseasSites (sites, order, fields, interim sites, status histories), or
- * none on both, and the same value, or absence, for every summary field.
+ * statusTimeline (RA-831), the same overseasSites (sites, order, fields,
+ * interim sites, status histories), or none on both, and the same value, or
+ * absence, for every summary field.
  * Returns what differs, empty when they agree.
  */
 async function differencesFromAccreditation(item) {
@@ -194,7 +198,7 @@ async function differencesFromAccreditation(item) {
     ]
   }
   const differences = []
-  for (const field of [...SUMMARY_FIELDS, 'overseasSites']) {
+  for (const field of SEARCH_ITEM_FIELDS) {
     if (field in item !== field in body) {
       differences.push(
         `${what}: ${field} is ${field in item ? '' : 'not '}in search but ${field in body ? '' : 'not '}in getting it`
@@ -370,7 +374,7 @@ describe(
     // compared strictly; and a sample of OTHERS_SAMPLE of other teams', whose
     // data can change mid-run.
     it(
-      'serves items as getting the accreditation does: overseasSites and every summary field',
+      'serves items as getting the accreditation does: statusTimeline, overseasSites and every summary field',
       { timeout: 5 * 60 * 1000 },
       async () => {
         const owned = organisationSearch.items
@@ -432,13 +436,15 @@ describe(
       }
     })
 
-    it("keeps the fields search returned before, and adds only an exporter's overseasSites", () => {
+    it("keeps the fields search returned before, and adds only statusTimeline and an exporter's overseasSites", () => {
       for (const item of yearSearch.items) {
         const what = describeItem(item)
-        for (const field of REQUIRED_SUMMARY_FIELDS) {
+        for (const field of [...REQUIRED_SUMMARY_FIELDS, 'statusTimeline']) {
           assert.ok(field in item, `${what} has no ${field}`)
         }
-        const allowed = isExporter(item) ? SEARCH_ITEM_FIELDS : SUMMARY_FIELDS
+        const allowed = isExporter(item)
+          ? SEARCH_ITEM_FIELDS
+          : REPROCESSOR_ITEM_FIELDS
         const extra = Object.keys(item).filter((key) => !allowed.includes(key))
         assert.deepStrictEqual(extra, [], `${what} has fields search never had`)
       }

@@ -206,23 +206,17 @@ export function timelineFromHistory(history) {
   }, [])
 }
 
-// statusTimeline (RA-809): the statusHistory as periods that don't overlap, in
-// order and with no gaps, adjacent periods of one status merged and only the
-// last open-ended. It ends on latestStatus's status, and gives the same status
-// on a date as the history.
-export function assertStatusTimeline(record, what) {
-  const { statusHistory: history, statusTimeline: timeline } = record
-  assert.ok(
-    Array.isArray(history) && history.length > 0,
-    `${what} has no statusHistory to resolve a statusTimeline from`
-  )
+// The shape of a statusTimeline on its own, for a record served without its
+// statusHistory, such as a search item's accreditation (RA-831): periods in
+// order with no gaps or overlaps, adjacent periods of one status merged, only
+// the last open-ended, and ending on latestStatus's status.
+export function assertTimelinePeriods(record, what) {
+  const { statusTimeline: timeline } = record
   assert.ok(
     Array.isArray(timeline) && timeline.length > 0,
     `${what} has no statusTimeline`
   )
 
-  // The structural checks first, so a broken timeline fails with what is
-  // wrong with it rather than as a difference from the expected one.
   timeline.forEach((period, index) => {
     assertOneOf(period.status, STATUSES, `${what} timeline status`)
     assert.match(
@@ -271,6 +265,22 @@ export function assertStatusTimeline(record, what) {
     record.latestStatus.status,
     `${what} timeline does not end on latestStatus's status`
   )
+}
+
+// statusTimeline (RA-809): the statusHistory as periods that don't overlap, in
+// order and with no gaps, adjacent periods of one status merged and only the
+// last open-ended. It ends on latestStatus's status, and gives the same status
+// on a date as the history.
+export function assertStatusTimeline(record, what) {
+  const { statusHistory: history, statusTimeline: timeline } = record
+  assert.ok(
+    Array.isArray(history) && history.length > 0,
+    `${what} has no statusHistory to resolve a statusTimeline from`
+  )
+
+  // The structural checks first, so a broken timeline fails with what is
+  // wrong with it rather than as a difference from the expected one.
+  assertTimelinePeriods(record, what)
 
   // The status can only change where an entry or a period starts or ends, so
   // check each of those days and the days either side.
