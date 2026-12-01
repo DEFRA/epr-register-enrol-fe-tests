@@ -45,9 +45,13 @@ import { waitForUrl } from '../../helpers/wait-for-url.js'
 //   Test 1         the steel reprocessor's accreditation: applied for,
 //                  submitted and granted in case management
 //   Test 2         the same for the steel exporter, which keeps its 8
-//                  accredited sites and leaves the 8 registered ones
-//                  registered
-//   Test 3         the manage pages (/manage/{orgId}/{registrationNumber}/
+//                  accredited sites, adds an interim site to each, and leaves
+//                  the 8 registered ones registered
+//   Prerequisite   the exporter's Manage overseas reprocessing sites page:
+//                  each accredited site Approved with its interim site, each
+//                  registered one Registered with none. The in-year tests
+//                  (Test 4 on) start from this, and skip without it.
+//   Test 3        the manage pages (/manage/{orgId}/{registrationNumber}/
 //                  {Material}) open for both registrations
 //   Test 4         operator: adds a registered overseas site to the
 //                  exporter's accreditation in-year (RA-492), fills in what it
@@ -60,11 +64,11 @@ import { waitForUrl } from '../../helpers/wait-for-url.js'
 // The accreditations are ACCREDITATION_YEAR's (next year by default), as
 // accreditation-workflow's are: an application is built from the year
 // before's Re-Ex accreditation, and Re-Ex only holds this year's. The in-year
-// pages work on any granted exporter accreditation, but the /manage pages
-// only show this calendar year's. Until the accreditations' year comes, then,
-// the manage pages show the registrations alone (Test 3), the in-year pages
-// are entered from the accreditation's landing page (Test 4), and Test 7,
-// which reads the result on the manage pages, skips.
+// pages work on any granted exporter accreditation. On test the /manage pages
+// show the latest accreditation granted, so Test 3 and the prerequisite read
+// the ACCREDITATION_YEAR one there. The in-year pages are entered from the
+// accreditation's landing page (Test 4), and Test 7 still skips until the
+// accreditations' year comes.
 //
 // Tests 5 to 7 need the backend to send a submitted change request to case
 // management (AccreditationChanges__SubmitToCaseManagement on
@@ -167,6 +171,74 @@ describe('In-year changes: an overseas site added to a granted accreditation - t
     reportDetails('Granted', progress.exporterGrant)
   })
 
+  it(`Prerequisite: the ${MATERIAL} exporter has accredited sites with interim sites and registered sites`, async function () {
+    requireStage(
+      this,
+      'exporterGrant',
+      "the exporter's accreditation was not granted"
+    )
+    const { accreditedSiteIds, registeredSiteIds, interimSites } =
+      progress.exporterGrant
+
+    const interimSiteIdsOf = (siteId) =>
+      interimSites
+        .filter(({ orsId }) => orsId === siteId)
+        .map(({ interimSiteId }) => interimSiteId)
+    const expected = new Map([
+      ...accreditedSiteIds.map((id) => [id, 'Approved']),
+      ...registeredSiteIds.map((id) => [id, 'Registered'])
+    ])
+
+    await reportStep('Operator: open Manage overseas reprocessing sites', () =>
+      openManagePage(progress.exporter, '/overseas-sites')
+    )
+
+    // Ten sites to a page, and the exporter has more: each page's sites are
+    // checked, then the next page's, until there is none.
+    const checked = []
+    for (let page = 1; ; page++) {
+      await ManageOverseasSitesPage.table.waitForDisplayed({ timeout: 30000 })
+      await reportStep(`Sites on page ${page}`, async () => {
+        for (const siteId of await ManageOverseasSitesPage.rowOrsIds()) {
+          const status = expected.get(siteId)
+          if (!status) {
+            continue
+          }
+          await expect(ManageOverseasSitesPage.orsStatusTag(siteId)).toHaveText(
+            status
+          )
+          if (status === 'Approved') {
+            // Each accredited site, with the interim site added for it.
+            expect(interimSiteIdsOf(siteId)).not.toHaveLength(0)
+            expect(
+              await ManageOverseasSitesPage.interimSiteIdsIn(siteId)
+            ).toEqual(interimSiteIdsOf(siteId))
+          } else {
+            await expect(
+              ManageOverseasSitesPage.interimSiteDisclosure(siteId)
+            ).not.toBeExisting()
+          }
+          checked.push(siteId)
+        }
+      })
+      const next = ManageOverseasSitesPage.pagination.$(
+        '.govuk-pagination__next a'
+      )
+      if (!(await next.isExisting())) {
+        break
+      }
+      await ManageOverseasSitesPage.clickAndWaitForNextPage(next)
+    }
+    expect([...checked].sort()).toEqual([...expected.keys()].sort())
+
+    progress.sitesReady = true
+    reportDetails('Overseas sites', {
+      accredited: accreditedSiteIds,
+      registered: registeredSiteIds,
+      interimSites
+    })
+  })
+
   it('Test 3: the manage pages open for both registrations', async () => {
     for (const type of ['reprocessor', 'exporter']) {
       const registration = progress[type]
@@ -178,13 +250,14 @@ describe('In-year changes: an overseas site added to a granted accreditation - t
         await expect(
           ManageRegistrationAccreditationPage.registrationNumber
         ).toHaveText(expect.stringContaining(registration.registrationNumber))
-        if (managesYear && progress[`${type}Grant`]) {
+        // The page shows the latest accreditation granted here, the
+        // ACCREDITATION_YEAR one once Test 1 or 2 has granted it, and the
+        // registration alone before that.
+        if (progress[`${type}Grant`]) {
           await expect(
             ManageRegistrationAccreditationPage.accreditationNumber
           ).toBeDisplayed()
         } else {
-          // This year's accreditation is Re-Ex's: the page shows the
-          // registration alone.
           await expect(
             ManageRegistrationAccreditationPage.registrationStatusTag
           ).toHaveText(expect.stringMatching(/granted|approved/i))
@@ -207,8 +280,8 @@ describe('In-year changes: an overseas site added to a granted accreditation - t
   it('Test 4: operator adds a registered overseas site to the accreditation in-year and submits the request', async function () {
     requireStage(
       this,
-      'exporterGrant',
-      "the exporter's accreditation was not granted"
+      'sitesReady',
+      "the exporter's overseas sites are not ready (see the prerequisite)"
     )
     const { applicationId, registeredSiteIds } = progress.exporterGrant
 
@@ -350,7 +423,7 @@ describe('In-year changes: an overseas site added to a granted accreditation - t
       expect.objectContaining({
         reference: expect.stringMatching(IN_YEAR_CHANGE_REFERENCE),
         state: WORK_ITEM_STATES.notStarted,
-        requestType: 'Request type: New ORS accreditation'
+        requestType: 'Request type: Add registered ORS to accreditation'
       })
     )
     progress.workItem = workItem

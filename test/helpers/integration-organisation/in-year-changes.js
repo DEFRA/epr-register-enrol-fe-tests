@@ -25,7 +25,10 @@ import {
 } from './accreditation-links.js'
 import { recordAccreditationApplication } from './accreditation-applications.js'
 import { openRegisterEnrolPage } from './register-enrol-sign-in.js'
-import { completeIncompleteOverseasSites } from './seeded-accreditation-journey.js'
+import {
+  addInterimSiteToEachAccreditedSite,
+  completeIncompleteOverseasSites
+} from './seeded-accreditation-journey.js'
 
 // What in-year-changes.integration.js needs on the run's seeded organisation:
 // a registration's accreditation applied for, submitted and granted, and the
@@ -112,9 +115,10 @@ export async function openAccreditation(organisation, registration, year) {
   return (await OperatorAccreditationPage.applicationStatus.getText()).trim()
 }
 
-// An exporter keeps its accredited overseas sites and leaves its registered
-// ones registered, never added to the application, so they are there to add
-// in-year. Returns the registered sites' ids.
+// An exporter keeps its accredited overseas sites, each given an interim site,
+// and leaves its registered ones registered, never added to the application,
+// so they are there to add in-year. Returns the sites' ids and the interim
+// sites added.
 async function completeExporterTasks(applicationId) {
   const material = await completeOutstandingTasks({ isExporter: false })
 
@@ -127,11 +131,22 @@ async function completeExporterTasks(applicationId) {
     $$('[data-testid^="accredited-site-incomplete-"]')
   ).toBeElementsArrayOfSize(0)
 
+  // The in-year tests' starting point: every accredited site has an interim
+  // site. Added through each site's check-your-answers page, which touches no
+  // registered site.
+  const interimSites = await addInterimSiteToEachAccreditedSite(applicationId, {
+    name: (n, orsId) => `In-year interim site ${n} for ORS ${orsId}`
+  })
+  const accreditedSiteIds = await testIds('accredited-site-row-')
   const registeredSiteIds = await testIds('add-button-registered-')
   reportDetails('Overseas sites', {
-    accredited: await testIds('accredited-site-row-'),
-    registered: registeredSiteIds
+    accredited: accreditedSiteIds,
+    registered: registeredSiteIds,
+    interimSites
   })
+  if (accreditedSiteIds.length === 0) {
+    throw new Error('The exporter has no accredited overseas site')
+  }
   if (registeredSiteIds.length === 0) {
     throw new Error(
       'The exporter has no registered overseas site to add in-year'
@@ -142,7 +157,7 @@ async function completeExporterTasks(applicationId) {
   await expect(TaskListPage.overseasSitesStatus).toHaveText('COMPLETED')
   // BES evidence, for the sites outside the EU and OECD.
   await completeOutstandingTasks({ isExporter: true })
-  return { material, registeredSiteIds }
+  return { material, accreditedSiteIds, registeredSiteIds, interimSites }
 }
 
 async function applyAndSubmit(organisation, registration) {
@@ -155,7 +170,7 @@ async function applyAndSubmit(organisation, registration) {
     .split('/accreditation/task-list/')[1]
     .split('?')[0]
 
-  const { material, registeredSiteIds } = await reportStep(
+  const { material, ...sites } = await reportStep(
     'Operator: complete every task',
     async () =>
       isExporter
@@ -187,7 +202,7 @@ async function applyAndSubmit(organisation, registration) {
   return {
     applicationId,
     applicationReference,
-    ...(registeredSiteIds && { registeredSiteIds })
+    ...sites
   }
 }
 
@@ -244,8 +259,9 @@ async function grantInCaseManagement(organisation, registration, reference) {
  * @param {import('./seeded-organisation.js').SeededOrganisation} organisation
  * @param {import('./seeded-organisation.js').SeededRegistration} registration
  * @param {{year: number}} options
- * @returns {Promise<{applicationId: string, applicationReference: string, year: number, registeredSiteIds?: string[]}>}
- *   registeredSiteIds: an exporter's overseas sites left registered
+ * @returns {Promise<{applicationId: string, applicationReference: string, year: number, accreditedSiteIds?: string[], registeredSiteIds?: string[], interimSites?: {orsId: string, interimSiteId: string, name: string}[]}>}
+ *   for an exporter: its accredited overseas sites, each given an interim
+ *   site (interimSites), and those left registered
  */
 export async function grantAccreditation(organisation, registration, { year }) {
   const status = await reportStep(
