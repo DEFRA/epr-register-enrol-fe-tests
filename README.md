@@ -103,9 +103,8 @@ run in CI, and no other config picks them up.
   name is marked against the current version, the interim site change shows,
   and Related change applications lists both), assigns it to themselves, duly
   makes it with no payment date, approves it with no valid from date and
-  confirms
-  contact, so the request reads GRANTED and A carries its new details. Then
-  the operator changes B's town, and the regulator duly makes and refuses
+  confirms contact, so the request reads GRANTED and A carries its new details.
+  Then the operator changes B's town, and the regulator duly makes and refuses
   it, so the request reads REFUSED and B is unchanged and can be changed
   again.
 

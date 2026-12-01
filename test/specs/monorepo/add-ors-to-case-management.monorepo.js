@@ -238,7 +238,7 @@ describe('RA-739: an add-ORS change request reaches case management @monorepo', 
           applicationReference: item.reference,
           submissionReference,
           submissionSize: SITES.length,
-          // RA-681: an add is sent with no selected flag, so saved as false
+          // RA-681: an add's ORS is registered until the add is granted
           selected: false
         })
       )
