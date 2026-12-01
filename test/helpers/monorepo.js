@@ -660,7 +660,7 @@ async function readSavedSnapshot(file, expected) {
  */
 const ROLL_BACK_GRANTS = `
   // RA-676: a withdrawal writes its own reason.
-  const GRANTED = ['ChangeRequestGranted', 'ChangeRequestDeaccredited']
+  const GRANTED = ['ChangeRequestGranted', 'ChangeRequestWithdrawalGranted']
   const mismatches = []
   function rollBackGrants(versions, filter, label) {
     let deleted = 0
