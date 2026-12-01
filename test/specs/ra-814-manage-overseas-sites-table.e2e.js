@@ -20,7 +20,7 @@ import { MANAGE_PATH as NO_OVERSEAS_SITES_MANAGE_PATH } from '../fixtures/no-ove
  * "In progress" and "View change requests". The Add buttons, Remove and a
  * registered site's Change in the design are for later tickets, so must not
  * show. RA-676's Withdraw shows only on an approved ORS with no active item
- * (see ra-676-withdraw-ors-from-accreditation).
+ * (see monorepo/withdraw-accredited-ors.monorepo.js).
  *
  * Read-only, against the backend's dev seed (see ra-425's header):
  *   - org 50018 (test/fixtures/manage-exporter-org.js): ORSs 001-003

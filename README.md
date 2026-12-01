@@ -112,6 +112,17 @@ run in CI, and no other config picks them up.
   management): merge this repo's RA-782 PR after theirs, as CI's journey
   tests run the services' `:latest` images.
 
+- `withdraw-accredited-ors` (RA-676): the operator withdraws org 50025's accredited
+  ORSs from the accreditation. Each free approved ORS has a red Withdraw link,
+  and A's confirmation page sums up the ORS and its interim sites; withdrawing
+  A (and B, then taking B out again) puts it in the request as "Accreditation:
+  ORS withdraw" with nothing to pay; submitting goes straight to the
+  confirmation, case management raises one free ORS withdrawal work item, and
+  A still reads Approved until the regulator decides. Last, B is put in the
+  state a granted withdrawal leaves it in and added again through the normal
+  journey, with its old answers filled in and editable, and charged for. The
+  decision itself is covered by mgmt-tests' ra-676 spec.
+
 1. Start the monorepo's stack from its root: `docker compose up --build -d`.
    It binds the same ports as this repo's own stack (3000, 8080), so stop
    that first (`docker compose stop` here).
@@ -134,7 +145,11 @@ requests, clears Delhi's BES evidence on the accreditation and removes the
 sampling plan files it adds (`e2e-plan-…`), then gives Delhi and the sampling
 plan the files each check needs. `update-accredited-ors` deletes 50025's
 change requests and the work items and submissions they raised; it approves
-nothing, so 50025's seeded ORSs never change. `review-ors-update` does the
+nothing, so 50025's seeded ORSs never change. `withdraw-accredited-ors` does
+the same, and approves nothing either; it changes only B, in its last test,
+which its `after` hook puts back from a snapshot of B kept on disk (in the
+system temp folder), so a run killed before then is put right by the next
+run of any 50025 spec. `review-ors-update` does the
 same, and puts 50025's A and B back as its `before` hook found them: it
 snapshots them from the accreditation application and restores that
 snapshot. The snapshot is kept on disk (in the system temp folder) until the
@@ -150,9 +165,9 @@ granted Lyon would otherwise stop the other 50019 specs adding it, the files
 given to Delhi would trip their uploads, and a granted A would no longer
 have the names the 50025 specs expect. All the 50019 specs share that
 organisation, as does the mgmt-tests suite's ra-495-add-ors-operator-journey
-spec, which resets 50019 the same way; the two 50025 specs share that one,
-as does the mgmt-tests suite's ra-782-update-ors-operator-journey spec,
-which resets 50025 too. Never run any two specs that share an organisation
+spec, which resets 50019 the same way; the three 50025 specs share that one,
+as do the mgmt-tests suite's ra-782-update-ors-operator-journey and
+ra-676-withdraw-ors-operator-journey specs, which reset 50025 too. Never run any two specs that share an organisation
 at once.
 `MONOREPO_BASE_URL`, `MONOREPO_CASE_MANAGEMENT_URL` and
 `MONOREPO_MONGO_CONTAINER` override the operator frontend

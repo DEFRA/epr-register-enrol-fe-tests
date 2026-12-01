@@ -374,10 +374,12 @@ describe('RA-676: withdraw an accredited ORS from the accreditation @monorepo', 
     await expect(AccreditationRequestsPage.requestType(ORS.b.orsId)).toHaveText(
       'New ORS'
     )
-    // The normal, charged add journey.
+    // The normal, charged add journey: £328 for the one ORS.
     await expect(AccreditationRequestsPage.chargeCount).toHaveText(
       'Number of overseas reprocessing sites: 1'
     )
-    await expect(AccreditationRequestsPage.chargeTotal).not.toHaveText('£0.00')
+    await expect(AccreditationRequestsPage.chargeTotal).toHaveText(
+      expect.stringContaining('£328.00')
+    )
   })
 })
