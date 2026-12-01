@@ -54,15 +54,23 @@ import { seededRegistrationYear } from '../fixtures/year-suffix.js'
  * Docker-only because deployed environments have no such seed.
  */
 
+// The banner only gives the deadline until it passes: the end of 30 September
+// in the UK, which is on BST, the year before the one offered.
+const deadlineHasPassed = (year) => Date.now() >= Date.UTC(year - 1, 8, 30, 23)
+
 async function expectApplyBanner(year, applyPath) {
   const managePage = ManageRegistrationAccreditationPage
   await expect(managePage.applyBannerTitle).toHaveText('Important')
   await expect(managePage.applyBannerHeading).toHaveText(
     `You can now apply for ${year} accreditation`
   )
-  await expect(managePage.applyBannerBody).toHaveText(
-    `Apply by 30 September ${year - 1} to be accredited from 1 January ${year}.`
-  )
+  if (deadlineHasPassed(year)) {
+    await expect(managePage.applyBannerBody).not.toBeExisting()
+  } else {
+    await expect(managePage.applyBannerBody).toHaveText(
+      `Apply by 30 September ${year - 1} to be accredited from 1 January ${year}.`
+    )
+  }
   await expect(managePage.applyBannerLink).toHaveText(
     `Start your ${year} application`
   )
