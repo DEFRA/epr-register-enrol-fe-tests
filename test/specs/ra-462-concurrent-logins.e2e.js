@@ -33,10 +33,27 @@ const HOME = '/'
 // identity-scoped and role-agnostic (stub/controller.js calls
 // markLoginAndNotifyPrevious for any user), so the operator is a like-for-like
 // stand-in for the regulator this spec used to sign in as.
+//
+// deleteCookies() only clears the cookies of the page the browser is on, so
+// open this app first: a sign-out that ended on the Re-Ex frontend would
+// otherwise leave this app's cookies in place.
 async function stubLoginAsOperator() {
+  await LoginPage.openOperatorLogin()
   await browser.deleteCookies()
   await LoginPage.openOperatorLogin()
   await LoginPage.loginAsOperator()
+}
+
+// Restores jar A as host-only cookies. Set with the domain getCookies()
+// reports, they become domain cookies alongside the host-only ones the app
+// sets, the browser sends two `session` cookies, and the app no longer sees
+// the signed-in user.
+async function restoreCookies(jar) {
+  await browser.deleteCookies()
+  await browser.setCookies(
+    // eslint-disable-next-line no-unused-vars
+    jar.map(({ domain, ...cookie }) => cookie)
+  )
 }
 
 // The just-signed-in session only gets its notice if the registry still holds
@@ -80,8 +97,7 @@ describe('RA-462 concurrent-login notification', () => {
   })
 
   it('does not sign out the session that was already active', async () => {
-    await browser.deleteCookies()
-    await browser.setCookies(jarA)
+    await restoreCookies(jarA)
     await browser.url(HOME)
 
     // The first session is still valid — not bounced to the login page, and

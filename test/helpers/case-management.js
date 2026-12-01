@@ -246,6 +246,28 @@ export async function pushStatusChanged(
   return body.json()
 }
 
+// RA-753: simulates case management issuing an application's accreditation
+// number, step 1 of its approval (RA-783), bypassing management-fe as
+// pushStatusChanged does. With DomainModel__DualWrite on, an approval push for
+// an application with no accreditation number is refused (409
+// AccreditationNumberMissing), so call this before pushing `approved`. Same
+// case-management caller identity, and the same Development-mode bypass, as
+// raiseQuery above. It takes no body: the number comes from the
+// application's own year and registration.
+export async function issueAccreditationNumber(organisationId, applicationId) {
+  const { statusCode, body } = await request(
+    apiUrl(`/${organisationId}/${applicationId}/accreditation-number`),
+    { method: 'POST' }
+  )
+  const text = await body.text()
+  if (statusCode !== 200) {
+    throw new Error(
+      `Failed to issue an accreditation number for application ${applicationId}: HTTP ${statusCode} ${text}`
+    )
+  }
+  return text ? JSON.parse(text) : null
+}
+
 // Calls the OJ Withdraw endpoint directly, the same bypass-the-UI approach
 // as patchSection below, to prove the backend's own withdraw guard - not
 // just the frontend withdraw link's visibility - accepts the request. Added
@@ -356,4 +378,31 @@ export async function patchChangeRequestSite(
     }
   )
   return { statusCode, body: await body.json() }
+}
+
+// RA-698: asks the backend to change a Queried item's answers, or one of its
+// interim sites' (the item-keyed route, not the draft's), and returns the
+// status code and the parsed body, so a spec can prove the server-side lock on
+// the fields a query leaves closed, and on an item that is no longer Queried,
+// rather than just the UI offering no way to change them.
+export async function patchQueriedItem(
+  organisationId,
+  applicationId,
+  itemId,
+  answers,
+  { interimSiteId } = {}
+) {
+  const path = interimSiteId
+    ? `/items/${itemId}/interim-sites/${interimSiteId}/answers`
+    : `/items/${itemId}/answers`
+  const { statusCode, body } = await request(
+    accreditationChangesUrl(organisationId, applicationId, path),
+    {
+      method: 'PATCH',
+      headers: { ...frontendAuthHeaders(), 'content-type': 'application/json' },
+      body: JSON.stringify(answers)
+    }
+  )
+  const text = await body.text()
+  return { statusCode, body: text ? JSON.parse(text) : null }
 }

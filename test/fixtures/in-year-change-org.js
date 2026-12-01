@@ -4,6 +4,7 @@
 // spec may share it. The backend (DevSeed, alongside RA-425's org 50018) and
 // the frontend's stub define the same org: keep all three in step.
 
+import { exporterApplicationId } from './change-request-seed.js'
 import { seededRegistrationYear, yearSuffix } from './year-suffix.js'
 
 export const ORGANISATION_ID = '50019'
@@ -36,7 +37,7 @@ export const ORS = {
   // Turkey: coordinates only, so R code and conditions of export are
   // missing; Turkey is in the OECD, so no BES evidence.
   izmir: { siteId: 901912, orsId: '007' },
-  // Spain: never registered (IsNewSite), so on neither tab and not addable.
+  // Spain: never registered (IsNewSite), so not listed and not addable.
   valencia: { siteId: 901913, orsId: '008' }
 }
 
@@ -44,4 +45,17 @@ export const ORS = {
 // routes and backend endpoints take: "a", the year, then the org id padded to
 // 19 digits (the backend's DevExporterAccreditationSeedService.ApplicationIdFor).
 export const accreditationApplicationId = (year) =>
-  `a${year}${ORGANISATION_ID.padStart(19, '0')}`
+  exporterApplicationId(ORGANISATION_ID, year)
+
+// RA-698: how the operator answers the regulator's query on Lyon's add-ORS
+// item (test/specs/monorepo/add-ors-to-case-management.monorepo.js), and the
+// regulator's note.
+export const QUERY_RESPONSE = {
+  note: 'Please correct the site name and add a contact for the site.',
+  siteName: 'Lyon Plastiques Recyclage SA',
+  contact: {
+    name: 'Camille Laurent',
+    email: 'camille.laurent@example.com',
+    phone: '+33 4 72 00 00 00'
+  }
+}

@@ -155,7 +155,7 @@ export function assertLatestStatusMatchesHistory(record, what) {
 
 // The status on a date from a statusTimeline: that of the period containing
 // it, or null before the first. ISO dates compare as strings.
-const statusOnFromTimeline = (timeline, date) =>
+export const statusOnFromTimeline = (timeline, date) =>
   timeline.find(
     ({ effectiveFromDate, effectiveToDate }) =>
       effectiveFromDate <= date &&
@@ -165,18 +165,53 @@ const statusOnFromTimeline = (timeline, date) =>
 // The same answer straight from a statusHistory: of the entries started by the
 // date, the latest effectiveFromDate, then the latest recordedAt. The history
 // is oldest first and the sort is stable, so a full tie goes to the later entry.
-const statusOnFromHistory = (history, date) =>
+export const statusOnFromHistory = (history, date) =>
   history
     .filter(({ effectiveFromDate }) => effectiveFromDate <= date)
     .sort(byPrecedence)
     .at(-1)?.status ?? null
 
-// statusTimeline (RA-809): the statusHistory as periods that don't overlap, in
-// order and with no gaps, adjacent periods of one status merged and only the
-// last open-ended. It ends on latestStatus's status, and gives the same status
-// on a date as the history.
-export function assertStatusTimeline(record, what) {
-  const { statusHistory: history, statusTimeline: timeline } = record
+// statusTimeline (RA-809) as the ticket's algorithm builds it from a
+// statusHistory, using only each entry's status, effectiveFromDate and
+// recordedAt:
+//   1. an empty history has an empty timeline;
+//   2. sort the entries by effectiveFromDate, then recordedAt, oldest first;
+//   3. for each effectiveFromDate keep only the entry recorded latest (the
+//      others are overruled on their first day, so never apply);
+//   4. one period per entry kept, from its effectiveFromDate to the day before
+//      the next kept entry's, the last with no end (effectiveToDate null);
+//   5. merge adjacent periods of the same status, keeping the first's start
+//      and the last's end.
+export function timelineFromHistory(history) {
+  const sorted = [...history].sort(byPrecedence)
+  const kept = sorted.filter(
+    (entry, index) =>
+      sorted[index + 1]?.effectiveFromDate !== entry.effectiveFromDate
+  )
+  const periods = kept.map((entry, index) => ({
+    status: entry.status,
+    effectiveFromDate: entry.effectiveFromDate,
+    effectiveToDate: kept[index + 1]
+      ? addDays(kept[index + 1].effectiveFromDate, -1)
+      : null
+  }))
+  return periods.reduce((merged, period) => {
+    const previous = merged.at(-1)
+    if (previous?.status === period.status) {
+      previous.effectiveToDate = period.effectiveToDate
+    } else {
+      merged.push({ ...period })
+    }
+    return merged
+  }, [])
+}
+
+// The shape of a statusTimeline on its own, for a record served without its
+// statusHistory, such as a search item's accreditation (RA-831): periods in
+// order with no gaps or overlaps, adjacent periods of one status merged, only
+// the last open-ended, and ending on latestStatus's status.
+export function assertTimelinePeriods(record, what) {
+  const { statusTimeline: timeline } = record
   assert.ok(
     Array.isArray(timeline) && timeline.length > 0,
     `${what} has no statusTimeline`
@@ -230,6 +265,22 @@ export function assertStatusTimeline(record, what) {
     record.latestStatus.status,
     `${what} timeline does not end on latestStatus's status`
   )
+}
+
+// statusTimeline (RA-809): the statusHistory as periods that don't overlap, in
+// order and with no gaps, adjacent periods of one status merged and only the
+// last open-ended. It ends on latestStatus's status, and gives the same status
+// on a date as the history.
+export function assertStatusTimeline(record, what) {
+  const { statusHistory: history, statusTimeline: timeline } = record
+  assert.ok(
+    Array.isArray(history) && history.length > 0,
+    `${what} has no statusHistory to resolve a statusTimeline from`
+  )
+
+  // The structural checks first, so a broken timeline fails with what is
+  // wrong with it rather than as a difference from the expected one.
+  assertTimelinePeriods(record, what)
 
   // The status can only change where an entry or a period starts or ends, so
   // check each of those days and the days either side.
@@ -246,6 +297,13 @@ export function assertStatusTimeline(record, what) {
       `${what} status on ${date}, from the timeline and from the history`
     )
   }
+
+  // Last, exactly the ticket's algorithm applied to the history served with it.
+  assert.deepStrictEqual(
+    timeline,
+    timelineFromHistory(history),
+    `${what} statusTimeline is not its statusHistory flattened`
+  )
 }
 
 // An accreditation's status to filter on: latestStatus's since RA-773, the
