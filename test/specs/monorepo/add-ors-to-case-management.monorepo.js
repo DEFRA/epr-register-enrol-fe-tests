@@ -190,7 +190,7 @@ describe('RA-739: an add-ORS change request reaches case management @monorepo', 
       await SubmitApplicationPage.submitApplication()
       // Only reached once case management has accepted the submission: a
       // refusal reopens the request and shows the submission error instead.
-      // RA-600: a charged change now asks how to pay first.
+      // A charged change asks how to pay (RA-600); bank transfer goes on to /payment.
       await waitForPath('/pay')
       await PayPage.payByBankTransfer()
       await waitForPath('/payment')

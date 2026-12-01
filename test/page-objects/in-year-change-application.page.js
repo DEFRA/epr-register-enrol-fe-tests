@@ -8,10 +8,6 @@ class InYearChangeApplicationPage extends Page {
     return $('[data-testid="page-heading"]')
   }
 
-  get paymentState() {
-    return $('[data-testid="payment-state"]')
-  }
-
   get sites() {
     return $$('[data-testid="application-site"]')
   }

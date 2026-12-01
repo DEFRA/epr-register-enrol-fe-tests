@@ -253,7 +253,7 @@ describe('RA-782: an ORS update reviewed, approved and refused in case managemen
       await SubmitApplicationPage.submitApplication()
       // C is charged for, so the payment page; reached only once case
       // management has accepted the request (one submission for A and C).
-      // RA-600: a charged change now asks how to pay first.
+      // A charged change asks how to pay (RA-600); bank transfer goes on to /payment.
       await waitForPath('/pay')
       await PayPage.payByBankTransfer()
       await waitForPath('/payment')

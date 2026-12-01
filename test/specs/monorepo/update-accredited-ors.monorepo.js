@@ -299,7 +299,7 @@ describe('RA-682: change accredited ORSs alongside adding one @monorepo', () => 
     await waitForPath('/declaration')
     await SubmitApplicationPage.submitApplication()
     // Reached only once case management has accepted both submissions.
-    // RA-600: a charged change now asks how to pay first.
+    // A charged change asks how to pay (RA-600); bank transfer goes on to /payment.
     await waitForPath('/pay')
     await PayPage.payByBankTransfer()
     await waitForPath('/payment')

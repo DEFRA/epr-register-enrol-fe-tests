@@ -15,7 +15,7 @@ import {
   skipDockerOnlyOnDeployedEnvironment
 } from '../helpers/docker-only.js'
 import { readSeededYear } from '../helpers/seeded-year.js'
-import { waitForUrl } from '../helpers/wait-for-url.js'
+import { waitForPath } from '../helpers/wait-for-url.js'
 import {
   ORGANISATION_ID,
   ORGANISATION_NAME,
@@ -65,14 +65,6 @@ describe(`RA-600: pay for an in-year change ${DOCKER_ONLY_TAG}`, () => {
     await LoginPage.signOut()
   })
 
-  async function waitForPath(suffix) {
-    await waitForUrl(
-      (url) => new URL(url).pathname.endsWith(suffix),
-      `Did not reach ${suffix}`,
-      { timeout: 30000 }
-    )
-  }
-
   async function addSites(siteIds) {
     for (const siteId of siteIds) {
       expect(
@@ -90,14 +82,15 @@ describe(`RA-600: pay for an in-year change ${DOCKER_ONLY_TAG}`, () => {
     await SubmitApplicationPage.submitApplication()
   }
 
-  it('asks how to pay, and an application paid later can be found and paid from the dashboard (RA-718, RA-777)', async () => {
+  it('asks how to pay, and an application paid later can be found from the dashboard and returned to the pay page (RA-718, RA-777)', async () => {
     await addSites(registeredSiteIds(2, 2))
     await submitThroughDeclaration()
 
     await waitForPath('/pay')
     await expect(PayPage.submittedPanel).toBeDisplayed()
-    // No case references here: this sandbox submits without case management
-    // (AccreditationChanges__SubmitToCaseManagement=false), so none are shown.
+    // This sandbox submits without case management
+    // (AccreditationChanges__SubmitToCaseManagement=false), so no references.
+    await expect(PayPage.references).toBeElementsArrayOfSize(0)
     await expect(PayPage.total).toHaveText('£656.00')
     await expect(PayPage.payByCard).toBeExisting()
     await expect(PayPage.payByBankTransferOption).toBeExisting()
@@ -133,6 +126,7 @@ describe(`RA-600: pay for an in-year change ${DOCKER_ONLY_TAG}`, () => {
     await waitForPath('/pay')
     expect(new URL(await browser.getUrl()).searchParams.get('resume')).toBe('1')
     await expect(PayPage.submittedPanel).not.toBeExisting()
+    await expect(PayPage.payByCard).toBeExisting()
     await PayPage.payByBankTransfer()
     await waitForPath('/payment')
     await expect(ViewPaymentDetailsPage.amountDue).toHaveText(
