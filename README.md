@@ -101,7 +101,7 @@ run in CI, and no other config picks them up.
   ORS" and C's "Add registered ORS to accreditation" under one `SUB-…` reference
   with "(2 requests)"; the regulator opens A's update (the changed name is
   marked against the current version, the interim site change shows, and
-  Related change requests lists both), assigns it to themselves, duly makes
+  Related change applications lists both), assigns it to themselves, duly makes
   it with no payment date, approves it with no valid from date and confirms
   contact, so the request reads GRANTED and A carries its new details. Then
   the operator changes B's town, and the regulator duly makes and refuses

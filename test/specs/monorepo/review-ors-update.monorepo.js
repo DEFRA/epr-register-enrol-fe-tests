@@ -59,7 +59,7 @@ import {
 //   2 regulator   sees A's update and C's add as two cards sharing one SUB
 //                 reference with "(2 requests)" (RA-767); opens A's update:
 //                 its name row is marked changed, the interim site change
-//                 shows, and Related change requests lists both
+//                 shows, and Related change applications lists both
 //   3 regulator   assigns it to themselves, duly makes it (no payment date to
 //                 enter), approves it (no valid from date) and confirms
 //                 contact: Granted
@@ -407,12 +407,12 @@ describe('RA-782: an ORS update reviewed, approved and refused in case managemen
     )
 
     await reportStep(
-      'Regulator: Related change requests lists the update and the add',
+      'Regulator: Related change applications lists the update and the add',
       async () => {
         await CmWorkItemPage.clickReliably(CmWorkItemPage.relatedRequestsTab)
         await waitForPath(`/work-items/${aCard.workItemId}/related-requests`)
         const related = await CmWorkItemPage.relatedRequests()
-        reportDetails('Related change requests', related)
+        reportDetails('Related change applications', related)
         expect(related.map((r) => r.reference).sort()).toEqual(
           [
             progress.a.applicationReference,

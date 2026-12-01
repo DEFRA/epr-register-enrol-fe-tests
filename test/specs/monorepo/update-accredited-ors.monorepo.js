@@ -360,7 +360,7 @@ describe('RA-682: change accredited ORSs alongside adding one @monorepo', () => 
     expect(bySite[ORS.c.siteId].typeId).toBe(ADD)
     expect(bySite[ORS.c.siteId].chargePence).toBeGreaterThan(0)
     // RA-681: case management names an update's ORS "approved" or
-    // "registered" from its selected flag: A and B are accredited ORSs. An
+    // "registered" from its selected flag: A and B are approved ORSs. An
     // add is always sent as selected.
     expect(bySite[ORS.c.siteId].selected).toBe(true)
     for (const site of [ORS.a, ORS.b]) {
