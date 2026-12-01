@@ -69,9 +69,9 @@ run in CI, and no other config picks them up.
   overseas reprocessing sites to org 50019's accreditation and submits the
   request; case management raises one application per site, each with its
   own `IYC-ORS-…` reference and the shared `SUB-…` reference, listed as
-  "Add registered ORS to accreditation" with "(2 requests)" under the "In-year change"
-  application type; the operator's change request shows each site's own
-  reference. The monorepo's operator backend has
+  "Add registered ORS to accreditation" with "(2 requests)" under the
+  "In-year change" application type; the operator's change request shows
+  each site's own reference. The monorepo's operator backend has
   `AccreditationChanges__SubmitToCaseManagement` on for this.
 - `add-ors-case-management-decision` (RA-495): the operator requests
   org 50019's Lyon site; the regulator duly makes it (the request reads
@@ -98,11 +98,12 @@ run in CI, and no other config picks them up.
 - `review-ors-update` (RA-782, RA-767): the operator changes the name of
   org 50025's ORS A and one of its interim sites, adds registered C in the
   same request and submits; case management lists A's "Update approved
-  ORS" and C's "Add registered ORS to accreditation" under one `SUB-…` reference
-  with "(2 requests)"; the regulator opens A's update (the changed name is
-  marked against the current version, the interim site change shows, and
-  Related change applications lists both), assigns it to themselves, duly makes
-  it with no payment date, approves it with no valid from date and confirms
+  ORS" and C's "Add registered ORS to accreditation" under one `SUB-…`
+  reference with "(2 requests)"; the regulator opens A's update (the changed
+  name is marked against the current version, the interim site change shows,
+  and Related change applications lists both), assigns it to themselves, duly
+  makes it with no payment date, approves it with no valid from date and
+  confirms
   contact, so the request reads GRANTED and A carries its new details. Then
   the operator changes B's town, and the regulator duly makes and refuses
   it, so the request reads REFUSED and B is unchanged and can be changed
