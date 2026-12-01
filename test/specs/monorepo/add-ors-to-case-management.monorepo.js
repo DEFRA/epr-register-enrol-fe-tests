@@ -47,9 +47,9 @@ import {
 // npm run test:monorepo (wdio.monorepo.conf.js). Never in CI.
 //
 // RA-739: an in-year change request reaches case management. The monorepo's
-// operator backend has AccreditationChanges__SubmitToCaseManagement on, so
-// submitting sends the request to the real case management backend, which
-// splits it into one application per site:
+// operator backend has CaseWorking__UseStub off, so submitting sends the
+// request to the real case management backend, which splits it into one
+// application per site:
 //
 //   1 operator    adds two registered ORSs to org 50019's current
 //                 accreditation and submits the request

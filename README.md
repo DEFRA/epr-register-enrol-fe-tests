@@ -72,7 +72,7 @@ run in CI, and no other config picks them up.
   "New ORS accreditation" with "(2 requests)" under the "In-year change"
   application type; the operator's change request shows each site's own
   reference. The monorepo's operator backend has
-  `AccreditationChanges__SubmitToCaseManagement` on for this.
+  `CaseWorking__UseStub` off for this.
 - `add-ors-case-management-decision` (RA-495): the operator requests
   org 50019's Lyon site; the regulator duly makes it (the request reads
   DULY MADE and the site stays locked), refuses it and confirms contact, so
