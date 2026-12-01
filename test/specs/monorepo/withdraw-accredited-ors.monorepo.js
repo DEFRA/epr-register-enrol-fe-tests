@@ -9,7 +9,7 @@ import WithdrawOverseasSitePage from 'page-objects/withdraw-overseas-site.page'
 import { getAccreditationChanges } from '../../helpers/case-management.js'
 import { assertDeclarationContent } from '../../helpers/declaration.js'
 import {
-  DEACCREDIT_OVERSEAS_SITE_TYPE_ID as DEACCREDIT,
+  WITHDRAW_OVERSEAS_SITE_TYPE_ID as WITHDRAW,
   clearChangeRequests,
   discardOverseasSitesSnapshot,
   markOverseasSiteWithdrawn,
@@ -278,7 +278,7 @@ describe('RA-676: withdraw an accredited ORS from the accreditation @monorepo', 
     expect(requests).toHaveLength(1)
     const [request] = requests
     expect(request.status).toBe('Submitted')
-    expect(request.changeType).toBe(DEACCREDIT)
+    expect(request.changeType).toBe(WITHDRAW)
     expect(request.charge.totalPence).toBe(0)
     expect(request.sites).toHaveLength(1)
     expect(request.sites[0].orsId).toBe(ORS.a.orsId)
@@ -330,7 +330,7 @@ describe('RA-676: withdraw an accredited ORS from the accreditation @monorepo', 
 
     expect(workItems).toHaveLength(1)
     const [workItem] = workItems
-    expect(workItem.typeId).toBe(DEACCREDIT)
+    expect(workItem.typeId).toBe(WITHDRAW)
     expect(Number(workItem.siteId)).toBe(ORS.a.siteId)
     expect(workItem.chargePence).toBe(0)
     expect(workItem.applicationReference).toMatch(IN_YEAR_CHANGE_REFERENCE)

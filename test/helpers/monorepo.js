@@ -166,11 +166,11 @@ export const ADD_OVERSEAS_SITE_TYPE_ID = 'add-overseas-site'
 // holding both is sent as one submission, under the request's own id.
 export const UPDATE_OVERSEAS_SITE_TYPE_ID = 'update-overseas-site'
 // RA-676: withdrawing an accredited ORS from the accreditation.
-export const DEACCREDIT_OVERSEAS_SITE_TYPE_ID = 'deaccredit-overseas-site'
+export const WITHDRAW_OVERSEAS_SITE_TYPE_ID = 'withdraw-overseas-site'
 const ORS_CHANGE_TYPE_IDS = [
   ADD_OVERSEAS_SITE_TYPE_ID,
   UPDATE_OVERSEAS_SITE_TYPE_ID,
-  DEACCREDIT_OVERSEAS_SITE_TYPE_ID
+  WITHDRAW_OVERSEAS_SITE_TYPE_ID
 ]
 
 /**
