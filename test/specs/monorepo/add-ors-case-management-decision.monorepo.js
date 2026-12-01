@@ -9,6 +9,7 @@ import CmChangeValidFromPage from 'page-objects/cm-change-valid-from.page'
 import CmWorkItemPage from 'page-objects/cm-work-item.page'
 import ManageOverseasSitesPage from 'page-objects/manage-overseas-sites.page'
 import SubmitApplicationPage from 'page-objects/submit-application.page'
+import PayPage from 'page-objects/pay.page'
 import { ukToday } from 'page-objects/cm-decision.page'
 
 import {
@@ -193,6 +194,9 @@ describe('RA-495: an add-ORS change request decided in case management @monorepo
     await AccreditationRequestsPage.continue()
     await waitForPath('/declaration')
     await SubmitApplicationPage.submitApplication()
+    // RA-600: a charged change now asks how to pay first.
+    await waitForPath('/pay')
+    await PayPage.payByBankTransfer()
     await waitForPath('/payment')
 
     const { requests } = await getAccreditationChanges(
@@ -545,6 +549,9 @@ describe("RA-495: a granted add-ORS request writes the operator's supplied answe
         await AccreditationRequestsPage.continue()
         await waitForPath('/declaration')
         await SubmitApplicationPage.submitApplication()
+        // RA-600: a charged change now asks how to pay first.
+        await waitForPath('/pay')
+        await PayPage.payByBankTransfer()
         await waitForPath('/payment')
       }
     )

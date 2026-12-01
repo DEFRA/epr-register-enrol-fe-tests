@@ -9,6 +9,7 @@ import CmWorkItemPage from 'page-objects/cm-work-item.page'
 import CmWorkItemsPage from 'page-objects/cm-work-items.page'
 import ManageOverseasSitesPage from 'page-objects/manage-overseas-sites.page'
 import SubmitApplicationPage from 'page-objects/submit-application.page'
+import PayPage from 'page-objects/pay.page'
 import UpdateOverseasSitePage from 'page-objects/update-overseas-site.page'
 
 import {
@@ -252,6 +253,9 @@ describe('RA-782: an ORS update reviewed, approved and refused in case managemen
       await SubmitApplicationPage.submitApplication()
       // C is charged for, so the payment page; reached only once case
       // management has accepted the request (one submission for A and C).
+      // RA-600: a charged change now asks how to pay first.
+      await waitForPath('/pay')
+      await PayPage.payByBankTransfer()
       await waitForPath('/payment')
     })
 

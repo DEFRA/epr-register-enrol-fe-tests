@@ -51,6 +51,16 @@ class ManageRegistrationAccreditationPage extends Page {
     return $('[data-testid="back-link"]')
   }
 
+  // RA-600 (RA-777 AC01): "You still need to pay", while an in-year change
+  // application owes a charge, with a link to each one.
+  get outstandingPaymentBanner() {
+    return $('[data-testid="outstanding-payment-banner"]')
+  }
+
+  get outstandingPaymentLinks() {
+    return $$('[data-testid="outstanding-payment-link"]')
+  }
+
   // RA-697: the "In year change requests" section, one row per change type
   // with active items.
   get changeRequestsHeading() {

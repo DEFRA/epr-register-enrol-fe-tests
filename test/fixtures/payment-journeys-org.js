@@ -1,0 +1,26 @@
+// Org 50028 ("Payment Journeys Exports Ltd", Plastic exporter), which exists
+// only for ra-600-pay-for-in-year-changes.e2e.js: that spec submits in-year
+// change requests against it, which is one-way, so no other spec may share
+// it. The backend (DevExporterOrg.PaymentJourneys) and the frontend's stub
+// define the same org: keep all three in step.
+
+import { exporterApplicationId } from './change-request-seed.js'
+import { seededRegistrationYear, yearSuffix } from './year-suffix.js'
+
+export const ORGANISATION_ID = '50028'
+export const ORGANISATION_NAME = 'Payment Journeys Exports Ltd'
+export const MATERIAL = 'Plastic'
+
+export const registrationNumber = (year) => `R${yearSuffix(year)}EX0500280001PL`
+
+export const MANAGE_PATH = `/manage/${ORGANISATION_ID}/${registrationNumber(seededRegistrationYear())}/${MATERIAL}`
+
+// Site 902801 (ORS 001) is accredited, so it can be updated for free; 902802
+// to 902821 (ORS 002 to 021) are registered only, complete, EU and OECD, so
+// each can be added (£328) with nothing to answer and no BES evidence.
+export const ACCREDITED_SITE_ID = 902801
+export const registeredSiteIds = (first, count) =>
+  Array.from({ length: count }, (_, i) => 902800 + first + i)
+
+export const accreditationApplicationId = (year) =>
+  exporterApplicationId(ORGANISATION_ID, year)

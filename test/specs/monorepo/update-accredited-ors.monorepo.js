@@ -3,6 +3,7 @@ import AccreditationRequestsPage from 'page-objects/accreditation-requests.page'
 import AddToAccreditationPage from 'page-objects/add-to-accreditation.page'
 import ManageOverseasSitesPage from 'page-objects/manage-overseas-sites.page'
 import SubmitApplicationPage from 'page-objects/submit-application.page'
+import PayPage from 'page-objects/pay.page'
 import UpdateOverseasSitePage from 'page-objects/update-overseas-site.page'
 
 import { getAccreditationChanges } from '../../helpers/case-management.js'
@@ -298,6 +299,9 @@ describe('RA-682: change accredited ORSs alongside adding one @monorepo', () => 
     await waitForPath('/declaration')
     await SubmitApplicationPage.submitApplication()
     // Reached only once case management has accepted both submissions.
+    // RA-600: a charged change now asks how to pay first.
+    await waitForPath('/pay')
+    await PayPage.payByBankTransfer()
     await waitForPath('/payment')
 
     const { requests } = await getAccreditationChanges(

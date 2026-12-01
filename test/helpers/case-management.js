@@ -337,7 +337,8 @@ export async function getAccreditationChanges(organisationId, applicationId) {
 export async function addSiteToChangeRequest(
   organisationId,
   applicationId,
-  siteId
+  siteId,
+  changeType = 'add-overseas-site'
 ) {
   const { statusCode, body } = await request(
     accreditationChangesUrl(
@@ -348,7 +349,7 @@ export async function addSiteToChangeRequest(
     {
       method: 'POST',
       headers: { ...frontendAuthHeaders(), 'content-type': 'application/json' },
-      body: JSON.stringify({ siteId })
+      body: JSON.stringify({ siteId, changeType })
     }
   )
   await body.dump()

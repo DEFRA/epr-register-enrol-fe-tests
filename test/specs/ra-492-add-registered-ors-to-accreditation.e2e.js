@@ -10,6 +10,7 @@ import AddOrsRecyclingOperationPage from 'page-objects/add-ors-recycling-operati
 import AddOrsConditionsOfExportPage from 'page-objects/add-ors-conditions-of-export.page'
 import BesEvidencePage from 'page-objects/bes-evidence.page'
 import SubmitApplicationPage from 'page-objects/submit-application.page'
+import PayPage from 'page-objects/pay.page'
 import ViewPaymentDetailsPage from 'page-objects/view-payment-details.page'
 import { assertEligiblePersonWording } from '../helpers/declaration.js'
 import {
@@ -425,6 +426,9 @@ describe(`RA-492: add a registered ORS to a granted accreditation ${DOCKER_ONLY_
     await waitForPath('/declaration')
 
     await SubmitApplicationPage.submitApplication()
+    // RA-600: a charged change now asks how to pay first.
+    await waitForPath('/pay')
+    await PayPage.payByBankTransfer()
     await waitForPath('/payment')
 
     await expect(ViewPaymentDetailsPage.amountDue).toHaveText(
