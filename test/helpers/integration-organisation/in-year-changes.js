@@ -68,6 +68,10 @@ const accreditationUrl = (organisation, registration, year) =>
 export const inYearRequestsUrl = (applicationId) =>
   `${registerEnrolFrontendUrl()}/accreditation/manage-overseas-sites/${applicationId}/requests`
 
+/** An approved overseas site's in-year details page (RA-682). */
+export const updateSiteUrl = (applicationId, siteId) =>
+  `${registerEnrolFrontendUrl()}/accreditation/manage-overseas-sites/${applicationId}/update/${siteId}`
+
 /** The organisation's one registration of that type and material. */
 export function findRegistration(organisation, wasteProcessingType, material) {
   const registration = organisation.registrations.find(

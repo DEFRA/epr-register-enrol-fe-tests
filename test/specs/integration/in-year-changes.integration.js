@@ -10,6 +10,7 @@ import CmWorkItemsPage from 'page-objects/cm-work-items.page'
 import ManageOverseasSitesPage from 'page-objects/manage-overseas-sites.page'
 import ManageRegistrationAccreditationPage from 'page-objects/manage-registration-accreditation.page'
 import SubmitApplicationPage from 'page-objects/submit-application.page'
+import UpdateOverseasSitePage from 'page-objects/update-overseas-site.page'
 
 import { accreditationYear, caseManagementFrontendUrl } from '../../config.js'
 import {
@@ -19,6 +20,7 @@ import {
   dulyMakeWorkItem,
   signInToCaseManagement
 } from '../../helpers/case-management-journey.js'
+import { assertDeclarationContent } from '../../helpers/declaration.js'
 import { requireSeededOrganisation } from '../../helpers/integration-organisation/index.js'
 import {
   addSiteToChangeRequest,
@@ -26,7 +28,8 @@ import {
   findRegistration,
   grantAccreditation,
   manageUrl,
-  openAccreditation
+  openAccreditation,
+  updateSiteUrl
 } from '../../helpers/integration-organisation/in-year-changes.js'
 import { openRegisterEnrolPage } from '../../helpers/integration-organisation/register-enrol-sign-in.js'
 import { IN_YEAR_CHANGES_MATERIAL } from '../../helpers/integration-organisation/seeded-organisation.js'
@@ -60,6 +63,17 @@ import { waitForUrl } from '../../helpers/wait-for-url.js'
 //   Test 6         case management: duly makes, approves and grants it
 //   Test 7         operator: the change request reads GRANTED and the site is
 //                  accredited
+//   Test 8         RA-682 AC01/AC02: operator changes an approved site's (A's)
+//                  name and contact from its Change link, its locked fields
+//                  (coordinates, recycling operations, Basel codes,
+//                  conditions of export, BES evidence) with no Change link and
+//                  country and coordinates read-only, and saves it
+//   Test 9         RA-682 AC04: operator changes the interim site of another
+//                  approved site (B) and saves it
+//   Test 10        RA-682 AC05/AC06: the request of A and B is free: the
+//                  declaration, then straight to the confirmation, no payment
+//   Test 11        RA-682 AC03: A and B are pending, with no Change link,
+//                  while another approved site still has one
 //
 // The accreditations are ACCREDITATION_YEAR's (next year by default), as
 // accreditation-workflow's are: an application is built from the year
@@ -512,6 +526,293 @@ describe('In-year changes: an overseas site added to a granted accreditation - t
         await expect(
           ManageOverseasSitesPage.siteRow('accredited', progress.site.siteId)
         ).toBeExisting()
+      }
+    )
+  })
+
+  // ── RA-682: change approved overseas sites' details in-year ────────────────
+  // On two of the exporter's approved sites, A and B, each with the interim
+  // site the prerequisite checked. They are approved, not registered, so they
+  // are not the site Test 4 added, and a change to them is a request of its
+  // own, after Tests 5 to 7 have counted Test 4's.
+
+  async function openSiteDetails(siteId) {
+    await openManagePage(progress.exporter, '/overseas-sites')
+    await ManageOverseasSitesPage.table.waitForDisplayed({ timeout: 30000 })
+    await ManageOverseasSitesPage.changeSite(siteId)
+    await waitForPath(`/update/${siteId}`)
+  }
+
+  it("Test 8: operator changes an approved site's name and contact, its locked fields locked (RA-682 AC01, AC02)", async function () {
+    requireStage(
+      this,
+      'sitesReady',
+      "the exporter's overseas sites are not ready (see the prerequisite)"
+    )
+    const { accreditedSiteIds, interimSites } = progress.exporterGrant
+
+    // A and B: the first two approved sites with a Change link on the first
+    // page of Manage overseas reprocessing sites (AC01: a means to change).
+    const [a, b] = await reportStep(
+      'Operator: approved sites with a Change link',
+      async () => {
+        await openManagePage(progress.exporter, '/overseas-sites')
+        await ManageOverseasSitesPage.table.waitForDisplayed({ timeout: 30000 })
+        const changeable = []
+        for (const siteId of accreditedSiteIds) {
+          if (
+            await ManageOverseasSitesPage.changeSiteLink(siteId).isExisting()
+          ) {
+            changeable.push(siteId)
+          }
+        }
+        expect(changeable.length).toBeGreaterThanOrEqual(3)
+        return changeable
+      }
+    )
+    const interimOf = (siteId) =>
+      interimSites.find(({ orsId }) => orsId === siteId)
+    progress.update = {
+      a,
+      b,
+      bInterim: interimOf(b),
+      siteName: `Steel ORS ${a} renamed in-year`,
+      contactName: 'Ines Martens',
+      contactEmail: `ors${a}.in-year@example.com`,
+      interimName: `In-year interim site for ORS ${b}, renamed`
+    }
+    const update = progress.update
+    reportDetails('Sites', { a, b, bInterim: update.bInterim })
+
+    await reportStep(`Operator: open site ${a}'s details`, async () => {
+      await openSiteDetails(a)
+      await expect(UpdateOverseasSitePage.statusTag).toHaveText('Approved')
+    })
+
+    await reportStep(
+      'AC02: coordinates, recycling operations, Basel codes, conditions of export and BES evidence have no Change link',
+      async () => {
+        for (const locked of [
+          'coordinates',
+          'recycling-operation',
+          'basel-codes',
+          // Steel: conditions of export applies to steel and aluminium.
+          'conditions-of-export',
+          'bes-evidence'
+        ]) {
+          await expect(UpdateOverseasSitePage.rowValue(locked)).toExist()
+          await expect(UpdateOverseasSitePage.rowAction(locked)).not.toExist()
+        }
+        for (const changeable of ['site-name', 'location', 'contact-name']) {
+          await expect(UpdateOverseasSitePage.rowAction(changeable)).toExist()
+        }
+      }
+    )
+
+    await reportStep(
+      'AC02: on the location step, country and coordinates are read-only',
+      async () => {
+        await UpdateOverseasSitePage.openRowAction('location')
+        await waitForPath(`/update/${a}/details/location`)
+        for (const field of ['country', 'coordinates']) {
+          await expect(UpdateOverseasSitePage.input(field)).toHaveAttribute(
+            'readonly'
+          )
+          await expect(UpdateOverseasSitePage.input(field)).not.toHaveValue('')
+        }
+        await expect(
+          UpdateOverseasSitePage.input('townOrCity')
+        ).not.toHaveAttribute('readonly')
+        // Saved unchanged: the read-only values are shown but not sent.
+        await UpdateOverseasSitePage.continue()
+        await waitForPath(`/update/${a}`)
+      }
+    )
+
+    await reportStep(
+      'AC01: change the name and contact, and review them',
+      async () => {
+        await UpdateOverseasSitePage.openRowAction('site-name')
+        await UpdateOverseasSitePage.fill({ siteName: update.siteName })
+        await UpdateOverseasSitePage.continue()
+        await waitForPath(`/update/${a}`)
+        await expect(UpdateOverseasSitePage.successBanner).toHaveText(
+          expect.stringContaining('Site name updated.')
+        )
+
+        await UpdateOverseasSitePage.openRowAction('contact-email')
+        await UpdateOverseasSitePage.fill({
+          contactName: update.contactName,
+          contactEmail: update.contactEmail
+        })
+        await UpdateOverseasSitePage.continue()
+        await waitForPath(`/update/${a}`)
+
+        await expect(UpdateOverseasSitePage.statusTag).toHaveText('In progress')
+        await expect(UpdateOverseasSitePage.rowValue('site-name')).toHaveText(
+          update.siteName
+        )
+        await expect(
+          UpdateOverseasSitePage.rowValue('contact-name')
+        ).toHaveText(update.contactName)
+        await expect(
+          UpdateOverseasSitePage.rowValue('contact-email')
+        ).toHaveText(update.contactEmail)
+      }
+    )
+
+    await reportStep('AC01: save the change', async () => {
+      await UpdateOverseasSitePage.saveAndContinue()
+      await waitForPath('/requests')
+      await expect(
+        AccreditationRequestsPage.requestRows
+      ).toBeElementsArrayOfSize(1)
+      await expect(AccreditationRequestsPage.requestType(a)).toHaveText(
+        'ORS update'
+      )
+    })
+    progress.changedA = true
+  })
+
+  it("Test 9: operator changes another approved site's interim site (RA-682 AC04)", async function () {
+    requireStage(this, 'changedA', "site A's change was not saved")
+    const { b, bInterim, interimName } = progress.update
+    if (!bInterim) {
+      throw new Error(`Site ${b} has no interim site from the prerequisite`)
+    }
+    const key = `interim-${bInterim.interimSiteId}`
+
+    await reportStep(`Operator: change site ${b}'s interim site`, async () => {
+      await openSiteDetails(b)
+      await expect(UpdateOverseasSitePage.statusTag).toHaveText('Approved')
+      await UpdateOverseasSitePage.changeInterim(key)
+      await waitForPath(`/update/${b}/interim-sites/${bInterim.interimSiteId}`)
+      // As on the site itself, country and recycling operations are locked.
+      for (const field of ['country', 'operation-codes']) {
+        await expect(UpdateOverseasSitePage.input(field)).toHaveAttribute(
+          'readonly'
+        )
+      }
+      await UpdateOverseasSitePage.fill({ siteName: interimName })
+      await UpdateOverseasSitePage.continue()
+      await waitForPath(`/update/${b}`)
+    })
+
+    await reportStep('Review the interim site change', async () => {
+      await expect(UpdateOverseasSitePage.interimState(key)).toHaveText(
+        'Changed'
+      )
+      await expect(UpdateOverseasSitePage.interimLine(key)).toHaveText(
+        expect.stringContaining(interimName)
+      )
+      await expect(UpdateOverseasSitePage.statusTag).toHaveText('In progress')
+    })
+
+    await reportStep('Save the change', async () => {
+      await UpdateOverseasSitePage.saveAndContinue()
+      await waitForPath('/requests')
+      await expect(
+        AccreditationRequestsPage.requestRows
+      ).toBeElementsArrayOfSize(2)
+      await expect(AccreditationRequestsPage.requestType(b)).toHaveText(
+        'ORS update'
+      )
+    })
+    progress.changedB = true
+  })
+
+  it('Test 10: the changes are free: declaration, then the confirmation with no payment (RA-682 AC05, AC06)', async function () {
+    requireStage(this, 'changedB', "site B's interim site change was not saved")
+
+    await reportStep('AC05: the request has no charge', async () => {
+      await expect(AccreditationRequestsPage.chargeInset).not.toExist()
+      await expect(AccreditationRequestsPage.chargeCount).not.toExist()
+    })
+
+    await reportStep('AC06: the existing declaration page', async () => {
+      await AccreditationRequestsPage.continue()
+      await waitForPath('/declaration')
+      await assertDeclarationContent(SubmitApplicationPage)
+    })
+
+    await reportStep('AC06: submit to the regulator', async () => {
+      await SubmitApplicationPage.submitApplication()
+      // Straight to the confirmation: a request with a charge goes to
+      // /payment instead.
+      await waitForPath('/submitted', { timeout: 60000 })
+      await expect(UpdateOverseasSitePage.submittedPanel).toHaveText(
+        expect.stringContaining('In year change application submitted')
+      )
+      await expect(
+        UpdateOverseasSitePage.submittedReferences
+      ).toBeElementsArrayOfSize(2)
+      for (const reference of await UpdateOverseasSitePage.submittedReferences) {
+        await expect(reference).toHaveText(IN_YEAR_CHANGE_REFERENCE)
+      }
+      await expect(UpdateOverseasSitePage.submittedNext).toHaveText(
+        expect.stringContaining('There is no charge')
+      )
+      reportDetails('Submitted', {
+        url: await browser.getUrl(),
+        text: await mainText()
+      })
+    })
+    progress.updateSubmitted = true
+  })
+
+  it('Test 11: the changed sites are pending, with no Change link (RA-682 AC03)', async function () {
+    requireStage(this, 'updateSubmitted', 'the site changes were not submitted')
+    const { a, b } = progress.update
+    const others = progress.exporterGrant.accreditedSiteIds.filter(
+      (siteId) => ![a, b].includes(siteId)
+    )
+
+    await reportStep(
+      'Manage overseas reprocessing sites: no Change link on A or B',
+      async () => {
+        await openManagePage(progress.exporter, '/overseas-sites')
+        await ManageOverseasSitesPage.table.waitForDisplayed({ timeout: 30000 })
+        for (const siteId of [a, b]) {
+          await expect(
+            ManageOverseasSitesPage.changeSiteLink(siteId)
+          ).not.toExist()
+        }
+        // Only the pending sites lose it.
+        let otherChangeable = false
+        for (const siteId of others) {
+          otherChangeable ||=
+            await ManageOverseasSitesPage.changeSiteLink(siteId).isExisting()
+        }
+        expect(otherChangeable).toBe(true)
+      }
+    )
+
+    const { applicationId } = progress.exporterGrant
+    await reportStep(
+      `Site ${a}'s details: pending, nothing to change`,
+      async () => {
+        await browser.url(updateSiteUrl(applicationId, a))
+        await waitForPath(`/update/${a}`)
+        await expect(UpdateOverseasSitePage.statusTag).toHaveText('Pending')
+        await expect(UpdateOverseasSitePage.pendingInset).toBeDisplayed()
+        for (const row of ['site-name', 'location', 'contact-name']) {
+          await expect(UpdateOverseasSitePage.rowAction(row)).not.toExist()
+        }
+      }
+    )
+
+    await reportStep(
+      `Site ${b}'s details: its interim site can't be changed`,
+      async () => {
+        await browser.url(updateSiteUrl(applicationId, b))
+        await waitForPath(`/update/${b}`)
+        await expect(UpdateOverseasSitePage.statusTag).toHaveText('Pending')
+        await expect(
+          $(
+            `[data-testid="interim-${progress.update.bInterim.interimSiteId}-change"]`
+          )
+        ).not.toExist()
+        await expect($('[data-testid="add-interim-site"]')).not.toExist()
       }
     )
   })
