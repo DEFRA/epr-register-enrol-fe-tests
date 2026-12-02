@@ -217,11 +217,13 @@ describe('RA-682: change accredited ORSs alongside adding one @monorepo', () => 
       3
     )
     await expect(AccreditationRequestsPage.requestType(ORS.c.orsId)).toHaveText(
-      'New ORS'
+      'Accreditation: new ORS'
     )
-    await expect(AccreditationRequestsPage.chargeCount).toHaveText(
-      'Number of overseas reprocessing sites: 1'
-    )
+    // Only the new ORS is charged; the updates show "-".
+    await expect(
+      AccreditationRequestsPage.requestCharge(ORS.c.orsId)
+    ).toHaveText('£328')
+    await expect(AccreditationRequestsPage.chargeTotal).toHaveText('£328')
     progress.c = true
   })
 
@@ -275,9 +277,7 @@ describe('RA-682: change accredited ORSs alongside adding one @monorepo', () => 
     await expect(AccreditationRequestsPage.requestRows).toBeElementsArrayOfSize(
       2
     )
-    await expect(AccreditationRequestsPage.chargeCount).toHaveText(
-      'Number of overseas reprocessing sites: 1'
-    )
+    await expect(AccreditationRequestsPage.chargeTotal).toHaveText('£328')
 
     await openDetails(ORS.b)
     await expect(UpdateOverseasSitePage.statusTag).toHaveText('Approved')

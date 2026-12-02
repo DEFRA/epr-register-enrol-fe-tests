@@ -196,7 +196,7 @@ describe(`RA-492: add a registered ORS to a granted accreditation ${DOCKER_ONLY_
     await waitForPath('/requests')
 
     await expect(AccreditationRequestsPage.pageHeading).toHaveText(
-      'Accreditation requests'
+      'In year change application'
     )
     await expect(AccreditationRequestsPage.requestRows).toBeElementsArrayOfSize(
       1
@@ -206,24 +206,20 @@ describe(`RA-492: add a registered ORS to a granted accreditation ${DOCKER_ONLY_
     ).toHaveText(expect.stringContaining(`(${completeSite.orsId})`))
     await expect(
       AccreditationRequestsPage.requestType(completeSite.orsId)
-    ).toHaveText('New ORS')
+    ).toHaveText('Accreditation: new ORS')
+    await expect(AccreditationRequestsPage.status).toHaveText('In progress')
     await expect(
-      AccreditationRequestsPage.requestStatus(completeSite.orsId)
-    ).toHaveText('In progress')
+      AccreditationRequestsPage.requestCharge(completeSite.orsId)
+    ).toHaveText('£328')
+    await expect(AccreditationRequestsPage.chargeEach).toHaveText(
+      expect.stringContaining('is charged at £328.')
+    )
     await expect(AccreditationRequestsPage.chargeInset).toHaveText(
       expect.stringContaining(
-        'There will be a charge for this request and it will need to be approved by your regulator.'
+        'Payment details will be given after the application is submitted to the regulator.'
       )
     )
-    await expect(AccreditationRequestsPage.chargeCount).toHaveText(
-      expect.stringContaining('1')
-    )
-    await expect(AccreditationRequestsPage.chargePerOrs).toHaveText(
-      expect.stringContaining('£328.00')
-    )
-    await expect(AccreditationRequestsPage.chargeTotal).toHaveText(
-      expect.stringContaining('£328.00')
-    )
+    await expect(AccreditationRequestsPage.chargeTotal).toHaveText('£328')
   })
 
   it('AC10/AC02/AC01: "Add another request" adds a second ORS, which cannot continue until its missing information is added', async () => {
@@ -368,15 +364,10 @@ describe(`RA-492: add a registered ORS to a granted accreditation ${DOCKER_ONLY_
     await expect(
       AccreditationRequestsPage.requestRow(incompleteSite.orsId)
     ).toBeDisplayed()
-    await expect(AccreditationRequestsPage.chargeCount).toHaveText(
-      expect.stringContaining('2')
-    )
-    await expect(AccreditationRequestsPage.chargePerOrs).toHaveText(
-      expect.stringContaining('£328.00')
-    )
-    await expect(AccreditationRequestsPage.chargeTotal).toHaveText(
-      expect.stringContaining('£656.00')
-    )
+    await expect(
+      AccreditationRequestsPage.requestCharge(incompleteSite.orsId)
+    ).toHaveText('£328')
+    await expect(AccreditationRequestsPage.chargeTotal).toHaveText('£656')
   })
 
   it('AC05/AC07: the declaration submits the request without accrediting the sites, then shows the £656 bank transfer', async () => {

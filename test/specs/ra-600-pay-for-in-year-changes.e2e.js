@@ -111,7 +111,7 @@ describe(`RA-600: pay for an in-year change ${DOCKER_ONLY_TAG}`, () => {
       references.length === 0 ||
         (references.length === 1 && /^SUB-\d{4}-\d+$/.test(references[0]))
     ).toBe(true)
-    await expect(PayPage.total).toHaveText('£656.00')
+    await expect(PayPage.total).toHaveText('£656')
     await PayPage.expectPaymentOptions(PAYMENT_OPTIONS.cardOrBankTransfer)
 
     // Pay later: nothing is paid and the dashboard says so.
@@ -165,7 +165,7 @@ describe(`RA-600: pay for an in-year change ${DOCKER_ONLY_TAG}`, () => {
     await submitThroughDeclaration()
 
     await waitForPath('/pay')
-    await expect(PayPage.total).toHaveText('£5,248.00')
+    await expect(PayPage.total).toHaveText('£5,248')
     await expect(PayPage.cardNotAvailable).toHaveText(
       expect.stringContaining('card payment limit of £5,000.00')
     )
