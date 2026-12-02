@@ -209,7 +209,7 @@ describe(`RA-492: add a registered ORS to a granted accreditation ${DOCKER_ONLY_
     ).toHaveText(expect.stringContaining(`(${completeSite.orsId})`))
     await expect(
       AccreditationRequestsPage.requestType(completeSite.orsId)
-    ).toHaveText('New ORS')
+    ).toHaveText('Add registered ORS to accreditation')
     await expect(
       AccreditationRequestsPage.requestStatus(completeSite.orsId)
     ).toHaveText('In progress')

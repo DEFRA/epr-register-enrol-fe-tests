@@ -65,7 +65,7 @@ const orsUpdate = (request, orsId, status, fields) => {
     siteAddress: ors.address,
     // The detail page shows the whole address, town included.
     detailAddress: ors.detailAddress ?? ors.address,
-    type: 'ORS update',
+    type: 'Update registered ORS',
     status,
     ...fields
   }

@@ -88,7 +88,7 @@ const ORS_IDS = {
 export const CHANGE_ITEMS = {
   rotterdamUpdateGranted: item('a', 1, 1, {
     orsId: ORS_IDS.rotterdam,
-    type: 'ORS update',
+    type: 'Update approved ORS',
     status: 'GRANTED',
     sent: dayOf(2, 3),
     validFrom: dayOf(3, 2),
@@ -96,7 +96,7 @@ export const CHANGE_ITEMS = {
   }),
   bharatUpdateGranted: item('a', 1, 2, {
     orsId: ORS_IDS.bharat,
-    type: 'ORS update',
+    type: 'Update approved ORS',
     status: 'GRANTED',
     sent: dayOf(2, 3),
     validFrom: dayOf(3, 2),
@@ -104,7 +104,7 @@ export const CHANGE_ITEMS = {
   }),
   dragonNewRefused: item('a', 2, 1, {
     orsId: ORS_IDS.dragon,
-    type: 'Accreditation: new ORS',
+    type: 'Add registered ORS to accreditation',
     status: 'REFUSED',
     sent: dayOf(2, 20)
   }),
@@ -118,20 +118,20 @@ export const CHANGE_ITEMS = {
   }),
   dragonNewWithdrawn: item('a', 4, 1, {
     orsId: ORS_IDS.dragon,
-    type: 'Accreditation: new ORS',
+    type: 'Add registered ORS to accreditation',
     status: 'WITHDRAWN',
     sent: dayOf(4, 6),
     validTo: dayOf(6, 15)
   }),
   berlinUpdateRefused: item('a', 5, 1, {
     orsId: ORS_IDS.berlin,
-    type: 'ORS update',
+    type: 'Update approved ORS',
     status: 'REFUSED',
     sent: dayOf(5, 12)
   }),
   rotterdamUpdateWithdrawn: item('a', 6, 1, {
     orsId: ORS_IDS.rotterdam,
-    type: 'ORS update',
+    type: 'Update approved ORS',
     status: 'WITHDRAWN',
     sent: dayOf(6, 2),
     validFrom: dayOf(6, 22),
@@ -144,19 +144,19 @@ export const CHANGE_ITEMS = {
   }),
   rotterdamUpdateQueried: item('a', 8, 1, {
     orsId: ORS_IDS.rotterdam,
-    type: 'ORS update',
+    type: 'Update approved ORS',
     status: 'QUERIED',
     sent: dayOf(7, 14)
   }),
   bharatUpdateSubmitted: item('a', 8, 2, {
     orsId: ORS_IDS.bharat,
-    type: 'ORS update',
+    type: 'Update approved ORS',
     status: 'SUBMITTED',
     sent: dayOf(7, 14)
   }),
   berlinUpdateUpdated: item('a', 9, 1, {
     orsId: ORS_IDS.berlin,
-    type: 'ORS update',
+    type: 'Update approved ORS',
     status: 'UPDATED',
     sent: dayOf(8, 20)
   }),
@@ -168,13 +168,13 @@ export const CHANGE_ITEMS = {
   }),
   dragonNewInProgress: item('a', 11, 1, {
     orsId: ORS_IDS.dragon,
-    type: 'Accreditation: new ORS',
+    type: 'Add registered ORS to accreditation',
     status: 'IN PROGRESS'
   }),
   // Refused, as Dragon's draft is its one active item.
   dragonUpdateRefusedRegistrationOnly: item('a', 12, 1, {
     orsId: ORS_IDS.dragon,
-    type: 'ORS update',
+    type: 'Update registered ORS',
     status: 'REFUSED',
     sent: dayOf(9, 15)
   })

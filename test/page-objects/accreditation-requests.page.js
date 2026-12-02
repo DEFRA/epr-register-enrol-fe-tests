@@ -68,6 +68,12 @@ class AccreditationRequestsPage extends Page {
     return $(`[data-testid="request-type-${orsId}"]`)
   }
 
+  // RA-659: each row's own charge: "-" for one that costs nothing. A new ORS's
+  // row is keyed by its item id, as it has no ORS ID yet.
+  requestCharge(rowId) {
+    return $(`[data-testid="request-charge-${rowId}"]`)
+  }
+
   requestStatus(orsId) {
     return $(`[data-testid="request-status-${orsId}"]`)
   }

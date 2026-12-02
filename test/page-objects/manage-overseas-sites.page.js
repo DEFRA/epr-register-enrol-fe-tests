@@ -148,6 +148,17 @@ class ManageOverseasSitesPage extends withInterimSiteDisclosure(Page) {
     return $(`[data-testid="view-request-${siteId}"]`)
   }
 
+  // RA-659: "Add a new overseas reprocessing site", above the table.
+  get addNewSiteButton() {
+    return $('[data-testid="add-new-site-top"]')
+  }
+
+  // RA-659: a new ORS's row is keyed by its change request item, as it has no
+  // site id (nor an ORS ID until it is submitted).
+  newSiteRowId(itemId) {
+    return `new-${itemId}`
+  }
+
   // RA-682: an approved ORS's Change link, to its details page.
   changeSiteLink(siteId) {
     return $(`[data-testid="change-site-${siteId}"]`)

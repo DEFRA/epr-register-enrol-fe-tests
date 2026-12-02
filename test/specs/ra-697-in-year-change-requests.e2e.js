@@ -274,7 +274,7 @@ describe(`RA-697: view in-year change requests ${DOCKER_ONLY_TAG}`, () => {
       )
 
       await waitForListQuery(LIST_PATH, '?type=update-overseas-site')
-      await expectSelectedFilters('Select status', 'ORS update')
+      await expectSelectedFilters('Select status', 'Update approved ORS')
       // Every ORS update, final ones too, and the registration-only one.
       await expectRows(
         [
@@ -379,13 +379,15 @@ describe(`RA-697: view in-year change requests ${DOCKER_ONLY_TAG}`, () => {
       await expect(ChangeRequestsPage.countLine).toHaveText('Showing 1-3 of 3')
       await expect(ChangeRequestsPage.pagination).not.toBeExisting()
 
-      await ChangeRequestsPage.typeFilter.selectByVisibleText('ORS update')
+      await ChangeRequestsPage.typeFilter.selectByVisibleText(
+        'Update approved ORS'
+      )
 
       await waitForListQuery(
         LIST_PATH,
         '?status=Approved&type=update-overseas-site'
       )
-      await expectSelectedFilters('Granted', 'ORS update')
+      await expectSelectedFilters('Granted', 'Update approved ORS')
       await expectRows([rotterdamUpdateGranted, bharatUpdateGranted], year)
       await expect(ChangeRequestsPage.countLine).toHaveText('Showing 1-2 of 2')
 
@@ -834,10 +836,10 @@ describe(`RA-697: view in-year change requests ${DOCKER_ONLY_TAG}`, () => {
         REGISTRATION_ONLY_LIST_PATH,
         '?type=update-overseas-site'
       )
-      await expectSelectedFilters('Select status', 'ORS update')
+      await expectSelectedFilters('Select status', 'Update registered ORS')
       await expectRows(REGISTRATION_ONLY_CHANGE_ITEMS, year)
 
-      // The whole list: one type to filter by, and the status filter.
+      // The whole list: its two types to filter by, and the status filter.
       await ChangeRequestsPage.clickAndWaitForNextPage(
         ChangeRequestsPage.clearFiltersLink
       )
@@ -850,7 +852,7 @@ describe(`RA-697: view in-year change requests ${DOCKER_ONLY_TAG}`, () => {
         await ChangeRequestsPage.filterOptionTexts(
           ChangeRequestsPage.typeFilter
         )
-      ).toEqual(['Select type', 'ORS update'])
+      ).toEqual(['Select type', 'Update registered ORS', 'New registered ORS'])
       await expectRows(REGISTRATION_ONLY_CHANGE_ITEMS, year)
       await expect(ChangeRequestsPage.countLine).toHaveText('Showing 1-5 of 5')
       await expect(ChangeRequestsPage.pagination).not.toBeExisting()
