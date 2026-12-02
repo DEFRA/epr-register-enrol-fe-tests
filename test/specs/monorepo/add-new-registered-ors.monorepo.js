@@ -292,7 +292,16 @@ describe('RA-659: add a new registered ORS to the change application @monorepo',
 
   it('AC04/AC05: submits a new ORS on its own, with no payment page', async function () {
     requireStage(this, progress, 'removed')
-    await AccreditationRequestsPage.removeRequest(ORS.c.orsId)
+    // Adding C to the accreditation has no Remove on the change application:
+    // its own page's Cancel takes it out of the request.
+    await AccreditationRequestsPage.clickAndWaitForNextPage(
+      AccreditationRequestsPage.requestViewLink(ORS.c.orsId)
+    )
+    await waitForPath(`/add/${ORS.c.siteId}`)
+    await AddToAccreditationPage.clickAndWaitForNextPage(
+      AddToAccreditationPage.cancelLink
+    )
+    await waitForPath('/overseas-sites')
 
     progress.submittedItemId = await addNewOrs({
       ...NEW_ORS,

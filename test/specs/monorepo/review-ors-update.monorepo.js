@@ -552,10 +552,9 @@ describe('RA-782: an ORS update reviewed, approved and refused in case managemen
 
     await reportStep('Operator: Manage ORS', async () => {
       await browser.url(OVERSEAS_SITES_PATH)
-      await ManageOverseasSitesPage.openTab('accredited')
-      await expect(
-        ManageOverseasSitesPage.siteName('accredited', ORS.a.siteId)
-      ).toHaveText(expect.stringContaining(NEW_NAME))
+      await expect(ManageOverseasSitesPage.siteName(ORS.a.siteId)).toHaveText(
+        expect.stringContaining(NEW_NAME)
+      )
       await expect(
         ManageOverseasSitesPage.changeSiteLink(ORS.a.siteId)
       ).toExist()
@@ -632,10 +631,9 @@ describe('RA-782: an ORS update reviewed, approved and refused in case managemen
     await expect(UpdateOverseasSitePage.rowAction('location')).toExist()
 
     await browser.url(OVERSEAS_SITES_PATH)
-    await ManageOverseasSitesPage.openTab('accredited')
-    await expect(
-      ManageOverseasSitesPage.siteName('accredited', ORS.b.siteId)
-    ).toHaveText(expect.stringContaining(ORS.b.siteName))
+    await expect(ManageOverseasSitesPage.siteName(ORS.b.siteId)).toHaveText(
+      expect.stringContaining(ORS.b.siteName)
+    )
     await expect(ManageOverseasSitesPage.changeSiteLink(ORS.b.siteId)).toExist()
   })
 })
