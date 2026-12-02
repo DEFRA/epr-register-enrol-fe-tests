@@ -102,9 +102,15 @@ describe(`RA-600: pay for an in-year change ${DOCKER_ONLY_TAG}`, () => {
 
     await waitForPath('/pay')
     await expect(PayPage.submittedPanel).toBeDisplayed()
-    // This sandbox submits without case management
-    // (AccreditationChanges__SubmitToCaseManagement=false), so no references.
-    await expect(PayPage.references).toBeElementsArrayOfSize(0)
+    // Without case management (this repo's sandbox runs with
+    // AccreditationChanges__SubmitToCaseManagement=false) there are no
+    // references. With it (the mono repo), the two sites are a batch, shown by
+    // their one submission reference.
+    const references = await PayPage.references.map((el) => el.getText())
+    expect(
+      references.length === 0 ||
+        (references.length === 1 && /^SUB-\d{4}-\d+$/.test(references[0]))
+    ).toBe(true)
     await expect(PayPage.total).toHaveText('£656.00')
     await PayPage.expectPaymentOptions(PAYMENT_OPTIONS.cardOrBankTransfer)
 
