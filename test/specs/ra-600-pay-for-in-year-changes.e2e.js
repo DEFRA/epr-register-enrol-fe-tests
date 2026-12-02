@@ -4,7 +4,7 @@ import ManageRegistrationAccreditationPage from 'page-objects/manage-registratio
 import SubmitApplicationPage from 'page-objects/submit-application.page'
 import PayPage, { PAYMENT_OPTIONS } from 'page-objects/pay.page'
 import InYearChangeApplicationPage from 'page-objects/in-year-change-application.page'
-import ViewPaymentDetailsPage from 'page-objects/view-payment-details.page'
+import InYearBankTransferPage from 'page-objects/in-year-bank-transfer.page'
 import {
   addSiteToChangeRequest,
   getAccreditationChanges,
@@ -118,19 +118,19 @@ describe(`RA-600: pay for an in-year change ${DOCKER_ONLY_TAG}`, () => {
         'You still need to pay for the in year change application that you submitted.'
       )
     )
-    // One link per application still owing: this run's, and any an earlier
-    // run left unpaid.
-    let link
-    for (const candidate of await ManageRegistrationAccreditationPage.outstandingPaymentLinks) {
-      const href = await candidate.getAttribute('href')
-      if (href.endsWith(`?request=${encodeURIComponent(requestId)}`)) {
-        link = candidate
-      }
-    }
-    expect(link).toBeDefined()
-
-    // The application: its sites, what it owes, and the way back to paying.
-    await link.click()
+    // The applications table: this run's application, by its request id
+    // (an earlier run's may be there too), with what it owes; View opens it.
+    await expect(
+      ManageRegistrationAccreditationPage.changeRequestsSummaryCharge(requestId)
+    ).toHaveText('£656.00')
+    await expect(
+      ManageRegistrationAccreditationPage.changeRequestsSummaryStatus(requestId)
+    ).toHaveText('SUBMITTED')
+    await ManageRegistrationAccreditationPage.clickAndWaitForNextPage(
+      ManageRegistrationAccreditationPage.changeRequestsSummaryViewLink(
+        requestId
+      )
+    )
     await waitForPath('/application')
     await expect(InYearChangeApplicationPage.pageHeading).toHaveText(
       'In year change application'
@@ -148,7 +148,7 @@ describe(`RA-600: pay for an in-year change ${DOCKER_ONLY_TAG}`, () => {
     await expect(PayPage.submittedPanel).not.toBeExisting()
     await PayPage.payByBankTransfer(PAYMENT_OPTIONS.cardOrBankTransfer)
     await waitForPath('/payment')
-    await expect(ViewPaymentDetailsPage.amountDue).toHaveText(
+    await expect(InYearBankTransferPage.bankAmount).toHaveText(
       expect.stringContaining('£656.00')
     )
   })
@@ -165,7 +165,7 @@ describe(`RA-600: pay for an in-year change ${DOCKER_ONLY_TAG}`, () => {
     )
     await PayPage.payByBankTransfer(PAYMENT_OPTIONS.bankTransferOnly)
     await waitForPath('/payment')
-    await expect(ViewPaymentDetailsPage.amountDue).toHaveText(
+    await expect(InYearBankTransferPage.bankAmount).toHaveText(
       expect.stringContaining('£5,248.00')
     )
   })

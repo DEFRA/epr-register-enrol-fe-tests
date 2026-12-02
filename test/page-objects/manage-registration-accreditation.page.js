@@ -52,17 +52,14 @@ class ManageRegistrationAccreditationPage extends Page {
   }
 
   // RA-600 (RA-777 AC01): "You still need to pay", while an in-year change
-  // application owes a charge, with a link to each one.
+  // application owes a charge. The table below is the way back to it.
   get outstandingPaymentBanner() {
     return $('[data-testid="outstanding-payment-banner"]')
   }
 
-  get outstandingPaymentLinks() {
-    return $$('[data-testid="outstanding-payment-link"]')
-  }
-
-  // RA-697: the "In year change requests" section, one row per change type
-  // with active items.
+  // RA-697, RA-600 (Figma: Returning to pay later): the "In year change
+  // applications" section, one row per application with active items, keyed
+  // by its request id.
   get changeRequestsHeading() {
     return $('[data-testid="change-requests-heading"]')
   }
@@ -71,12 +68,34 @@ class ManageRegistrationAccreditationPage extends Page {
     return $('[data-testid="change-requests-summary-table"]')
   }
 
-  changeRequestsSummaryStatus(changeType) {
-    return $(`[data-testid="change-requests-summary-status-${changeType}"]`)
+  changeRequestsSummaryRow(requestId) {
+    return $(
+      `[data-testid="change-requests-summary-row"][data-request-id="${requestId}"]`
+    )
   }
 
-  changeRequestsSummaryViewLink(changeType) {
-    return $(`[data-testid="change-requests-summary-view-${changeType}"]`)
+  changeRequestsSummaryType(requestId) {
+    return this.changeRequestsSummaryRow(requestId).$(
+      '[data-testid="change-requests-summary-type"]'
+    )
+  }
+
+  changeRequestsSummaryCharge(requestId) {
+    return this.changeRequestsSummaryRow(requestId).$(
+      '[data-testid="change-requests-summary-charge"]'
+    )
+  }
+
+  changeRequestsSummaryStatus(requestId) {
+    return this.changeRequestsSummaryRow(requestId).$(
+      '[data-testid="change-requests-summary-status"]'
+    )
+  }
+
+  changeRequestsSummaryViewLink(requestId) {
+    return this.changeRequestsSummaryRow(requestId).$(
+      '[data-testid="change-requests-summary-view"]'
+    )
   }
 
   get noActiveChangeRequests() {
@@ -87,15 +106,14 @@ class ManageRegistrationAccreditationPage extends Page {
     return $('[data-testid="view-change-requests-link"]')
   }
 
-  async changeRequestsSummaryTypes() {
-    const types = []
+  async changeRequestsSummaryRequestIds() {
+    const ids = []
     for (const row of [
-      ...(await $$('[data-testid^="change-requests-summary-row-"]'))
+      ...(await $$('[data-testid="change-requests-summary-row"]'))
     ]) {
-      const testId = await row.getAttribute('data-testid')
-      types.push(testId.slice('change-requests-summary-row-'.length))
+      ids.push(await row.getAttribute('data-request-id'))
     }
-    return types
+    return ids
   }
 
   async openManageOverseasSites() {

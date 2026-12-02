@@ -11,7 +11,7 @@ import AddOrsConditionsOfExportPage from 'page-objects/add-ors-conditions-of-exp
 import BesEvidencePage from 'page-objects/bes-evidence.page'
 import SubmitApplicationPage from 'page-objects/submit-application.page'
 import PayPage, { PAYMENT_OPTIONS } from 'page-objects/pay.page'
-import ViewPaymentDetailsPage from 'page-objects/view-payment-details.page'
+import InYearBankTransferPage from 'page-objects/in-year-bank-transfer.page'
 import { assertEligiblePersonWording } from '../helpers/declaration.js'
 import {
   addSiteToChangeRequest,
@@ -431,10 +431,10 @@ describe(`RA-492: add a registered ORS to a granted accreditation ${DOCKER_ONLY_
     await PayPage.payByBankTransfer(PAYMENT_OPTIONS.cardOrBankTransfer)
     await waitForPath('/payment')
 
-    await expect(ViewPaymentDetailsPage.amountDue).toHaveText(
-      expect.stringContaining('£656.00')
+    await expect(InYearBankTransferPage.pageHeading).toHaveText(
+      'Pay by bank transfer'
     )
-    await expect(ViewPaymentDetailsPage.bankAmount).toHaveText(
+    await expect(InYearBankTransferPage.bankAmount).toHaveText(
       expect.stringContaining('£656.00')
     )
 
