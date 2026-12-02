@@ -425,9 +425,7 @@ describe(`RA-492: add a registered ORS to a granted accreditation ${DOCKER_ONLY_
     await expect(InYearBankTransferPage.pageHeading).toHaveText(
       'Pay by bank transfer'
     )
-    await expect(InYearBankTransferPage.bankAmount).toHaveText(
-      expect.stringContaining('£656.00')
-    )
+    await expect(InYearBankTransferPage.bankAmount).toHaveText('£656')
 
     // AC07: Submitted, against the existing ORS records and ids.
     const changes = await getAccreditationChanges(

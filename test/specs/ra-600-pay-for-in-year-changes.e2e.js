@@ -154,9 +154,7 @@ describe(`RA-600: pay for an in-year change ${DOCKER_ONLY_TAG}`, () => {
     await expect(PayPage.submittedPanel).not.toBeExisting()
     await PayPage.payByBankTransfer(PAYMENT_OPTIONS.cardOrBankTransfer)
     await waitForPath('/payment')
-    await expect(InYearBankTransferPage.bankAmount).toHaveText(
-      expect.stringContaining('£656.00')
-    )
+    await expect(InYearBankTransferPage.bankAmount).toHaveText('£656')
   })
 
   it('offers only bank transfer over the £5,000 card limit (RA-718 AC04)', async () => {
@@ -173,9 +171,7 @@ describe(`RA-600: pay for an in-year change ${DOCKER_ONLY_TAG}`, () => {
     )
     await PayPage.payByBankTransfer(PAYMENT_OPTIONS.bankTransferOnly)
     await waitForPath('/payment')
-    await expect(InYearBankTransferPage.bankAmount).toHaveText(
-      expect.stringContaining('£5,248.00')
-    )
+    await expect(InYearBankTransferPage.bankAmount).toHaveText('£5,248')
   })
 
   it('has no payment step for a change with no charge (RA-682 AC05)', async () => {
