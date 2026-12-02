@@ -15,6 +15,8 @@ import {
   markOverseasSiteWithdrawn,
   orsWorkItemsFor,
   resetOverseasSites,
+  setOverseasSiteBesEvidence,
+  setOverseasSiteCountry,
   skipUnlessMonorepoRun
 } from '../../helpers/monorepo.js'
 import { signInAsOperator } from '../../helpers/monorepo-journey.js'
@@ -59,6 +61,8 @@ import {
 //                leaves it in) is Registered, and is added again through the
 //                normal journey: its old answers are filled in and editable,
 //                and the request is charged for it
+//   8 Q9         a withdrawn ORS outside the EU and OECD keeps its BES file
+//                and country when added again
 //
 // The run first deletes 50025's change requests and the case management work
 // items and submissions they raised, so it can be run again and again.
@@ -380,6 +384,48 @@ describe('RA-676: withdraw an accredited ORS from the accreditation @monorepo', 
     )
     await expect(AccreditationRequestsPage.chargeTotal).toHaveText(
       expect.stringContaining('£328.00')
+    )
+  })
+
+  it('Q9: a withdrawn ORS outside the EU and OECD keeps its BES evidence and country when added again', async function () {
+    requireStage(this, progress, 'submitted')
+    // Takes the previous test's request for B out, then puts B outside the EU
+    // and OECD with a BES file, the state a withdrawal leaves an ORS such as
+    // that in. The country and the evidence are what the add journey must
+    // keep, not ask for again.
+    await openRequests()
+    await AccreditationRequestsPage.removeRequest(ORS.b.orsId)
+    await waitForPath('/requests')
+    await setOverseasSiteCountry({
+      organisationId: ORGANISATION_ID,
+      siteId: ORS.b.siteId,
+      country: 'India'
+    })
+    await setOverseasSiteBesEvidence({
+      organisationId: ORGANISATION_ID,
+      siteId: ORS.b.siteId,
+      filenames: ['held-bes-evidence.pdf']
+    })
+    await browser.url(OVERSEAS_SITES_PATH)
+
+    await ManageOverseasSitesPage.addToAccreditation(ORS.b.siteId)
+    await waitForPath(`/add/${ORS.b.siteId}`)
+
+    // The held BES file is on the summary, so no new upload is asked for.
+    await expect(AddToAccreditationPage.rowValue('bes-evidence')).toHaveText(
+      expect.stringContaining('held-bes-evidence.pdf')
+    )
+    await expect(
+      AddToAccreditationPage.rowMissingTag('bes-evidence')
+    ).not.toExist()
+    await expect(AddToAccreditationPage.rowValue('location')).toHaveText(
+      expect.stringContaining('India')
+    )
+
+    await AddToAccreditationPage.continue()
+    await waitForPath('/requests')
+    await expect(AccreditationRequestsPage.requestType(ORS.b.orsId)).toHaveText(
+      'New ORS'
     )
   })
 })

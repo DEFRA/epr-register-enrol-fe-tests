@@ -386,6 +386,43 @@ export async function setOverseasSiteBesEvidence({
 }
 
 /**
+ * RA-676: moves an ORS to a country outside the EU and OECD (or any country
+ * named), so the add journey needs BES evidence for it. Only the legacy
+ * application; `resetOverseasSites` puts the site back.
+ *
+ * @param {{ organisationId: string, siteId: number, country?: string, isEu?: boolean, isOecd?: boolean }} site
+ * @returns {Promise<{ applications: number }>} how many were changed
+ */
+export async function setOverseasSiteCountry({
+  organisationId,
+  siteId,
+  country = 'India',
+  isEu = false,
+  isOecd = false
+}) {
+  const filter = JSON.stringify({
+    organisationId,
+    'overseasSites.sites.siteId': siteId
+  })
+  const update = JSON.stringify({
+    $set: {
+      'overseasSites.sites.$[site].country': country,
+      'overseasSites.sites.$[site].isEu': isEu,
+      'overseasSites.sites.$[site].isOecd': isOecd
+    }
+  })
+  const arrayFilters = JSON.stringify([{ 'site.siteId': siteId }])
+
+  return mongosh(`
+    const applications = db.getSiblingDB('${OPERATOR_DATABASE}')
+      .accreditationApplications
+      .updateMany(${filter}, ${update}, { arrayFilters: ${arrayFilters} })
+      .modifiedCount
+    print(JSON.stringify({ applications }))
+  `)
+}
+
+/**
  * RA-495 (3bb.48): gives the organisation's accreditation applications the
  * sampling plan files named, as if uploaded on the application, so a spec can
  * check a change request's BES upload against a name the operator frontend
