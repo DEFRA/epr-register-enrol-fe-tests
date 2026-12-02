@@ -3,8 +3,11 @@ import AccreditationRequestsPage from 'page-objects/accreditation-requests.page'
 import AddOrsConditionsOfExportPage from 'page-objects/add-ors-conditions-of-export.page'
 import AddOrsRecyclingOperationPage from 'page-objects/add-ors-recycling-operation.page'
 import AddToAccreditationPage from 'page-objects/add-to-accreditation.page'
+import AddOrsSiteNamePage from 'page-objects/add-ors-site-name.page'
 import ChangeRequestDetailPage from 'page-objects/change-request-detail.page'
+import ChangeRequestResponsePage from 'page-objects/change-request-response.page'
 import ChangeRequestsPage from 'page-objects/change-requests.page'
+import CmQueryPage from 'page-objects/cm-query.page'
 import CmWorkItemPage from 'page-objects/cm-work-item.page'
 import CmWorkItemsPage from 'page-objects/cm-work-items.page'
 import ManageOverseasSitesPage from 'page-objects/manage-overseas-sites.page'
@@ -27,6 +30,7 @@ import {
   currentYear,
   findRegistration,
   grantAccreditation,
+  inYearRequestsUrl,
   manageUrl,
   openAccreditation,
   updateSiteUrl
@@ -74,6 +78,21 @@ import { waitForUrl } from '../../helpers/wait-for-url.js'
 //                  declaration, then straight to the confirmation, no payment
 //   Test 11        RA-682 AC03: A and B are pending, with no Change link,
 //                  while another approved site still has one
+//   Test 12        RA-698 AC11/AC12: operator adds another registered site,
+//                  Q, in a request of its own; case management duly makes it
+//                  and queries it with one combined "ORS and BES evidence"
+//                  scope (only an add-ORS application can be queried), and it
+//                  becomes Queried
+//   Test 13        RA-698 AC01/AC02: operator sees Q's item Queried in the
+//                  change requests, with the query note, through its View link
+//   Test 14        RA-698 AC03/AC04/AC05/AC07/AC09/AC12: operator answers it:
+//                  Change links on the open fields only, country and
+//                  coordinates greyed out, no Manage or Add ORS while the
+//                  query is open, blank answers refused; changes the name and
+//                  uploads new BES evidence
+//   Test 15        RA-698 AC06/AC08/AC10: the declaration resends it, the
+//                  item reads Updated with nothing left to change, and case
+//                  management shows the work item Updated with the answer
 //
 // The accreditations are ACCREDITATION_YEAR's (next year by default), as
 // accreditation-workflow's are: an application is built from the year
@@ -291,14 +310,12 @@ describe('In-year changes: an overseas site added to a granted accreditation - t
     }
   })
 
-  it('Test 4: operator adds a registered overseas site to the accreditation in-year and submits the request', async function () {
-    requireStage(
-      this,
-      'sitesReady',
-      "the exporter's overseas sites are not ready (see the prerequisite)"
-    )
-    const { applicationId, registeredSiteIds } = progress.exporterGrant
-
+  // Adds the first of candidateIds that needs no BES evidence to the
+  // exporter's accreditation in-year, fills in what it is missing and
+  // submits the request, which has a charge. Returns the site.
+  async function addRegisteredSiteAndSubmit(candidateIds) {
+    const { applicationId } = progress.exporterGrant
+    const registeredSiteIds = candidateIds
     await reportStep(`Operator: enter the ${YEAR} accreditation`, async () => {
       const status = await openAccreditation(
         organisation,
@@ -336,7 +353,6 @@ describe('In-year changes: an overseas site added to a granted accreditation - t
         )
       }
     )
-    progress.site = site
     reportDetails('Site', site)
 
     // A site Re-Ex registered has a location but no recycling operation or
@@ -391,6 +407,19 @@ describe('In-year changes: an overseas site added to a granted accreditation - t
         text: await mainText()
       })
     })
+    return site
+  }
+
+  it('Test 4: operator adds a registered overseas site to the accreditation in-year and submits the request', async function () {
+    requireStage(
+      this,
+      'sitesReady',
+      "the exporter's overseas sites are not ready (see the prerequisite)"
+    )
+    const site = await addRegisteredSiteAndSubmit(
+      progress.exporterGrant.registeredSiteIds
+    )
+    progress.site = site
     progress.submitted = true
   })
 
@@ -471,7 +500,14 @@ describe('In-year changes: an overseas site added to a granted accreditation - t
 
     await reportStep('Case management: approve', async () => {
       await openWorkItem()
-      await approveWorkItem({ note: APPROVAL_NOTE })
+      // An in-year change applies from a date in the accreditation's year:
+      // case management refuses one before 1 January of it.
+      const today = new Date().toISOString().slice(0, 10)
+      const startOfYear = `${YEAR}-01-01`
+      await approveWorkItem({
+        note: APPROVAL_NOTE,
+        effectiveDate: today > startOfYear ? today : startOfYear
+      })
       await expect(CmWorkItemPage.stateTag).toHaveText(
         WORK_ITEM_STATES.approved
       )
@@ -746,8 +782,10 @@ describe('In-year changes: an overseas site added to a granted accreditation - t
       await expect(
         UpdateOverseasSitePage.submittedReferences
       ).toBeElementsArrayOfSize(2)
+      progress.update.references = []
       for (const reference of await UpdateOverseasSitePage.submittedReferences) {
         await expect(reference).toHaveText(IN_YEAR_CHANGE_REFERENCE)
+        progress.update.references.push((await reference.getText()).trim())
       }
       await expect(UpdateOverseasSitePage.submittedNext).toHaveText(
         expect.stringContaining('There is no charge')
@@ -813,6 +851,373 @@ describe('In-year changes: an overseas site added to a granted accreditation - t
           )
         ).not.toExist()
         await expect($('[data-testid="add-interim-site"]')).not.toExist()
+      }
+    )
+  })
+
+  // ── RA-698: a regulator's query on an in-year ORS change, answered ─────────
+  // Case management offers a query on an "Add registered ORS" application (an
+  // "Update approved ORS" one has only Make Determination), so the operator
+  // first adds another registered site, Q, in a request of its own. Case
+  // management duly makes it and queries it, and the operator answers through
+  // the change requests pages.
+
+  const QUERY_NOTE =
+    'In-year changes integration test: please confirm the site name and send current BES evidence.'
+
+  async function openChangeRequests() {
+    await openManagePage(progress.exporter, '/change-requests')
+    await ChangeRequestsPage.table.waitForDisplayed({ timeout: 30000 })
+  }
+
+  // Q's item on the operator's change requests list, by its site's name.
+  async function findItemOfQ() {
+    const { siteId, heading } = progress.query.site
+    for (const itemId of await ChangeRequestsPage.rowItemIds()) {
+      const name = (await ChangeRequestsPage.siteName(itemId).getText()).trim()
+      if (name && (name.includes(`(${siteId})`) || heading.includes(name))) {
+        return itemId
+      }
+    }
+    return undefined
+  }
+
+  const itemPagePath = (itemId) => `/change-requests/${itemId}`
+
+  async function openItemOfQ() {
+    await openManagePage(progress.exporter, itemPagePath(progress.query.itemId))
+    await ChangeRequestDetailPage.pageHeading.waitForDisplayed({
+      timeout: 30000
+    })
+  }
+
+  it('Test 12: case management duly makes and queries an add-ORS application as one ORS and BES evidence query (RA-698 AC11, AC12)', async function () {
+    requireStage(
+      this,
+      'sitesReady',
+      "the exporter's overseas sites are not ready (see the prerequisite)"
+    )
+    const site = await addRegisteredSiteAndSubmit(
+      progress.exporterGrant.registeredSiteIds.filter(
+        (siteId) => siteId !== progress.site?.siteId
+      )
+    )
+    progress.query = { site }
+
+    await signInToCaseManagement()
+    const workItem = await reportStep(
+      `Case management: find site ${site.siteId}'s application`,
+      async () => {
+        let found
+        await browser.waitUntil(
+          async () => {
+            await CmWorkItemsPage.open()
+            await CmWorkItemsPage.filterApplications(organisation.name, {
+              applicationType: 'in-year-change'
+            })
+            found = (await CmWorkItemsPage.workItems()).find(
+              (item) =>
+                item.site.endsWith(`(${site.siteId})`) &&
+                /Add registered ORS/.test(item.requestType)
+            )
+            return Boolean(found)
+          },
+          {
+            timeout: CASE_MANAGEMENT_TIMEOUT,
+            interval: 10000,
+            timeoutMsg: `Case management lists no application for site ${site.siteId}`
+          }
+        )
+        return found
+      }
+    )
+    progress.query.workItem = workItem
+    const workItemUrl = `${caseManagementFrontendUrl}/work-items/${workItem.workItemId}`
+    reportDetails('Work item', { ...workItem, url: workItemUrl })
+
+    await reportStep(
+      `Case management: duly make ${workItem.reference}`,
+      async () => {
+        await browser.url(workItemUrl)
+        await CmWorkItemPage.waitUntilLoaded()
+        await dulyMakeWorkItem({ paymentDate: new Date() })
+        await expect(CmWorkItemPage.stateTag).toHaveText(
+          WORK_ITEM_STATES.dulyMade
+        )
+      }
+    )
+
+    await reportStep(
+      'AC12: the query is for the ORS and its BES evidence together',
+      async () => {
+        await CmWorkItemPage.startQuery()
+        await waitForPath('/query')
+        await expect(CmQueryPage.orsId).toHaveText(site.siteId)
+        await expect(CmQueryPage.scope).toHaveText(
+          'Overseas reprocessing site and BES evidence'
+        )
+        // No separate BES evidence section to tick.
+        await expect(CmQueryPage.sectionCheckboxes).not.toBeExisting()
+      }
+    )
+
+    await reportStep(
+      'AC11: send the query: the work item is Queried',
+      async () => {
+        await CmQueryPage.sendQuery({ sections: [], reason: QUERY_NOTE })
+        await CmWorkItemPage.waitUntilLoaded()
+        await expect(CmWorkItemPage.stateTag).toHaveText(
+          WORK_ITEM_STATES.queried
+        )
+      }
+    )
+    progress.queried = true
+  })
+
+  it('Test 13: operator sees the application Queried, and views its ORS (RA-698 AC01, AC02, AC11)', async function () {
+    requireStage(
+      this,
+      'queried',
+      'case management did not query the application'
+    )
+
+    // AC11: surfaced to the operator once case management pushes it.
+    const itemId = await reportStep(
+      'AC01: the change requests list shows the ORS Queried',
+      async () => {
+        let found
+        await browser.waitUntil(
+          async () => {
+            await openChangeRequests()
+            found = await findItemOfQ()
+            return (
+              found &&
+              /queried/i.test(await ChangeRequestsPage.status(found).getText())
+            )
+          },
+          {
+            timeout: PUSH_TIMEOUT,
+            interval: 10000,
+            timeoutMsg: `Site ${progress.query.site.siteId}'s item did not read QUERIED for the operator`
+          }
+        )
+        return found
+      }
+    )
+    progress.query.itemId = itemId
+
+    await reportStep('AC02: its View link opens the ORS summary', async () => {
+      await ChangeRequestsPage.clickReliably(
+        ChangeRequestsPage.viewLink(itemId)
+      )
+      await waitForPath(itemPagePath(itemId))
+      await expect(ChangeRequestDetailPage.statusTag).toHaveText('QUERIED')
+      await expect(ChangeRequestDetailPage.queryRaisedBanner).toHaveText(
+        expect.stringContaining(
+          'A query has been raised on this application for change.'
+        )
+      )
+      await expect(ChangeRequestDetailPage.queryNote).toHaveText(QUERY_NOTE)
+      reportDetails('Queried item', {
+        url: await browser.getUrl(),
+        text: await mainText()
+      })
+    })
+    progress.queryShown = true
+  })
+
+  it('Test 14: operator answers the query: open fields only, no ORS management, blank answers refused (RA-698 AC03, AC04, AC05, AC07, AC09, AC12)', async function () {
+    requireStage(this, 'queryShown', 'the operator was not shown the query')
+    const { applicationId } = progress.exporterGrant
+    const itemPath = itemPagePath(progress.query.itemId)
+
+    await reportStep(
+      'AC04: Change links on the open fields only, and Upload for BES evidence',
+      async () => {
+        await openItemOfQ()
+        const open = await ChangeRequestDetailPage.rowIdsWithActions()
+        reportDetails('Open fields', open)
+        for (const field of ['site-name', 'location', 'contact-name']) {
+          expect(open).toContain(field)
+        }
+        for (const locked of [
+          'coordinates',
+          'recycling-operation',
+          'basel-codes',
+          // Steel: conditions of export applies to steel and aluminium.
+          'conditions-of-export'
+        ]) {
+          expect(open).not.toContain(locked)
+        }
+        // AC12: BES evidence is part of the same query, by upload only.
+        await expect(
+          ChangeRequestDetailPage.rowAction('bes-evidence')
+        ).toHaveText(expect.stringContaining('Upload'))
+      }
+    )
+
+    await reportStep(
+      'AC04: on the location step, country and coordinates are greyed out',
+      async () => {
+        await ChangeRequestDetailPage.changeRow('location')
+        await waitForPath(`${itemPath}/location`)
+        await expect(ChangeRequestResponsePage.lockedCountry).toBeDisplayed()
+        await expect(
+          ChangeRequestResponsePage.lockedCoordinates
+        ).toBeDisplayed()
+        await expect(
+          ChangeRequestResponsePage.addressLine1Input
+        ).toBeDisplayed()
+      }
+    )
+
+    await reportStep('AC07: a blank address line is refused', async () => {
+      await ChangeRequestResponsePage.addressLine1Input.setValue('')
+      await ChangeRequestResponsePage.continue()
+      await expect(ChangeRequestResponsePage.errorSummary).toBeDisplayed()
+      await waitForPath(`${itemPath}/location`)
+    })
+
+    await reportStep('AC07: a blank ORS name is refused', async () => {
+      await openItemOfQ()
+      await ChangeRequestDetailPage.changeRow('site-name')
+      await waitForPath(`${itemPath}/site-name`)
+      await AddOrsSiteNamePage.siteNameInput.setValue('')
+      await AddOrsSiteNamePage.continue()
+      await expect(AddOrsSiteNamePage.errorSummary).toBeDisplayed()
+      await waitForPath(`${itemPath}/site-name`)
+    })
+
+    await reportStep(
+      'AC05/AC09: no Manage or Add ORS while the query is open',
+      async () => {
+        await openManagePage(progress.exporter)
+        await expect(
+          ManageRegistrationAccreditationPage.manageOverseasSitesCard
+        ).toBeDisplayed()
+        await expect(
+          ManageRegistrationAccreditationPage.manageOverseasSitesLink
+        ).not.toBeExisting()
+        // The in-year requests page, where sites are added, sends the
+        // operator back to the manage page.
+        await browser.url(inYearRequestsUrl(applicationId))
+        await waitForUrl(
+          (url) => new URL(url).pathname.startsWith('/manage/'),
+          'The requests page did not send the operator back to the manage page'
+        )
+      }
+    )
+
+    progress.query.siteName = `Steel ORS ${progress.query.site.siteId} renamed in answer to the query`
+    await reportStep('AC03: change the ORS name', async () => {
+      await openItemOfQ()
+      await ChangeRequestDetailPage.changeRow('site-name')
+      await waitForPath(`${itemPath}/site-name`)
+      await AddOrsSiteNamePage.enterSiteName(progress.query.siteName)
+      await AddOrsSiteNamePage.continue()
+      await waitForPath(itemPath)
+      await expect(ChangeRequestDetailPage.rowValue('site-name')).toHaveText(
+        progress.query.siteName
+      )
+    })
+
+    await reportStep(
+      'AC03/AC12: attach new BES evidence, the existing evidence read-only',
+      async () => {
+        await ChangeRequestDetailPage.changeRow('bes-evidence')
+        await waitForPath(`${itemPath}/bes-evidence`)
+        // Files held before the query have no Remove button.
+        await expect(
+          ChangeRequestResponsePage.removeButtons
+        ).toBeElementsArrayOfSize(0)
+        await ChangeRequestResponsePage.submitUpload('business-plan.pdf')
+        await waitForPath(itemPath, { timeout: 120000 })
+        await expect(
+          ChangeRequestDetailPage.rowValue('bes-evidence')
+        ).toHaveText(expect.stringContaining('business-plan'))
+      }
+    )
+    progress.answered = true
+  })
+
+  it('Test 15: the answer is resent through the declaration, the item reads Updated, and case management has it (RA-698 AC06, AC08, AC10)', async function () {
+    requireStage(this, 'answered', 'the query was not answered')
+    const itemPath = itemPagePath(progress.query.itemId)
+
+    await reportStep('AC06: the existing declaration page', async () => {
+      await openItemOfQ()
+      await ChangeRequestDetailPage.saveAndContinue()
+      await waitForPath(`${itemPath}/declaration`)
+      await assertDeclarationContent(SubmitApplicationPage)
+    })
+
+    await reportStep('AC06: resubmit: informed it was sent', async () => {
+      await SubmitApplicationPage.submitApplication()
+      await waitForUrl(
+        (url) => !new URL(url).pathname.endsWith('/declaration'),
+        'The declaration did not send the response',
+        { timeout: 60000 }
+      )
+      await expect(
+        ManageRegistrationAccreditationPage.successBanner
+      ).toHaveText(expect.stringContaining('Request updated'))
+      // AC09: nothing is queried now, so the link is back.
+      await expect(
+        ManageRegistrationAccreditationPage.manageOverseasSitesLink
+      ).toBeDisplayed()
+    })
+
+    await reportStep(
+      'AC08: the item reads Updated, with nothing to change',
+      async () => {
+        await openChangeRequests()
+        await expect(
+          ChangeRequestsPage.status(progress.query.itemId)
+        ).toHaveText(expect.stringMatching(/updated/i))
+        await openItemOfQ()
+        await expect(ChangeRequestDetailPage.statusTag).toHaveText('UPDATED')
+        await expect(
+          ChangeRequestDetailPage.queryRaisedBanner
+        ).not.toBeExisting()
+        await expect(ChangeRequestDetailPage.rowValue('site-name')).toHaveText(
+          progress.query.siteName
+        )
+        expect(await ChangeRequestDetailPage.rowIdsWithActions()).toEqual([])
+        reportDetails('Updated item', {
+          url: await browser.getUrl(),
+          text: await mainText()
+        })
+      }
+    )
+
+    await reportStep(
+      'AC10: case management has the answer, the work item Updated',
+      async () => {
+        await signInToCaseManagement()
+        await browser.waitUntil(
+          async () => {
+            await browser.url(
+              `${caseManagementFrontendUrl}/work-items/${progress.query.workItem.workItemId}`
+            )
+            await CmWorkItemPage.waitUntilLoaded()
+            return (
+              (await CmWorkItemPage.stateTag.getText()).trim() ===
+              WORK_ITEM_STATES.updated
+            )
+          },
+          {
+            timeout: CASE_MANAGEMENT_TIMEOUT,
+            interval: 10000,
+            timeoutMsg: `${progress.query.workItem.reference} did not become ${WORK_ITEM_STATES.updated} in case management`
+          }
+        )
+        await expect(CmWorkItemPage.summaryValue('site-name')).toHaveText(
+          progress.query.siteName
+        )
+        reportDetails('Case management', {
+          url: await browser.getUrl(),
+          text: await mainText()
+        })
       }
     )
   })

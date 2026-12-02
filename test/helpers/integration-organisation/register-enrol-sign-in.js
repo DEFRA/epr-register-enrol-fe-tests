@@ -101,17 +101,40 @@ export async function openRegisterEnrolPage(target, email) {
     url.includes('epr-register-enrol-frontend') &&
     new URL(url).pathname === pathname
 
+  // The URL is read once the page has loaded: read sooner, it can still be the
+  // target's before the frontend redirects to its sign-in, and the sign-in is
+  // skipped. Should the page still end on the sign-in after signing in, it is
+  // signed in to once more.
+  const settledUrl = async () => {
+    await browser.waitUntil(
+      async () =>
+        (await browser.execute(() => document.readyState)) === 'complete',
+      { timeout: 30000, timeoutMsg: `${target} did not finish loading` }
+    )
+    return browser.getUrl()
+  }
+
   await browser.url(target)
-  let url = await waitForUrl(
-    (current) =>
-      isStubChooser(current) || isDefraIdStub(current) || isTarget(current),
-    `Opening ${target} reached neither the register-enrol sign-in nor the page`
+  for (let attempt = 1; attempt <= 2; attempt++) {
+    let url = await waitForUrl(
+      (current) =>
+        isStubChooser(current) || isDefraIdStub(current) || isTarget(current),
+      `Opening ${target} reached neither the register-enrol sign-in nor the page`
+    )
+    url = await settledUrl()
+    if (isStubChooser(url) || isDefraIdStub(url)) {
+      await signInThroughStub(email, target)
+      url = await settledUrl()
+    }
+    if (!isTarget(url)) {
+      await browser.url(target)
+      url = await settledUrl()
+    }
+    if (isTarget(url)) {
+      return
+    }
+  }
+  throw new Error(
+    `Opening ${target} as ${email} ended at ${await browser.getUrl()}`
   )
-  if (isStubChooser(url) || isDefraIdStub(url)) {
-    await signInThroughStub(email, target)
-    url = await browser.getUrl()
-  }
-  if (!isTarget(url)) {
-    await browser.url(target)
-  }
 }
