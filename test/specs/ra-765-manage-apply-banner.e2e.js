@@ -55,7 +55,9 @@ import { seededRegistrationYear } from '../fixtures/year-suffix.js'
  */
 
 // The banner only gives the deadline until it passes: the end of 30 September
-// in the UK, which is on BST, the year before the one offered.
+// in the UK, which is on BST, the year before the one offered. The frontend's
+// applicationDeadlineYear (src/server/manage/helpers/application-offer.js)
+// sets the same cut-off: keep the two in step.
 const deadlineHasPassed = (year) => Date.now() >= Date.UTC(year - 1, 8, 30, 23)
 
 async function expectApplyBanner(year, applyPath) {
