@@ -107,10 +107,9 @@ describe(`RA-600: pay for an in-year change ${DOCKER_ONLY_TAG}`, () => {
     // references. With it (the mono repo), the two sites are a batch, shown by
     // their one submission reference.
     const references = await PayPage.references.map((el) => el.getText())
-    expect(
-      references.length === 0 ||
-        (references.length === 1 && /^SUB-\d{4}-\d+$/.test(references[0]))
-    ).toBe(true)
+    if (references.length > 0) {
+      expect(references).toEqual([expect.stringMatching(/^SUB-\d{4}-\d+$/)])
+    }
     await expect(PayPage.total).toHaveText('£656')
     await PayPage.expectPaymentOptions(PAYMENT_OPTIONS.cardOrBankTransfer)
 
@@ -155,6 +154,10 @@ describe(`RA-600: pay for an in-year change ${DOCKER_ONLY_TAG}`, () => {
     await PayPage.payByBankTransfer(PAYMENT_OPTIONS.cardOrBankTransfer)
     await waitForPath('/payment')
     await expect(InYearBankTransferPage.bankAmount).toHaveText('£656')
+    // The reference to quote (RA-722): an England exporter's, by org number.
+    await expect(InYearBankTransferPage.paymentReference).toHaveText(
+      `PR/PK/EXP/${ORGANISATION_ID}`
+    )
   })
 
   it('offers only bank transfer over the £5,000 card limit (RA-718 AC04)', async () => {

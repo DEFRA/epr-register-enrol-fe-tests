@@ -223,6 +223,11 @@ describe('RA-682: change accredited ORSs alongside adding one @monorepo', () => 
     await expect(
       AccreditationRequestsPage.requestCharge(ORS.c.orsId)
     ).toHaveText('£328')
+    for (const update of [ORS.a, ORS.b]) {
+      await expect(
+        AccreditationRequestsPage.requestCharge(update.orsId)
+      ).toHaveText('-')
+    }
     await expect(AccreditationRequestsPage.chargeTotal).toHaveText('£328')
     progress.c = true
   })
