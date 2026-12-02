@@ -363,9 +363,14 @@ describe('RA-682: change accredited ORSs alongside adding one @monorepo', () => 
     expect(workItems).toHaveLength(3)
     expect(bySite[ORS.c.siteId].typeId).toBe(ADD)
     expect(bySite[ORS.c.siteId].chargePence).toBeGreaterThan(0)
+    // RA-681: case management names an update's ORS "approved" or
+    // "registered" from its selected flag: A and B are approved ORSs. An
+    // add's ORS is registered until the add is granted.
+    expect(bySite[ORS.c.siteId].selected).toBe(false)
     for (const site of [ORS.a, ORS.b]) {
       expect(bySite[site.siteId].typeId).toBe(UPDATE)
       expect(bySite[site.siteId].chargePence).toBe(0)
+      expect(bySite[site.siteId].selected).toBe(true)
     }
     // RA-767: one POST for the whole request, so one submission: every item
     // carries the request's own id, one SUB reference and the request's size.
