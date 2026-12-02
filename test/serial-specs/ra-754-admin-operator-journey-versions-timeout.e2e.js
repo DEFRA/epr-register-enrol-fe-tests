@@ -1,11 +1,12 @@
-import { randomBytes } from 'node:crypto'
-
 import { expect } from '@wdio/globals'
 import { skipDockerOnlyOnDeployedEnvironment } from '../helpers/docker-only.js'
 import {
   expectProblem,
   getOperatorJourneyRecord,
-  getOperatorJourneyVersions
+  getOperatorJourneyVersions,
+  OPERATOR_JOURNEY_RECORD_TYPES,
+  unknownObjectId,
+  VERSIONED_RECORD_TYPES
 } from '../helpers/admin-api.js'
 import {
   clearFindTimeout,
@@ -40,8 +41,8 @@ describe('RA-754: Operator journey versions when the database times out @docker-
   // failed part way.
   let armed = false
 
-  // Each type's version collection, which the list and the read-by-id of a
-  // version find in; and organisations, which has the read-by-id alone.
+  // Each type's collection, which the list and the read-by-id of a version
+  // find in; an organisation has the read-by-id alone.
   const COLLECTIONS = {
     accreditations: 'accreditationVersions',
     'accreditation-applications': 'applicationVersions',
@@ -64,27 +65,28 @@ describe('RA-754: Operator journey versions when the database times out @docker-
     armed = true
     const firedBefore = await failNextFindWithTimeout(collection)
 
-    const response = await read(randomBytes(12).toString('hex'))
+    const response = await read(unknownObjectId())
 
     // The backend's find, and only it, took the failure.
     expect((await clearFindTimeout()) - firedBefore).toBe(1)
+    armed = false
     expectProblem(response, 503, 'query_timeout')
     expect(response.retryAfter).toBe('5')
   }
 
-  for (const [type, collection] of Object.entries(COLLECTIONS)) {
+  for (const type of OPERATOR_JOURNEY_RECORD_TYPES) {
     it(`answers 503 query_timeout with Retry-After when reading a ${type} record times out`, async () => {
-      await expectTimeout(collection, (id) =>
+      await expectTimeout(COLLECTIONS[type], (id) =>
         getOperatorJourneyRecord(type, id)
       )
     })
+  }
 
-    if (type !== 'organisations') {
-      it(`answers 503 query_timeout with Retry-After when listing a ${type} record's versions times out`, async () => {
-        await expectTimeout(collection, (id) =>
-          getOperatorJourneyVersions(type, id)
-        )
-      })
-    }
+  for (const type of VERSIONED_RECORD_TYPES) {
+    it(`answers 503 query_timeout with Retry-After when listing a ${type} record's versions times out`, async () => {
+      await expectTimeout(COLLECTIONS[type], (id) =>
+        getOperatorJourneyVersions(type, id)
+      )
+    })
   }
 })

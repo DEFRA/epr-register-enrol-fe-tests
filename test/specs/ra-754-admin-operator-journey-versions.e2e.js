@@ -1,4 +1,4 @@
-import { randomBytes, randomUUID } from 'node:crypto'
+import { randomUUID } from 'node:crypto'
 
 import { browser, expect } from '@wdio/globals'
 import LoginPage from 'page-objects/login.page'
@@ -16,7 +16,9 @@ import {
   getAdminApi,
   getOperatorJourneyRecord,
   getOperatorJourneyVersions,
+  postAdminApi,
   searchOperatorJourney,
+  unknownObjectId,
   VERSIONED_RECORD_TYPES
 } from '../helpers/admin-api.js'
 import { nonAdminApiClient } from '../config.js'
@@ -66,9 +68,11 @@ describe('RA-754: Operator journey versions on the admin API @docker-only', () =
 
   // What this stack's real flows leave each type with. The oldest version of
   // an accreditation is the one the approval wrote; of a registration or an
-  // overseas site, the one that added it; a registration has also been
-  // refreshed from ReEx since, so has a second; the interim site added to the
-  // overseas site is its second. An approval leaves an accreditation at the
+  // overseas site, the one that added it. In this stack a registration is
+  // seeded from ReEx without a nation, so the first application write on it (this spec's own
+  // submit, whichever other spec wrote first) fills it in as a second version
+  // (ApplicationModelSync.FillMissingRegistrationNationAsync, `ReExRefresh`).
+  // The interim site added to the overseas site is its second. An approval leaves an accreditation at the
   // one version, and no flow this suite drives gives it another.
   const SEEDED = {
     accreditations: { oldestReason: 'ApplicationApproved', minVersions: 1 },
@@ -77,8 +81,17 @@ describe('RA-754: Operator journey versions on the admin API @docker-only', () =
     'overseas-sites': { oldestReason: 'SiteProposed', minVersions: 2 }
   }
 
-  // A well-formed id that no record has.
-  const unknownId = () => randomBytes(12).toString('hex')
+  const unknownId = unknownObjectId
+  // Another versioned type, to ask for a record by an id of another collection.
+  const otherTypeThan = (type) =>
+    VERSIONED_RECORD_TYPES.find((each) => each !== type)
+
+  // The route is for the admin service client alone: 401 unsigned, 403 for
+  // another known client. `get` takes the request options.
+  async function expectAdminOnly(get) {
+    expectProblem(await get({ client: null }), 401, 'missing_header')
+    expectProblem(await get({ client: nonAdminApiClient() }), 403, 'forbidden')
+  }
   const idsOf = (response) => response.body.items.map((item) => item.id)
 
   before(async function () {
@@ -232,17 +245,20 @@ describe('RA-754: Operator journey versions on the admin API @docker-only', () =
         }
       })
 
-      it('answers 404 record_not_found for a record with no versions, an id of another collection and a version id (AC04)', async () => {
+      it('answers 404 record_not_found listing the versions of a record with none, an id of another collection and a version id (AC04)', async () => {
         expectProblem(
           await getOperatorJourneyVersions(type, unknownId()),
           404,
           'record_not_found'
         )
-        const [otherType] = VERSIONED_RECORD_TYPES.filter(
-          (each) => each !== type
-        )
         expectProblem(
-          await getOperatorJourneyVersions(type, records[otherType]),
+          await getOperatorJourneyVersions(type, records[otherTypeThan(type)]),
+          404,
+          'record_not_found'
+        )
+        // A version's id is not the record's: the list takes the record's.
+        expectProblem(
+          await getOperatorJourneyVersions(type, versions.body.items[0].id),
           404,
           'record_not_found'
         )
@@ -256,7 +272,7 @@ describe('RA-754: Operator journey versions on the admin API @docker-only', () =
         )
         // Another type's version is not found here, never returned as this
         // type's document.
-        const otherType = VERSIONED_RECORD_TYPES.find((each) => each !== type)
+        const otherType = otherTypeThan(type)
         const other = await getOperatorJourneyVersions(
           otherType,
           records[otherType]
@@ -306,43 +322,17 @@ describe('RA-754: Operator journey versions on the admin API @docker-only', () =
       })
 
       it('refuses a caller that is not the admin service client: 401 unsigned, 403 another known client', async () => {
-        const id = versions.body.items[0].id
-        for (const [response, status, code] of [
-          [
-            await getOperatorJourneyVersions(type, records[type], {
-              client: null
-            }),
-            401,
-            'missing_header'
-          ],
-          [
-            await getOperatorJourneyVersions(type, records[type], {
-              client: nonAdminApiClient()
-            }),
-            403,
-            'forbidden'
-          ],
-          [
-            await getOperatorJourneyRecord(type, id, { client: null }),
-            401,
-            'missing_header'
-          ],
-          [
-            await getOperatorJourneyRecord(type, id, {
-              client: nonAdminApiClient()
-            }),
-            403,
-            'forbidden'
-          ]
-        ]) {
-          expectProblem(response, status, code)
-        }
+        await expectAdminOnly((options) =>
+          getOperatorJourneyVersions(type, records[type], options)
+        )
+        await expectAdminOnly((options) =>
+          getOperatorJourneyRecord(type, versions.body.items[0].id, options)
+        )
       })
 
       it('answers 405 to a method other than GET', async () => {
-        const response = await getAdminApi(
-          `/admin/operator-journey/${type}/${records[type]}/versions`,
-          { method: 'POST' }
+        const response = await postAdminApi(
+          `/admin/operator-journey/${type}/${records[type]}/versions`
         )
         expectProblem(response, 405, 'method_not_allowed')
       })
@@ -425,19 +415,12 @@ describe('RA-754: Operator journey versions on the admin API @docker-only', () =
     })
 
     it('is refused to a caller that is not the admin service client: 401 unsigned, 403 another known client', async () => {
-      for (const get of [
-        (options) =>
-          getOperatorJourneyRecord('organisations', organisationId, options),
-        (options) =>
-          getOperatorJourneyVersions('organisations', organisationId, options)
-      ]) {
-        expectProblem(await get({ client: null }), 401, 'missing_header')
-        expectProblem(
-          await get({ client: nonAdminApiClient() }),
-          403,
-          'forbidden'
-        )
-      }
+      await expectAdminOnly((options) =>
+        getOperatorJourneyRecord('organisations', organisationId, options)
+      )
+      await expectAdminOnly((options) =>
+        getOperatorJourneyVersions('organisations', organisationId, options)
+      )
     })
   })
 })
