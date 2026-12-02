@@ -283,8 +283,10 @@ export async function unaccreditOverseasSite({
 /**
  * RA-676: puts an accredited ORS in the state a granted withdrawal leaves it
  * in on the organisation's accreditation applications: no longer selected,
- * with the date it was withdrawn, and everything else (its answers, BES
- * files, ids) kept, so a spec can add it again. Only the legacy application:
+ * with the date it was withdrawn, its active interim sites withdrawn on that
+ * date and recorded as taken by the withdrawal (so adding the ORS again
+ * restores them), and everything else (its answers, BES files, ids) kept, so
+ * a spec can add it again. Only the legacy application:
  * the monorepo stack runs without dual-write. A spec that does this restores
  * the site with `resetOverseasSites`.
  *
@@ -300,17 +302,33 @@ export async function markOverseasSiteWithdrawn({
     organisationId,
     'overseasSites.sites.siteId': siteId
   })
-  const field = (name) => `overseasSites.sites.$[site].${name}`
-  const update = JSON.stringify({
-    $set: { [field('selected')]: false, [field('validTo')]: validTo }
-  })
-  const arrayFilters = JSON.stringify([{ 'site.siteId': siteId }])
 
+  // Per document, because the interim sites it withdraws are the ORS's own
+  // active ones, as the grant takes them.
   return mongosh(`
-    const applications = db.getSiblingDB('${OPERATOR_DATABASE}')
+    const collection = db.getSiblingDB('${OPERATOR_DATABASE}')
       .accreditationApplications
-      .updateMany(${filter}, ${update}, { arrayFilters: ${arrayFilters} })
-      .modifiedCount
+    const withdrawnAt = new Date('${validTo}')
+    let applications = 0
+    collection.find(${filter}).forEach((application) => {
+      const site = application.overseasSites.sites.find(
+        (candidate) => candidate.siteId === ${siteId}
+      )
+      const taken = []
+      for (const interim of site.interimSites ?? []) {
+        if (!interim.removedAt) {
+          interim.removedAt = withdrawnAt
+          taken.push(interim.siteId)
+        }
+      }
+      site.selected = false
+      site.validTo = '${validTo}'
+      site.withdrawnInterimSiteIds = taken
+      applications += collection.updateOne(
+        { _id: application._id },
+        { $set: { 'overseasSites.sites': application.overseasSites.sites } }
+      ).modifiedCount
+    })
     print(JSON.stringify({ applications }))
   `)
 }
