@@ -57,6 +57,34 @@ class ManageRegistrationAccreditationPage extends Page {
     return $('[data-testid="outstanding-payment-banner"]')
   }
 
+  // RA-765: the "Important" notification banner offering the accreditation
+  // year the operator can apply for. Absent when there is no year to offer.
+  get applyBanner() {
+    return $('[data-testid="apply-banner"]')
+  }
+
+  get applyBannerTitle() {
+    return $('[data-testid="apply-banner-title"]')
+  }
+
+  get applyBannerHeading() {
+    return $('[data-testid="apply-banner-heading"]')
+  }
+
+  get applyBannerBody() {
+    return $('[data-testid="apply-banner-body"]')
+  }
+
+  // "Start your {year} application": the apply page, by organisation and
+  // registration number.
+  get applyBannerLink() {
+    return $('[data-testid="apply-banner-link"]')
+  }
+
+  async openApplyBannerLink() {
+    await this.clickAndWaitForNextPage(this.applyBannerLink)
+  }
+
   // RA-697, RA-600 (Figma: Returning to pay later): the "In year change
   // applications" section, one row per application with active items, keyed
   // by its request id.

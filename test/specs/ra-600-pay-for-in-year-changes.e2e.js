@@ -33,7 +33,7 @@ import {
 // Pay, which this stack has no key for, so it is left to the backend's and
 // frontend's own tests and to manual testing against the sandbox.
 //
-// Owns org 50028 (test/fixtures/payment-journeys-org.js). Each `it()` builds
+// Owns org 50044 (test/fixtures/payment-journeys-org.js). Each `it()` builds
 // its own request through the backend's API, then submits it through the
 // declaration page. Submitting is one-way, so they run in file order, each
 // on sites the others leave alone. Requests an earlier run left on the org
