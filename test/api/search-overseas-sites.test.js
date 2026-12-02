@@ -12,7 +12,7 @@ import {
   assertOverseasSite,
   assertSummary
 } from './shapes.js'
-import { assertAbsent } from './status-history.js'
+import { assertAbsent, assertTimelinePeriods } from './status-history.js'
 import {
   loadApiContext,
   log,
@@ -177,6 +177,33 @@ function assertSearchItemSites(item, { fullShape = true } = {}) {
     [...order].sort(bySiteOrder),
     `${what}: sites not ordered by orsId, then siteId`
   )
+}
+
+/**
+ * The shape of each search item's statusTimeline (RA-831): periods in order,
+ * no gaps or overlaps, the last open-ended, and the last period's status
+ * latestStatus.status. That it is there at all, and that statusHistory is
+ * not, is the "keeps the fields" test's to check.
+ * Returns a message for each item that fails, empty when all pass, so one
+ * bad record does not hide the rest. Each names its item: an assertion's
+ * message already does, and anything else (a TypeError on an item with no
+ * latestStatus) is prefixed with it.
+ */
+function statusTimelineFailures(items) {
+  const failures = []
+  for (const item of items) {
+    const what = describeItem(item)
+    try {
+      assertTimelinePeriods(item, what)
+    } catch (error) {
+      failures.push(
+        error instanceof assert.AssertionError
+          ? error.message
+          : `${what}: ${error}`
+      )
+    }
+  }
+  return failures
 }
 
 /**
@@ -450,6 +477,25 @@ describe(
       }
     })
 
+    // RA-831: the test above checks every item has a statusTimeline; this
+    // checks its shape on every accreditation search serves for the year,
+    // reprocessors and exporters, other teams' included.
+    for (const type of ['reprocessor', 'exporter']) {
+      it(`gives every ${type} in the year a well-formed statusTimeline that ends on latestStatus.status (RA-831)`, (t) => {
+        const items = ofType(yearSearch.items, type)
+        if (items.length === 0) {
+          t.skip(`no ${type}s in ${year} on test`)
+          return
+        }
+        const failures = statusTimelineFailures(items)
+        assert.deepStrictEqual(
+          failures,
+          [],
+          `${failures.length} of ${items.length} ${type}s:\n${failures.join('\n')}`
+        )
+      })
+    }
+
     // A search that overran the service's query timeout would answer 503
     // query_timeout, so the status is the check. The elapsed time is the
     // client's whole round trip (network and gateway included), so it is
@@ -482,6 +528,8 @@ describe(
       for (const item of body.items) {
         assertSearchItemSites(item, { fullShape: false })
       }
+      const failures = statusTimelineFailures(body.items)
+      assert.deepStrictEqual(failures, [], failures.join('\n'))
     })
 
     // RA-820: the search takes pages of up to 500, so a client reading every
@@ -512,6 +560,9 @@ describe(
       for (const item of body.items) {
         assertSearchItemSites(item, { fullShape: false })
       }
+      // RA-831: the page of 500 carries every item's statusTimeline.
+      const failures = statusTimelineFailures(body.items)
+      assert.deepStrictEqual(failures, [], failures.join('\n'))
 
       const exporters = body.items.filter(isExporter).length
       const kilobytes = Math.round(
