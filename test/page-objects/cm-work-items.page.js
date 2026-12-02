@@ -120,11 +120,14 @@ class CmWorkItemsPage extends Page {
    *
    * An in-year change card also gives its submission reference with its
    * request count, its site line and its request type; other cards leave
-   * those empty.
+   * those empty, as well as its site's name and ORS id apart.
    *
    * @returns {Promise<Array<{workItemId: string, reference: string,
    *   state: string, material: string, applicantType: string,
-   *   submissionReference: string, site: string, requestType: string}>>}
+   *   submissionReference: string, site: string, requestType: string,
+   *   href: string, siteName: string, orsId: string,
+   *   organisationName: string, organisationId: string,
+   *   submittedOn: string, assignedTo: string}>>}
    */
   async workItems() {
     return browser.execute(() =>
@@ -143,7 +146,14 @@ class CmWorkItemsPage extends Page {
             applicantType: text('applicant-type'),
             submissionReference: text('submission-reference'),
             site: text('application-site'),
-            requestType: text('request-type')
+            requestType: text('request-type'),
+            href: link.getAttribute('href'),
+            siteName: text('site-name'),
+            orsId: text('ors-id'),
+            organisationName: text('org-name'),
+            organisationId: text('org-id'),
+            submittedOn: text('submitted-on'),
+            assignedTo: text('assigned-to')
           }
         }
       )

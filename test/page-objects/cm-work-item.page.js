@@ -122,21 +122,56 @@ class CmWorkItemPage extends Page {
     )
   }
 
-  // RA-770: the Related change applications tab and its rows.
+  // RA-770: the Related change requests tab (once "Related change
+  // applications") and its rows.
   get relatedRequestsTab() {
     return $('[data-testid="tab-related-requests"]')
   }
 
+  get relatedRequestsPanel() {
+    return $('[data-testid="related-requests-tab"]')
+  }
+
+  // "Related requests (n)", above the table.
+  get relatedRequestsHeading() {
+    return $('[data-testid="related-requests-heading"]')
+  }
+
+  // The Accreditation section, above the table.
+  get relatedAccreditation() {
+    return $('[data-testid="related-accreditation"]')
+  }
+
   /**
-   * The Related change applications tab's rows.
+   * A value of the Accreditation section.
    *
-   * @returns {Promise<Array<{ reference: string, site: string, type: string,
-   *   charge: string, status: string }>>}
+   * @param {string} key accreditation-number, status,
+   *   accreditation-start-date or accreditation-year
+   */
+  relatedAccreditationValue(key) {
+    return $(`[data-testid="related-accreditation-value-${key}"]`)
+  }
+
+  // Below the table, when the submission holds more than a page of requests.
+  get relatedRequestsPagination() {
+    return $('[data-testid="related-requests-tab"] .govuk-pagination')
+  }
+
+  /** A row's reference link, by its request reference. */
+  relatedRequestLink(reference) {
+    return $(
+      `//*[@data-testid="related-requests-row"]//a[normalize-space()="${reference}"]`
+    )
+  }
+
+  /**
+   * The Related change requests tab's rows, in order.
+   *
+   * @returns {Promise<Array<{ reference: string, href: string, site: string,
+   *   type: string, charge: string, status: string }>>}
    */
   async relatedRequests() {
-    await $('[data-testid="related-requests-tab"]').waitForExist({
-      timeout: 30000
-    })
+    await this.relatedRequestsPanel.waitForExist({ timeout: 30000 })
     return browser.execute(() =>
       [
         ...document.querySelectorAll('[data-testid="related-requests-row"]')
@@ -145,6 +180,7 @@ class CmWorkItemPage extends Page {
           row.querySelector(`[data-testid="${testId}"]`)?.innerText.trim() ?? ''
         return {
           reference: text('related-requests-reference'),
+          href: row.querySelector('a')?.getAttribute('href') ?? '',
           site: text('related-requests-site'),
           type: text('related-requests-type'),
           charge: text('related-requests-charge'),

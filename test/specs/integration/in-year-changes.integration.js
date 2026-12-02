@@ -93,6 +93,24 @@ import { waitForUrl } from '../../helpers/wait-for-url.js'
 //   Test 15        RA-698 AC06/AC08/AC10: the declaration resends it, the
 //                  item reads Updated with nothing left to change, and case
 //                  management shows the work item Updated with the answer
+//   Test 16        ORS update submission AC1/AC3: A and B's update arrives in
+//                  case management as two applications, each with its own
+//                  IYC-ORS-yyyy-nnnnn reference (the operator's), both with
+//                  one SUB- submission reference, and neither listed twice
+//   Test 17        AC4: A's card: submitted on, submission reference and
+//                  count, reference linking to it, organisation name, ID and
+//                  material, site and ORS ID, request type, Unassigned and
+//                  Not started (AC2's rejected submission and AC3's resend
+//                  can't be caused from the frontend)
+//   Test 18        Related change requests AC1: case management names the
+//                  tab "Related change requests (2)" on each of the ORS
+//                  update's (A and B's) tabs
+//   Test 19        AC1/AC2: A's tab: the Accreditation section, then A and B,
+//                  A first, each linked, "-" for no fee, on one page
+//   Test 20        AC3: B's reference opens B, whose tab lists B first
+//   Test 21        AC4: Q, submitted on its own, lists only itself
+//                  (AC2's more than 10 requests and AC5's registration-only
+//                  request need data the run does not make)
 //
 // The accreditations are ACCREDITATION_YEAR's (next year by default), as
 // accreditation-workflow's are: an application is built from the year
@@ -115,6 +133,9 @@ const MATERIAL = IN_YEAR_CHANGES_MATERIAL
 const YEAR = Number(accreditationYear)
 
 const IN_YEAR_CHANGE_REFERENCE = /^IYC-ORS-\d{4}-\d{5}$/
+// e.g. A27EX0626712752ST: the year, the registration type, a number and the
+// material.
+const ACCREDITATION_NUMBER = /A\d{2}[A-Z]{2}\d+[A-Z]{2}/
 const APPROVAL_NOTE = 'In-year changes integration test: the site is suitable.'
 
 // Case management lists a submission once it has processed it, and pushes a
@@ -290,6 +311,10 @@ describe('In-year changes: an overseas site added to a granted accreditation - t
           await expect(
             ManageRegistrationAccreditationPage.accreditationNumber
           ).toBeDisplayed()
+          // For case management's Related change requests tab.
+          progress[`${type}AccreditationNumber`] = (
+            await ManageRegistrationAccreditationPage.accreditationNumber.getText()
+          ).match(ACCREDITATION_NUMBER)?.[0]
         } else {
           await expect(
             ManageRegistrationAccreditationPage.registrationStatusTag
@@ -1219,6 +1244,333 @@ describe('In-year changes: an overseas site added to a granted accreditation - t
           text: await mainText()
         })
       }
+    )
+  })
+
+  // ── Related change requests ───────────────────────────────────────────────
+  const workItemUrl = (workItemId, path = '') =>
+    `${caseManagementFrontendUrl}/work-items/${workItemId}${path}`
+  // The case tabs' pages: Application summary, Accreditation summary, Related
+  // change requests and Application history.
+  const CASE_TAB_PATHS = [
+    '',
+    '/accreditation-summary',
+    '/related-requests',
+    '/audit-log'
+  ]
+  const endsWithSite = (siteId) => expect.stringMatching(`\\(${siteId}\\)$`)
+  const anyStatus = expect.stringMatching(/\S/)
+
+  async function openRelatedRequests(workItemId) {
+    await browser.url(workItemUrl(workItemId))
+    await CmWorkItemPage.waitUntilLoaded()
+    await CmWorkItemPage.clickReliably(CmWorkItemPage.relatedRequestsTab)
+    await waitForPath(`/work-items/${workItemId}/related-requests`)
+    const related = await CmWorkItemPage.relatedRequests()
+    reportDetails('Related change requests', {
+      url: await browser.getUrl(),
+      related
+    })
+    return related
+  }
+
+  async function assertRelatedTabOnEveryTab(workItemId, count) {
+    const names = []
+    for (const path of CASE_TAB_PATHS) {
+      await browser.url(workItemUrl(workItemId, path))
+      await CmWorkItemPage.relatedRequestsTab.waitForDisplayed({
+        timeout: 30000
+      })
+      names.push({
+        page: path || '/',
+        tab: (await CmWorkItemPage.relatedRequestsTab.getText()).trim()
+      })
+    }
+    reportDetails('The tab, on each tab', names)
+    expect(names.map(({ tab }) => tab)).toEqual(
+      CASE_TAB_PATHS.map(() => `Related change requests (${count})`)
+    )
+  }
+
+  // ── An ORS update in case management ──────────────────────────────────────
+  it('Test 16: the ORS update of A and B arrives as two applications, each with its own reference, sharing one submission reference, and once only (ORS update submission AC1, AC3)', async function () {
+    requireStage(
+      this,
+      'updateSubmitted',
+      'the ORS update request was not submitted'
+    )
+    const { a, b, references } = progress.update
+
+    await signInToCaseManagement()
+    // Every in-year change of the organisation listed, once both have come.
+    const listed = await reportStep(
+      `Case management: find ${references.join(' and ')}`,
+      async () => {
+        let cards = []
+        await browser.waitUntil(
+          async () => {
+            await CmWorkItemsPage.open()
+            await CmWorkItemsPage.filterApplications(organisation.name, {
+              applicationType: 'in-year-change'
+            })
+            cards = await CmWorkItemsPage.workItems()
+            return references.every((reference) =>
+              cards.some((card) => card.reference === reference)
+            )
+          },
+          {
+            timeout: CASE_MANAGEMENT_TIMEOUT,
+            interval: 10000,
+            timeoutMsg: `Case management does not list ${references.join(' and ')}`
+          }
+        )
+        return cards
+      }
+    )
+    reportDetails('Listed', listed)
+    const updates = listed.filter(({ requestType }) =>
+      /Update approved ORS/.test(requestType)
+    )
+    const ofSite = (siteId) => updates.find(({ orsId }) => orsId === siteId)
+    const cards = { a: ofSite(a), b: ofSite(b) }
+
+    await reportStep(
+      'AC1: one Update approved ORS application per site, A and B',
+      () => {
+        expect(cards.a).toBeDefined()
+        expect(cards.b).toBeDefined()
+      }
+    )
+    progress.related = cards
+
+    await reportStep(
+      `AC1: each has its own reference, IYC-ORS-${YEAR}-nnnnn, the operator's`,
+      () => {
+        for (const card of [cards.a, cards.b]) {
+          expect(card.reference).toMatch(new RegExp(`^IYC-ORS-${YEAR}-\\d{5}$`))
+        }
+        expect(cards.a.reference).not.toEqual(cards.b.reference)
+        expect([cards.a.reference, cards.b.reference].sort()).toEqual(
+          [...references].sort()
+        )
+      }
+    )
+
+    await reportStep(
+      'AC1: both share one submission reference, SUB-yyyy-nnnn, of 2 applications',
+      () => {
+        expect(cards.a.submissionReference).toMatch(
+          /^SUB-\d{4}-\d{4,} \(2 requests\)$/
+        )
+        expect(cards.b.submissionReference).toEqual(cards.a.submissionReference)
+      }
+    )
+
+    await reportStep(
+      'AC3: the submission is listed once: no second copy of either',
+      () => {
+        const submission = cards.a.submissionReference.split(' ')[0]
+        expect(
+          listed.filter(({ submissionReference }) =>
+            submissionReference.startsWith(`${submission} `)
+          )
+        ).toHaveLength(2)
+        for (const reference of references) {
+          expect(
+            listed.filter((card) => card.reference === reference)
+          ).toHaveLength(1)
+        }
+        expect(updates).toHaveLength(2)
+      }
+    )
+  })
+
+  it("Test 17: an ORS update's card shows what a caseworker needs, starting Not started (ORS update submission AC4)", async function () {
+    requireStage(this, 'related', "the update's applications were not found")
+    const { a: card } = progress.related
+    const today = new Date().toLocaleDateString('en-GB', {
+      day: 'numeric',
+      month: 'long',
+      year: 'numeric',
+      timeZone: 'Europe/London'
+    })
+
+    await reportStep(`AC4: ${card.reference}'s card`, () => {
+      expect(card).toEqual(
+        expect.objectContaining({
+          submittedOn: today,
+          submissionReference: expect.stringMatching(
+            /^SUB-\d{4}-\d{4,} \(2 requests\)$/
+          ),
+          reference: expect.stringMatching(IN_YEAR_CHANGE_REFERENCE),
+          href: `/work-items/${card.workItemId}`,
+          organisationName: organisation.name,
+          organisationId: `${organisation.orgId}`,
+          material: 'Steel',
+          siteName: expect.stringMatching(/\S/),
+          orsId: progress.update.a,
+          requestType: 'Request type: Update approved ORS',
+          assignedTo: 'Unassigned',
+          state: WORK_ITEM_STATES.notStarted
+        })
+      )
+    })
+
+    await reportStep(
+      `AC4: the reference links to ${card.reference}`,
+      async () => {
+        await CmWorkItemsPage.openWorkItem(card.workItemId)
+        await waitForPath(`/work-items/${card.workItemId}`)
+        await CmWorkItemPage.waitUntilLoaded()
+        await expect(CmWorkItemPage.headerTitle).toHaveText(
+          `${card.siteName} (${card.orsId})`
+        )
+      }
+    )
+  })
+
+  it('Test 18: case management names the ORS update tab "Related change requests (2)" on every tab (Related change requests AC1)', async function () {
+    requireStage(this, 'related', "the update's applications were not found")
+
+    await reportStep(
+      'AC1: every tab shows the tab as "Related change requests (2)"',
+      () => assertRelatedTabOnEveryTab(progress.related.a.workItemId, 2)
+    )
+  })
+
+  it("Test 19: the ORS update's Related change requests: the accreditation, then both requests, this one first, on one page (Related change requests AC1, AC2)", async function () {
+    requireStage(this, 'related', "the update's work items were not found")
+    const { a, b } = progress.related
+
+    const related = await reportStep(
+      `Case management: open ${a.reference}'s Related change requests`,
+      () => openRelatedRequests(a.workItemId)
+    )
+
+    await reportStep(
+      'AC1: the Accreditation section: number, status, start date and year',
+      async () => {
+        await expect(
+          CmWorkItemPage.relatedAccreditationValue('accreditation-number')
+        ).toHaveText(
+          progress.exporterAccreditationNumber ??
+            expect.stringMatching(ACCREDITATION_NUMBER)
+        )
+        await expect(
+          CmWorkItemPage.relatedAccreditationValue('status')
+        ).toHaveText('Granted')
+        await expect(
+          CmWorkItemPage.relatedAccreditationValue('accreditation-start-date')
+        ).toHaveText(`1 January ${YEAR}`)
+        await expect(
+          CmWorkItemPage.relatedAccreditationValue('accreditation-year')
+        ).toHaveText(`${YEAR}`)
+      }
+    )
+
+    await reportStep(
+      'AC1: each request: reference linking to it, site and ORS ID, type, "-" for no fee, status; this one first',
+      () => {
+        expect(related).toEqual(
+          [a, b].map((item) => ({
+            reference: item.reference,
+            href: `/work-items/${item.workItemId}`,
+            site: endsWithSite(
+              item === a ? progress.update.a : progress.update.b
+            ),
+            type: 'Update approved ORS',
+            charge: '-',
+            status: anyStatus
+          }))
+        )
+      }
+    )
+
+    await reportStep('AC2: 10 requests or fewer: no pagination', async () => {
+      await expect(CmWorkItemPage.relatedRequestsPagination).not.toBeExisting()
+    })
+
+    await reportStep(
+      'AC1: the table heading reads "Related requests (2)"',
+      async () => {
+        await expect(CmWorkItemPage.relatedRequestsHeading).toHaveText(
+          'Related requests (2)'
+        )
+      }
+    )
+  })
+
+  it("Test 20: a related request's reference opens that request, listed first on its own tab (Related change requests AC3)", async function () {
+    requireStage(this, 'related', "the update's work items were not found")
+    const { a, b } = progress.related
+
+    await reportStep(
+      `Case management: open ${a.reference}'s Related change requests`,
+      () => openRelatedRequests(a.workItemId)
+    )
+
+    await reportStep(
+      `AC3: select ${b.reference}: its detail page opens`,
+      async () => {
+        await CmWorkItemPage.clickReliably(
+          CmWorkItemPage.relatedRequestLink(b.reference)
+        )
+        await waitForPath(`/work-items/${b.workItemId}`)
+        await CmWorkItemPage.waitUntilLoaded()
+        await expect(CmWorkItemPage.headerTitle).toHaveText(
+          endsWithSite(progress.update.b)
+        )
+      }
+    )
+
+    await reportStep(`AC1: ${b.reference}'s tab lists it first`, async () => {
+      const related = await openRelatedRequests(b.workItemId)
+      expect(related.map(({ reference }) => reference)).toEqual([
+        b.reference,
+        a.reference
+      ])
+    })
+  })
+
+  it('Test 21: a request submitted on its own lists only itself (Related change requests AC4)', async function () {
+    requireStage(this, 'queried', "Q's application was not found")
+    const { site, workItem } = progress.query
+
+    await signInToCaseManagement()
+    const related = await reportStep(
+      `Case management: open ${workItem.reference}'s Related change requests`,
+      () => openRelatedRequests(workItem.workItemId)
+    )
+
+    await reportStep('AC4: only this request, with its charge', () => {
+      expect(related).toEqual([
+        {
+          reference: workItem.reference,
+          href: `/work-items/${workItem.workItemId}`,
+          site: endsWithSite(site.siteId),
+          type: 'Add registered ORS to accreditation',
+          charge: '£328.00',
+          status: anyStatus
+        }
+      ])
+    })
+
+    await reportStep('AC4: no pagination', async () => {
+      await expect(CmWorkItemPage.relatedRequestsPagination).not.toBeExisting()
+    })
+
+    await reportStep(
+      'AC4: the heading reads "Related requests (1)"',
+      async () => {
+        await expect(CmWorkItemPage.relatedRequestsHeading).toHaveText(
+          'Related requests (1)'
+        )
+      }
+    )
+
+    await reportStep(
+      'AC4: every tab shows the tab as "Related change requests (1)"',
+      () => assertRelatedTabOnEveryTab(workItem.workItemId, 1)
     )
   })
 })
