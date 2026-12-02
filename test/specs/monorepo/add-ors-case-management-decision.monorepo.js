@@ -9,7 +9,7 @@ import CmChangeValidFromPage from 'page-objects/cm-change-valid-from.page'
 import CmWorkItemPage from 'page-objects/cm-work-item.page'
 import ManageOverseasSitesPage from 'page-objects/manage-overseas-sites.page'
 import SubmitApplicationPage from 'page-objects/submit-application.page'
-import PayPage from 'page-objects/pay.page'
+import PayPage, { PAYMENT_OPTIONS } from 'page-objects/pay.page'
 import { ukToday } from 'page-objects/cm-decision.page'
 
 import {
@@ -196,7 +196,7 @@ describe('RA-495: an add-ORS change request decided in case management @monorepo
     await SubmitApplicationPage.submitApplication()
     // A charged change asks how to pay (RA-600); bank transfer goes on to /payment.
     await waitForPath('/pay')
-    await PayPage.payByBankTransfer()
+    await PayPage.payByBankTransfer(PAYMENT_OPTIONS.cardOrBankTransfer)
     await waitForPath('/payment')
 
     const { requests } = await getAccreditationChanges(
@@ -551,7 +551,7 @@ describe("RA-495: a granted add-ORS request writes the operator's supplied answe
         await SubmitApplicationPage.submitApplication()
         // A charged change asks how to pay (RA-600); bank transfer goes on to /payment.
         await waitForPath('/pay')
-        await PayPage.payByBankTransfer()
+        await PayPage.payByBankTransfer(PAYMENT_OPTIONS.cardOrBankTransfer)
         await waitForPath('/payment')
       }
     )

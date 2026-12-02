@@ -10,7 +10,7 @@ import AddOrsRecyclingOperationPage from 'page-objects/add-ors-recycling-operati
 import AddOrsConditionsOfExportPage from 'page-objects/add-ors-conditions-of-export.page'
 import BesEvidencePage from 'page-objects/bes-evidence.page'
 import SubmitApplicationPage from 'page-objects/submit-application.page'
-import PayPage from 'page-objects/pay.page'
+import PayPage, { PAYMENT_OPTIONS } from 'page-objects/pay.page'
 import ViewPaymentDetailsPage from 'page-objects/view-payment-details.page'
 import { assertEligiblePersonWording } from '../helpers/declaration.js'
 import {
@@ -428,7 +428,7 @@ describe(`RA-492: add a registered ORS to a granted accreditation ${DOCKER_ONLY_
     await SubmitApplicationPage.submitApplication()
     // A charged change asks how to pay (RA-600); bank transfer goes on to /payment.
     await waitForPath('/pay')
-    await PayPage.payByBankTransfer()
+    await PayPage.payByBankTransfer(PAYMENT_OPTIONS.cardOrBankTransfer)
     await waitForPath('/payment')
 
     await expect(ViewPaymentDetailsPage.amountDue).toHaveText(

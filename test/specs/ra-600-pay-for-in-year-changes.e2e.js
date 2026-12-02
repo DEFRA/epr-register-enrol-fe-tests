@@ -2,7 +2,7 @@ import { browser, expect } from '@wdio/globals'
 import LoginPage from 'page-objects/login.page'
 import ManageRegistrationAccreditationPage from 'page-objects/manage-registration-accreditation.page'
 import SubmitApplicationPage from 'page-objects/submit-application.page'
-import PayPage from 'page-objects/pay.page'
+import PayPage, { PAYMENT_OPTIONS } from 'page-objects/pay.page'
 import InYearChangeApplicationPage from 'page-objects/in-year-change-application.page'
 import ViewPaymentDetailsPage from 'page-objects/view-payment-details.page'
 import {
@@ -36,7 +36,9 @@ import {
 // Owns org 50028 (test/fixtures/payment-journeys-org.js). Each `it()` builds
 // its own request through the backend's API, then submits it through the
 // declaration page. Submitting is one-way, so they run in file order, each
-// on sites the others leave alone.
+// on sites the others leave alone. Requests an earlier run left on the org
+// stay, so each `it()` finds its own by the request id it built rather than
+// by position or count.
 describe(`RA-600: pay for an in-year change ${DOCKER_ONLY_TAG}`, () => {
   before(function () {
     skipDockerOnlyOnDeployedEnvironment(this)
@@ -73,6 +75,17 @@ describe(`RA-600: pay for an in-year change ${DOCKER_ONLY_TAG}`, () => {
     }
   }
 
+  // The in-progress request addSites built: the one this `it()` submits.
+  async function currentRequestId() {
+    const { requests } = await getAccreditationChanges(
+      ORGANISATION_ID,
+      applicationId
+    )
+    const current = requests.find((r) => r.status === 'InProgress')
+    expect(current).toBeDefined()
+    return current.requestId
+  }
+
   // The manage pages put the accreditation in the session that the in-year
   // change pages read, so open them first, as an operator would.
   async function submitThroughDeclaration() {
@@ -84,6 +97,7 @@ describe(`RA-600: pay for an in-year change ${DOCKER_ONLY_TAG}`, () => {
 
   it('asks how to pay, and an application paid later can be found from the dashboard and returned to the pay page (RA-718, RA-777)', async () => {
     await addSites(registeredSiteIds(2, 2))
+    const requestId = await currentRequestId()
     await submitThroughDeclaration()
 
     await waitForPath('/pay')
@@ -92,8 +106,7 @@ describe(`RA-600: pay for an in-year change ${DOCKER_ONLY_TAG}`, () => {
     // (AccreditationChanges__SubmitToCaseManagement=false), so no references.
     await expect(PayPage.references).toBeElementsArrayOfSize(0)
     await expect(PayPage.total).toHaveText('£656.00')
-    await expect(PayPage.payByCard).toBeExisting()
-    await expect(PayPage.payByBankTransferOption).toBeExisting()
+    await PayPage.expectPaymentOptions(PAYMENT_OPTIONS.cardOrBankTransfer)
 
     // Pay later: nothing is paid and the dashboard says so.
     await PayPage.payLater()
@@ -105,12 +118,19 @@ describe(`RA-600: pay for an in-year change ${DOCKER_ONLY_TAG}`, () => {
         'You still need to pay for the in year change application that you submitted.'
       )
     )
-    const links =
-      await ManageRegistrationAccreditationPage.outstandingPaymentLinks
-    expect(links).toHaveLength(1)
+    // One link per application still owing: this run's, and any an earlier
+    // run left unpaid.
+    let link
+    for (const candidate of await ManageRegistrationAccreditationPage.outstandingPaymentLinks) {
+      const href = await candidate.getAttribute('href')
+      if (href.endsWith(`?request=${encodeURIComponent(requestId)}`)) {
+        link = candidate
+      }
+    }
+    expect(link).toBeDefined()
 
     // The application: its sites, what it owes, and the way back to paying.
-    await links[0].click()
+    await link.click()
     await waitForPath('/application')
     await expect(InYearChangeApplicationPage.pageHeading).toHaveText(
       'In year change application'
@@ -126,8 +146,7 @@ describe(`RA-600: pay for an in-year change ${DOCKER_ONLY_TAG}`, () => {
     await waitForPath('/pay')
     expect(new URL(await browser.getUrl()).searchParams.get('resume')).toBe('1')
     await expect(PayPage.submittedPanel).not.toBeExisting()
-    await expect(PayPage.payByCard).toBeExisting()
-    await PayPage.payByBankTransfer()
+    await PayPage.payByBankTransfer(PAYMENT_OPTIONS.cardOrBankTransfer)
     await waitForPath('/payment')
     await expect(ViewPaymentDetailsPage.amountDue).toHaveText(
       expect.stringContaining('£656.00')
@@ -141,11 +160,10 @@ describe(`RA-600: pay for an in-year change ${DOCKER_ONLY_TAG}`, () => {
 
     await waitForPath('/pay')
     await expect(PayPage.total).toHaveText('£5,248.00')
-    await expect(PayPage.payByCard).not.toBeExisting()
     await expect(PayPage.cardNotAvailable).toHaveText(
       expect.stringContaining('card payment limit of £5,000.00')
     )
-    await PayPage.payByBankTransfer()
+    await PayPage.payByBankTransfer(PAYMENT_OPTIONS.bankTransferOnly)
     await waitForPath('/payment')
     await expect(ViewPaymentDetailsPage.amountDue).toHaveText(
       expect.stringContaining('£5,248.00')
@@ -168,6 +186,7 @@ describe(`RA-600: pay for an in-year change ${DOCKER_ONLY_TAG}`, () => {
       { contactName: 'Updated Contact' }
     )
     expect(statusCode).toBeLessThan(300)
+    const requestId = await currentRequestId()
     await submitThroughDeclaration()
 
     await waitForPath('/submitted')
@@ -175,6 +194,8 @@ describe(`RA-600: pay for an in-year change ${DOCKER_ONLY_TAG}`, () => {
       ORGANISATION_ID,
       applicationId
     )
-    expect(requests[0].charge.totalPence).toBe(0)
+    const submitted = requests.find((r) => r.requestId === requestId)
+    expect(submitted?.status).toBe('Submitted')
+    expect(submitted.charge.totalPence).toBe(0)
   })
 })

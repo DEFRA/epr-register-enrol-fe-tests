@@ -14,7 +14,7 @@ import AddOrsSiteNamePage from 'page-objects/add-ors-site-name.page'
 import ManageRegistrationAccreditationPage from 'page-objects/manage-registration-accreditation.page'
 import ManageOverseasSitesPage from 'page-objects/manage-overseas-sites.page'
 import SubmitApplicationPage from 'page-objects/submit-application.page'
-import PayPage from 'page-objects/pay.page'
+import PayPage, { PAYMENT_OPTIONS } from 'page-objects/pay.page'
 
 import {
   WORK_ITEM_STATES,
@@ -192,7 +192,7 @@ describe('RA-739: an add-ORS change request reaches case management @monorepo', 
       // refusal reopens the request and shows the submission error instead.
       // A charged change asks how to pay (RA-600); bank transfer goes on to /payment.
       await waitForPath('/pay')
-      await PayPage.payByBankTransfer()
+      await PayPage.payByBankTransfer(PAYMENT_OPTIONS.cardOrBankTransfer)
       await waitForPath('/payment')
     })
 
