@@ -189,7 +189,7 @@ describe('RA-495: an add-ORS change request decided in case management @monorepo
     await ManageOverseasSitesPage.addToAccreditation(SITE.siteId)
     await waitForPath(`/add/${SITE.siteId}`)
     await AddToAccreditationPage.continue()
-    await waitForPath('/requests')
+    await waitForPath('/change-application')
     await AccreditationRequestsPage.continue()
     await waitForPath('/declaration')
     await SubmitApplicationPage.submitApplication()
@@ -541,7 +541,7 @@ describe("RA-495: a granted add-ORS request writes the operator's supplied answe
         await waitForPath(`/add/${IZMIR.siteId}`)
 
         await AddToAccreditationPage.continue()
-        await waitForPath('/requests')
+        await waitForPath('/change-application')
         await AccreditationRequestsPage.continue()
         await waitForPath('/declaration')
         await SubmitApplicationPage.submitApplication()

@@ -79,7 +79,7 @@ describe('RA-682: change accredited ORSs alongside adding one @monorepo', () => 
 
   async function openRequests() {
     await browser.url(`${changeRequestPath(applicationId)}/requests`)
-    await waitForPath('/requests')
+    await waitForPath('/change-application')
   }
 
   before(function () {
@@ -192,7 +192,7 @@ describe('RA-682: change accredited ORSs alongside adding one @monorepo', () => 
     await UpdateOverseasSitePage.continue()
     await waitForPath(`/update/${ORS.b.siteId}`)
     await UpdateOverseasSitePage.saveAndContinue()
-    await waitForPath('/requests')
+    await waitForPath('/change-application')
 
     await expect(AccreditationRequestsPage.requestRows).toBeElementsArrayOfSize(
       2
@@ -210,7 +210,7 @@ describe('RA-682: change accredited ORSs alongside adding one @monorepo', () => 
     await ManageOverseasSitesPage.addToAccreditation(ORS.c.siteId)
     await waitForPath(`/add/${ORS.c.siteId}`)
     await AddToAccreditationPage.continue()
-    await waitForPath('/requests')
+    await waitForPath('/change-application')
 
     await expect(AccreditationRequestsPage.requestRows).toBeElementsArrayOfSize(
       3
@@ -270,7 +270,7 @@ describe('RA-682: change accredited ORSs alongside adding one @monorepo', () => 
     requireStage(this, progress, 'interim')
     await openRequests()
     await AccreditationRequestsPage.removeRequest(ORS.b.orsId)
-    await waitForPath('/requests')
+    await waitForPath('/change-application')
     await expect(AccreditationRequestsPage.requestRows).toBeElementsArrayOfSize(
       2
     )
@@ -398,7 +398,7 @@ describe('RA-682: change accredited ORSs alongside adding one @monorepo', () => 
     })
     await waitForPath(`/update/${ORS.e.siteId}`)
     await UpdateOverseasSitePage.saveAndContinue()
-    await waitForPath('/requests')
+    await waitForPath('/change-application')
     await expect(AccreditationRequestsPage.chargeInset).not.toExist()
     await AccreditationRequestsPage.continue()
     await waitForPath('/declaration')

@@ -240,7 +240,7 @@ describe('RA-782: an ORS update reviewed, approved and refused in case managemen
       await ManageOverseasSitesPage.addToAccreditation(ORS.c.siteId)
       await waitForPath(`/add/${ORS.c.siteId}`)
       await AddToAccreditationPage.continue()
-      await waitForPath('/requests')
+      await waitForPath('/change-application')
       await expect(
         AccreditationRequestsPage.requestRows
       ).toBeElementsArrayOfSize(2)
@@ -573,7 +573,7 @@ describe('RA-782: an ORS update reviewed, approved and refused in case managemen
       await UpdateOverseasSitePage.continue()
       await waitForPath(`/update/${ORS.b.siteId}`)
       await UpdateOverseasSitePage.saveAndContinue()
-      await waitForPath('/requests')
+      await waitForPath('/change-application')
       await expect(AccreditationRequestsPage.chargeInset).not.toExist()
       await AccreditationRequestsPage.continue()
       await waitForPath('/declaration')

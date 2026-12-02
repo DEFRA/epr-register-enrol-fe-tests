@@ -156,7 +156,7 @@ describe('RA-739: an add-ORS change request reaches case management @monorepo', 
     await reportStep(`Operator: add ORS ${ORS.lyon.orsId}`, async () => {
       await addSite(ORS.lyon)
       await AddToAccreditationPage.continue()
-      await waitForPath('/requests')
+      await waitForPath('/change-application')
     })
 
     await reportStep(
@@ -176,7 +176,7 @@ describe('RA-739: an add-ORS change request reaches case management @monorepo', 
         await waitForPath(`/add/${ORS.izmir.siteId}`)
 
         await AddToAccreditationPage.continue()
-        await waitForPath('/requests')
+        await waitForPath('/change-application')
         await expect(
           AccreditationRequestsPage.requestRows
         ).toBeElementsArrayOfSize(2)

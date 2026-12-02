@@ -2,7 +2,7 @@ import { Page } from 'page-objects/page'
 
 // RA-492 (f05): "Accreditation requests" — the in-progress add-ORS requests
 // against a granted accreditation, with the in-year charge (AC03/AC04), at
-// .../manage-overseas-sites/{applicationId}/requests.
+// {managePath}/change-application (RA-659).
 class AccreditationRequestsPage extends Page {
   get pageHeading() {
     return $('[data-testid="page-heading"]')

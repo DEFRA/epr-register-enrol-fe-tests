@@ -239,7 +239,7 @@ describe('RA-495: an add-ORS BES upload is checked against the files the site al
       await SubmitApplicationPage.submitApplication()
       await waitForUrl(
         (url) =>
-          new URL(url).pathname.endsWith('/requests') &&
+          new URL(url).pathname.endsWith('/change-application') &&
           new URL(url).searchParams.get('maxFiles') === String(DELHI.siteId),
         'Was not sent back to the requests page naming Delhi'
       )

@@ -192,7 +192,11 @@ describe(`RA-492: add a registered ORS to a granted accreditation ${DOCKER_ONLY_
     }
 
     await AddToAccreditationPage.continue()
-    await waitForPath('/requests')
+    await waitForPath('/change-application')
+    // RA-659: the change application is on the registration's manage path.
+    expect(new URL(await browser.getUrl()).pathname).toBe(
+      `${MANAGE_PATH}/change-application`
+    )
 
     await expect(AccreditationRequestsPage.pageHeading).toHaveText(
       'Accreditation requests'
@@ -235,7 +239,13 @@ describe(`RA-492: add a registered ORS to a granted accreditation ${DOCKER_ONLY_
       )
     )
     await ManageOverseasSitesPage.viewRequests()
-    await waitForPath('/requests')
+    await waitForPath('/change-application')
+
+    // RA-659: the old accreditation-keyed URL lands on the same page.
+    await browser.url(
+      `/accreditation/manage-overseas-sites/${applicationId}/requests`
+    )
+    await waitForPath(`${MANAGE_PATH}/change-application`)
 
     // Back to the first page of RA-814's table, with no anchor.
     await AccreditationRequestsPage.addAnotherRequest()
@@ -358,7 +368,7 @@ describe(`RA-492: add a registered ORS to a granted accreditation ${DOCKER_ONLY_
     ).toBeElementsArrayOfSize(1)
 
     await AddToAccreditationPage.continue()
-    await waitForPath('/requests')
+    await waitForPath('/change-application')
 
     // AC04: two new ORSs at £328 each.
     await expect(AccreditationRequestsPage.requestRows).toBeElementsArrayOfSize(
@@ -383,7 +393,7 @@ describe(`RA-492: add a registered ORS to a granted accreditation ${DOCKER_ONLY_
 
     await openManageOverseasSites()
     await ManageOverseasSitesPage.viewRequests()
-    await waitForPath('/requests')
+    await waitForPath('/change-application')
     await AccreditationRequestsPage.continue()
     await waitForPath('/declaration')
 
@@ -420,7 +430,7 @@ describe(`RA-492: add a registered ORS to a granted accreditation ${DOCKER_ONLY_
         .activeRequest.status
     ).toBe('InProgress')
     await ManageOverseasSitesPage.viewRequests()
-    await waitForPath('/requests')
+    await waitForPath('/change-application')
     await AccreditationRequestsPage.continue()
     await waitForPath('/declaration')
 
