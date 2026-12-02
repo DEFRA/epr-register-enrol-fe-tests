@@ -285,7 +285,7 @@ export async function unaccreditOverseasSite({
  * in on the organisation's accreditation applications: no longer selected,
  * with the date it was withdrawn, its active interim sites withdrawn on that
  * date and recorded as taken by the withdrawal (so adding the ORS again
- * restores them), and everything else (its answers, BES files, ids) kept, so
+ * restores them), and its BES evidence cleared, and everything else (its answers, ids) kept, so
  * a spec can add it again. Only the legacy application:
  * the monorepo stack runs without dual-write. A spec that does this restores
  * the site with `resetOverseasSites`.
@@ -322,6 +322,7 @@ export async function markOverseasSiteWithdrawn({
         }
       }
       site.selected = false
+      delete site.besEvidence
       site.validTo = '${validTo}'
       site.withdrawnInterimSiteIds = taken
       applications += collection.updateOne(
@@ -398,7 +399,8 @@ export async function setOverseasSiteCountry({
   siteId,
   country = 'India',
   isEu = false,
-  isOecd = false
+  isOecd = false,
+  conditionsOfExport
 }) {
   const filter = JSON.stringify({
     organisationId,
@@ -408,7 +410,12 @@ export async function setOverseasSiteCountry({
     $set: {
       'overseasSites.sites.$[site].country': country,
       'overseasSites.sites.$[site].isEu': isEu,
-      'overseasSites.sites.$[site].isOecd': isOecd
+      'overseasSites.sites.$[site].isOecd': isOecd,
+      ...(conditionsOfExport === undefined
+        ? {}
+        : {
+            'overseasSites.sites.$[site].conditionsOfExport': conditionsOfExport
+          })
     }
   })
   const arrayFilters = JSON.stringify([{ 'site.siteId': siteId }])

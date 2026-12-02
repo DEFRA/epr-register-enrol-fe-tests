@@ -388,16 +388,15 @@ describe('RA-676: withdraw an accredited ORS from the accreditation @monorepo', 
 
   it('Q9: a withdrawn ORS outside the EU and OECD keeps its country but is asked for BES evidence again', async function () {
     requireStage(this, progress, 'submitted')
-    // Takes the previous test's request for B out, then puts B outside the EU
+    // Clears the previous test's add request for B, then puts B outside the EU
     // and OECD, as a withdrawal leaves it. A withdrawal clears the ORS's BES
     // evidence (descoped pending design), so the add journey asks for it again.
-    await openRequests()
-    await AccreditationRequestsPage.removeRequest(ORS.b.orsId)
-    await waitForPath('/requests')
+    await clearChangeRequests({ organisationId: ORGANISATION_ID })
     await setOverseasSiteCountry({
       organisationId: ORGANISATION_ID,
       siteId: ORS.b.siteId,
-      country: 'India'
+      country: 'India',
+      conditionsOfExport: false
     })
     await browser.url(OVERSEAS_SITES_PATH)
 
