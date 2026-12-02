@@ -180,21 +180,27 @@ function assertSearchItemSites(item, { fullShape = true } = {}) {
 }
 
 /**
- * RA-831 on search items: each has a statusTimeline (periods in order, no gaps
- * or overlaps, the last open-ended) whose last period's status is
- * latestStatus.status, and no statusHistory at accreditation level.
+ * The shape of each search item's statusTimeline (RA-831): periods in order,
+ * no gaps or overlaps, the last open-ended, and the last period's status
+ * latestStatus.status. That it is there at all, and that statusHistory is
+ * not, is the "keeps the fields" test's to check.
  * Returns a message for each item that fails, empty when all pass, so one
- * bad record does not hide the rest.
+ * bad record does not hide the rest. Each names its item: an assertion's
+ * message already does, and anything else (a TypeError on an item with no
+ * latestStatus) is prefixed with it.
  */
 function statusTimelineFailures(items) {
   const failures = []
   for (const item of items) {
     const what = describeItem(item)
     try {
-      assertAbsent(item, ['statusHistory'], what)
       assertTimelinePeriods(item, what)
     } catch (error) {
-      failures.push(error.message)
+      failures.push(
+        error instanceof assert.AssertionError
+          ? error.message
+          : `${what}: ${error}`
+      )
     }
   }
   return failures
@@ -471,11 +477,11 @@ describe(
       }
     })
 
-    // RA-831: every accreditation search serves for the year, reprocessors
-    // and exporters, other teams' included, has a statusTimeline ending on
-    // its latestStatus's status, and no statusHistory of its own.
+    // RA-831: the test above checks every item has a statusTimeline; this
+    // checks its shape on every accreditation search serves for the year,
+    // reprocessors and exporters, other teams' included.
     for (const type of ['reprocessor', 'exporter']) {
-      it(`gives every ${type} in the year a statusTimeline ending on latestStatus.status, and no statusHistory (RA-831)`, (t) => {
+      it(`gives every ${type} in the year a well-formed statusTimeline that ends on latestStatus.status (RA-831)`, (t) => {
         const items = ofType(yearSearch.items, type)
         if (items.length === 0) {
           t.skip(`no ${type}s in ${year} on test`)
