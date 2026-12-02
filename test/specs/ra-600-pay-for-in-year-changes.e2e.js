@@ -128,7 +128,7 @@ describe(`RA-600: pay for an in-year change ${DOCKER_ONLY_TAG}`, () => {
     // (an earlier run's may be there too), with what it owes; View opens it.
     await expect(
       ManageRegistrationAccreditationPage.changeRequestsSummaryCharge(requestId)
-    ).toHaveText('£656.00')
+    ).toHaveText('£656')
     await expect(
       ManageRegistrationAccreditationPage.changeRequestsSummaryStatus(requestId)
     ).toHaveText('SUBMITTED')
@@ -143,7 +143,7 @@ describe(`RA-600: pay for an in-year change ${DOCKER_ONLY_TAG}`, () => {
     )
     await expect(InYearChangeApplicationPage.sites).toBeElementsArrayOfSize(2)
     await expect(InYearChangeApplicationPage.outstandingTotal).toHaveText(
-      '£656.00'
+      '£656'
     )
     await InYearChangeApplicationPage.payApplicationCharge()
 
