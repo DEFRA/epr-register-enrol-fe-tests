@@ -7,10 +7,14 @@ import AddOrsSiteNamePage from 'page-objects/add-ors-site-name.page'
 import AddToAccreditationPage from 'page-objects/add-to-accreditation.page'
 import ManageOverseasSitesPage from 'page-objects/manage-overseas-sites.page'
 import NewOrsCheckAnswersPage from 'page-objects/new-ors-check-answers.page'
+import SubmitApplicationPage from 'page-objects/submit-application.page'
+import UpdateOverseasSitePage from 'page-objects/update-overseas-site.page'
 
 import {
+  ADD_NEW_OVERSEAS_SITE_TYPE_ID,
   clearChangeRequests,
   discardOverseasSitesSnapshot,
+  orsWorkItemsFor,
   resetOverseasSites,
   skipUnlessMonorepoRun
 } from '../../helpers/monorepo.js'
@@ -31,8 +35,8 @@ import {
 // Runs only against the DEFRA/epr-register-enrol monorepo's local stack:
 // npm run test:monorepo (wdio.monorepo.conf.js). Never in CI.
 //
-// RA-659 task 004: an operator adds a brand-new ORS to their registration, up
-// to their change application. Org 50025 is accredited, so the new ORS sits in
+// RA-659 tasks 004 and 005: an operator adds a brand-new ORS to their
+// registration and submits it. Org 50025 is accredited, so the new ORS sits in
 // the same draft as adding registered ORS C to the accreditation.
 //
 //   1 AC03  the steps from the manage ORS page's "Add a new overseas
@@ -45,10 +49,14 @@ import {
 //           its View opens its answers
 //   5       add registered C: C is charged, the new ORS still "-"
 //   6       remove the new ORS: C stays
+//   7 AC04/AC05  submit another new ORS alone: declaration, no payment page,
+//           the submitted page under its IYC-ORS reference
+//   8 AC06  the manage ORS page shows it Pending with its new ORS ID, and case
+//           management holds it as a "New registered ORS" work item
 //
 // The run first deletes 50025's change requests (and their case management
 // work items), as update-accredited-ors does, so check nobody is testing on
-// 50025 by hand before running it. Submitting the new ORS is RA-659 task 005.
+// 50025 by hand before running it.
 
 const NEW_ORS = {
   siteName: 'Lisbon Plastics Lda',
@@ -61,6 +69,40 @@ const NEW_ORS = {
 }
 
 const NEW_SITE_ITEM_PATH = /\/new-overseas-site\/([0-9a-f-]{36})\//
+const IN_YEAR_CHANGE_REFERENCE = /^IYC-ORS-\d{4}-\d{5}$/
+const ORS_ID = /^\d{3}$/
+
+/**
+ * Takes a new ORS through its steps from the manage ORS page to its check
+ * your answers, each answered in full, and returns its item id.
+ *
+ * @param {typeof NEW_ORS} ors
+ * @returns {Promise<string>}
+ */
+async function addNewOrs(ors) {
+  await browser.url(OVERSEAS_SITES_PATH)
+  await ManageOverseasSitesPage.clickAndWaitForNextPage(
+    ManageOverseasSitesPage.addNewSiteButton
+  )
+  await waitForPath('/new-overseas-site')
+  await AddOrsSiteNamePage.enterSiteName(ors.siteName)
+  await AddOrsSiteNamePage.continue()
+  await waitForPath('/location')
+  const newItemId = NEW_SITE_ITEM_PATH.exec(await browser.getUrl())[1]
+  await AddOrsSiteLocationPage.enterLocation(ors)
+  await AddOrsSiteLocationPage.continue()
+  await waitForPath('/contact-details')
+  await AddOrsSiteContactPage.enterContactDetails({
+    name: ors.contactName,
+    email: ors.contactEmail
+  })
+  await AddOrsSiteContactPage.continue()
+  await waitForPath('/recycling-operations')
+  await AddOrsRecyclingOperationPage.selectPrimaryOperationCode()
+  await AddOrsRecyclingOperationPage.continue()
+  await waitForPath('/check-your-answers')
+  return newItemId
+}
 
 describe('RA-659: add a new registered ORS to the change application @monorepo', () => {
   const progress = {}
@@ -245,5 +287,75 @@ describe('RA-659: add a new registered ORS to the change application @monorepo',
       1
     )
     await expect(AccreditationRequestsPage.requestRow(ORS.c.orsId)).toExist()
+    progress.removed = true
+  })
+
+  it('AC04/AC05: submits a new ORS on its own, with no payment page', async function () {
+    requireStage(this, progress, 'removed')
+    await AccreditationRequestsPage.removeRequest(ORS.c.orsId)
+
+    progress.submittedItemId = await addNewOrs({
+      ...NEW_ORS,
+      siteName: 'Porto Polymers Lda'
+    })
+    await NewOrsCheckAnswersPage.continue()
+    await waitForPath('/change-application')
+    await expect(AccreditationRequestsPage.requestRows).toBeElementsArrayOfSize(
+      1
+    )
+    await expect(AccreditationRequestsPage.chargeInset).not.toExist()
+
+    await AccreditationRequestsPage.continue()
+    await waitForPath('/declaration')
+    await SubmitApplicationPage.submitApplication()
+    await waitForPath('/submitted')
+
+    await expect(UpdateOverseasSitePage.submittedPanel).toHaveText(
+      expect.stringContaining('In year change application submitted')
+    )
+    await expect(
+      UpdateOverseasSitePage.submittedReferences
+    ).toBeElementsArrayOfSize(1)
+    await expect(UpdateOverseasSitePage.submittedReference).toHaveText(
+      IN_YEAR_CHANGE_REFERENCE
+    )
+    progress.submitted = true
+  })
+
+  it('AC06: shows it Pending with its new ORS ID, as a "New registered ORS" case', async function () {
+    requireStage(this, progress, 'submitted')
+    await browser.url(OVERSEAS_SITES_PATH)
+    const rowId = ManageOverseasSitesPage.newSiteRowId(progress.submittedItemId)
+
+    await expect(ManageOverseasSitesPage.siteName(rowId)).toHaveText(
+      'Porto Polymers Lda'
+    )
+    await expect(ManageOverseasSitesPage.siteStatusTag(rowId)).toHaveText(
+      'Pending'
+    )
+    await expect(ManageOverseasSitesPage.siteOrsId(rowId)).toHaveText(ORS_ID)
+    const orsId = await ManageOverseasSitesPage.siteOrsId(rowId).getText()
+
+    // Case management may record the submission after the operator's page
+    // has moved on, so wait for the work item rather than read it once.
+    const workItem = await browser.waitUntil(
+      async () =>
+        (
+          await orsWorkItemsFor({
+            organisationId: ORGANISATION_ID,
+            typeIds: [ADD_NEW_OVERSEAS_SITE_TYPE_ID]
+          })
+        ).find((w) => w.orsId === orsId),
+      {
+        timeout: 30000,
+        timeoutMsg: `Case management raised no work item for ORS ${orsId}`
+      }
+    )
+    reportDetails('New registered ORS work item', workItem)
+    expect(workItem.typeId).toBe(ADD_NEW_OVERSEAS_SITE_TYPE_ID)
+    expect(workItem.stateId).toBe('submitted')
+    expect(workItem.selected).toBe(false)
+    expect(workItem.chargePence).toBe(0)
+    expect(workItem.applicationReference).toMatch(IN_YEAR_CHANGE_REFERENCE)
   })
 })

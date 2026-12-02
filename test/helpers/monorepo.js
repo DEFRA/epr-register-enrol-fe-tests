@@ -165,9 +165,12 @@ export const ADD_OVERSEAS_SITE_TYPE_ID = 'add-overseas-site'
 // RA-682: ORS changes are add-ORS or ORS update work items. RA-782: a request
 // holding both is sent as one submission, under the request's own id.
 export const UPDATE_OVERSEAS_SITE_TYPE_ID = 'update-overseas-site'
+// RA-659: a brand-new ORS added to a registration ("New registered ORS").
+export const ADD_NEW_OVERSEAS_SITE_TYPE_ID = 'add-new-overseas-site'
 const ORS_CHANGE_TYPE_IDS = [
   ADD_OVERSEAS_SITE_TYPE_ID,
-  UPDATE_OVERSEAS_SITE_TYPE_ID
+  UPDATE_OVERSEAS_SITE_TYPE_ID,
+  ADD_NEW_OVERSEAS_SITE_TYPE_ID
 ]
 
 /**
