@@ -46,14 +46,14 @@ import { waitForUrl } from '../../helpers/wait-for-url.js'
 //                  integration-organisation/hooks.js): approved in Re-Ex to
 //                  reprocess and export every material, accredited in Re-Ex
 //                  for this year, its steel exporter registration with 8
-//                  accredited and 8 registered overseas sites
+//                  accredited and 14 registered overseas sites
 //                  (seeded-organisation.js). onComplete deletes it, pass or
-//                  fail.
+//                  fail, unless KEEP_SEEDED_ORGANISATIONS=true.
 //   Test 1         the steel reprocessor's accreditation: applied for,
 //                  submitted and granted in case management
 //   Test 2         the same for the steel exporter, which keeps its 8
 //                  accredited sites, adds an interim site to each, and leaves
-//                  the 8 registered ones registered
+//                  the 14 registered ones registered
 //   Prerequisite   the exporter's Manage overseas reprocessing sites page:
 //                  each accredited site Approved with its interim site, each
 //                  registered one Registered with none. The in-year tests
@@ -109,8 +109,14 @@ import { waitForUrl } from '../../helpers/wait-for-url.js'
 //                  A first, each linked, "-" for no fee, on one page
 //   Test 20        AC3: B's reference opens B, whose tab lists B first
 //   Test 21        AC4: Q, submitted on its own, lists only itself
-//                  (AC2's more than 10 requests and AC5's registration-only
-//                  request need data the run does not make)
+//   Test 22        operator: one submission of more than 10 requests, the
+//                  interim site of every approved site still changeable
+//                  renamed and every registered site left that needs no BES
+//                  evidence added
+//   Test 23        AC2: its Related change requests: 10 to a page, this
+//                  request first on page 1, every request once across the
+//                  pages (AC5's registration-only request needs data the run
+//                  does not make)
 //
 // The accreditations are ACCREDITATION_YEAR's (next year by default), as
 // accreditation-workflow's are: an application is built from the year
@@ -156,6 +162,16 @@ describe('In-year changes: an overseas site added to a granted accreditation - t
       reportDetails('Skipped', { reason })
       context.skip()
     }
+  }
+
+  // A charged request's page after the declaration: /payment, or since the
+  // frontend took the operator straight on to pay, /pay?request=...
+  async function waitForPayment({ timeout = 60000 } = {}) {
+    await waitForUrl(
+      (url) => /\/pay(ment)?$/.test(new URL(url).pathname),
+      'Did not reach the payment page',
+      { timeout }
+    )
   }
 
   async function waitForPath(suffix, { timeout = 30000 } = {}) {
@@ -335,6 +351,39 @@ describe('In-year changes: an overseas site added to a granted accreditation - t
     }
   })
 
+  // On a registered site's /add page: fills in the recycling operation and
+  // conditions of export a site Re-Ex registered is missing, and puts it on
+  // the request, back on /requests.
+  async function completeAddedSite(siteId) {
+    if (
+      await AddToAccreditationPage.rowMissingTag(
+        'recycling-operation'
+      ).isExisting()
+    ) {
+      await AddToAccreditationPage.openRowAction('recycling-operation')
+      await waitForPath(`/add/${siteId}/recycling-operation`)
+      await AddOrsRecyclingOperationPage.selectPrimaryOperationCode()
+      await AddOrsRecyclingOperationPage.continue()
+      await waitForPath(`/add/${siteId}`)
+    }
+    if (
+      await AddToAccreditationPage.rowMissingTag(
+        'conditions-of-export'
+      ).isExisting()
+    ) {
+      await AddToAccreditationPage.openRowAction('conditions-of-export')
+      await waitForPath(`/add/${siteId}/conditions-of-export`)
+      await AddOrsConditionsOfExportPage.selectNo()
+      await AddOrsConditionsOfExportPage.continue()
+      await waitForPath(`/add/${siteId}`)
+    }
+    for (const row of ['recycling-operation', 'conditions-of-export']) {
+      await expect(AddToAccreditationPage.rowMissingTag(row)).not.toBeExisting()
+    }
+    await AddToAccreditationPage.continue()
+    await waitForPath('/requests')
+  }
+
   // Adds the first of candidateIds that needs no BES evidence to the
   // exporter's accreditation in-year, fills in what it is missing and
   // submits the request, which has a charge. Returns the site.
@@ -385,35 +434,7 @@ describe('In-year changes: an overseas site added to a granted accreditation - t
     await reportStep(
       `Operator: fill in site ${site.siteId}'s missing information`,
       async () => {
-        if (
-          await AddToAccreditationPage.rowMissingTag(
-            'recycling-operation'
-          ).isExisting()
-        ) {
-          await AddToAccreditationPage.openRowAction('recycling-operation')
-          await waitForPath(`/add/${site.siteId}/recycling-operation`)
-          await AddOrsRecyclingOperationPage.selectPrimaryOperationCode()
-          await AddOrsRecyclingOperationPage.continue()
-          await waitForPath(`/add/${site.siteId}`)
-        }
-        if (
-          await AddToAccreditationPage.rowMissingTag(
-            'conditions-of-export'
-          ).isExisting()
-        ) {
-          await AddToAccreditationPage.openRowAction('conditions-of-export')
-          await waitForPath(`/add/${site.siteId}/conditions-of-export`)
-          await AddOrsConditionsOfExportPage.selectNo()
-          await AddOrsConditionsOfExportPage.continue()
-          await waitForPath(`/add/${site.siteId}`)
-        }
-        for (const row of ['recycling-operation', 'conditions-of-export']) {
-          await expect(
-            AddToAccreditationPage.rowMissingTag(row)
-          ).not.toBeExisting()
-        }
-        await AddToAccreditationPage.continue()
-        await waitForPath('/requests')
+        await completeAddedSite(site.siteId)
         await expect(
           AccreditationRequestsPage.requestRows
         ).toBeElementsArrayOfSize(1)
@@ -426,7 +447,7 @@ describe('In-year changes: an overseas site added to a granted accreditation - t
       await SubmitApplicationPage.submitApplication()
       // Only reached once the request is submitted: a submission case
       // management refuses reopens the request and shows an error instead.
-      await waitForPath('/payment', { timeout: 60000 })
+      await waitForPayment()
       reportDetails('Submitted', {
         url: await browser.getUrl(),
         text: await mainText()
@@ -1571,6 +1592,197 @@ describe('In-year changes: an overseas site added to a granted accreditation - t
     await reportStep(
       'AC4: every tab shows the tab as "Related change requests (1)"',
       () => assertRelatedTabOnEveryTab(workItem.workItemId, 1)
+    )
+  })
+
+  // ── A submission of more than 10 requests ─────────────────────────────────
+  it('Test 22: operator submits interim site changes and registered sites together, more than 10 requests (Related change requests AC2)', async function () {
+    requireStage(
+      this,
+      'updateSubmitted',
+      'the ORS update of A and B was not submitted'
+    )
+    const {
+      applicationId,
+      accreditedSiteIds,
+      registeredSiteIds,
+      interimSites
+    } = progress.exporterGrant
+    const interimOf = (siteId) =>
+      interimSites.find(({ orsId }) => orsId === siteId)
+
+    await reportStep(`Operator: enter the ${YEAR} accreditation`, async () => {
+      expect(
+        await openAccreditation(organisation, progress.exporter, YEAR)
+      ).toContain('GRANTED')
+    })
+
+    // Every approved site still with a Change link (A and B are pending) and
+    // an interim site: its interim site renamed.
+    const changed = []
+    for (const siteId of accreditedSiteIds) {
+      const interim = interimOf(siteId)
+      if (!interim) {
+        continue
+      }
+      await openManagePage(progress.exporter, '/overseas-sites')
+      await ManageOverseasSitesPage.table.waitForDisplayed({ timeout: 30000 })
+      if (
+        !(await ManageOverseasSitesPage.changeSiteLink(siteId).isExisting())
+      ) {
+        continue
+      }
+      await reportStep(
+        `Operator: change site ${siteId}'s interim site`,
+        async () => {
+          const key = `interim-${interim.interimSiteId}`
+          await ManageOverseasSitesPage.changeSite(siteId)
+          await waitForPath(`/update/${siteId}`)
+          await UpdateOverseasSitePage.changeInterim(key)
+          await waitForPath(
+            `/update/${siteId}/interim-sites/${interim.interimSiteId}`
+          )
+          await UpdateOverseasSitePage.fill({
+            siteName: `In-year interim site for ORS ${siteId}, renamed in bulk`
+          })
+          await UpdateOverseasSitePage.continue()
+          await waitForPath(`/update/${siteId}`)
+          await expect(UpdateOverseasSitePage.interimState(key)).toHaveText(
+            'Changed'
+          )
+          await UpdateOverseasSitePage.saveAndContinue()
+          await waitForPath('/requests')
+        }
+      )
+      changed.push(siteId)
+    }
+
+    // Every registered site not yet added that needs no BES evidence.
+    const added = []
+    const used = [progress.site?.siteId, progress.query?.site?.siteId]
+    for (const siteId of registeredSiteIds.filter((id) => !used.includes(id))) {
+      await reportStep(`Operator: add registered site ${siteId}`, async () => {
+        await addSiteToChangeRequest(applicationId, siteId)
+        await waitForPath(`/add/${siteId}`)
+        if (
+          await AddToAccreditationPage.rowMissingTag(
+            'bes-evidence'
+          ).isExisting()
+        ) {
+          await AddToAccreditationPage.clickAndWaitForNextPage(
+            AddToAccreditationPage.cancelLink
+          )
+          return
+        }
+        await completeAddedSite(siteId)
+        added.push(siteId)
+      })
+    }
+
+    const total = changed.length + added.length
+    progress.bulk = { changed, added, total }
+    reportDetails('The request', progress.bulk)
+    expect(total).toBeGreaterThan(10)
+
+    await reportStep(`Operator: submit the ${total} requests`, async () => {
+      await AccreditationRequestsPage.continue()
+      await waitForPath('/declaration')
+      await SubmitApplicationPage.submitApplication()
+      // The added sites are charged for, so the payment page: reached only
+      // once case management has accepted the whole submission.
+      await waitForPayment({ timeout: 2 * 60 * 1000 })
+      reportDetails('Submitted', {
+        url: await browser.getUrl(),
+        text: await mainText()
+      })
+    })
+    progress.bulkSubmitted = true
+  })
+
+  it('Test 23: the submission of more than 10 requests pages its Related change requests, this request first on page 1 (Related change requests AC2)', async function () {
+    requireStage(this, 'bulkSubmitted', 'the bulk submission was not made')
+    const { total } = progress.bulk
+    const count = `(${total} requests)`
+
+    await signInToCaseManagement()
+    // One of the submission's applications: the organisation can have more
+    // than a page of them, so each page of the list is looked through.
+    const card = await reportStep(
+      `Case management: find an application of the ${total}`,
+      async () => {
+        let found
+        await browser.waitUntil(
+          async () => {
+            await CmWorkItemsPage.open()
+            await CmWorkItemsPage.filterApplications(organisation.name, {
+              applicationType: 'in-year-change'
+            })
+            for (;;) {
+              found = (await CmWorkItemsPage.workItems()).find(
+                ({ submissionReference }) => submissionReference.endsWith(count)
+              )
+              const next = $('.govuk-pagination__next a')
+              if (found || !(await next.isExisting())) {
+                break
+              }
+              await CmWorkItemsPage.clickAndWaitForNextPage(next)
+            }
+            return Boolean(found)
+          },
+          {
+            timeout: CASE_MANAGEMENT_TIMEOUT,
+            interval: 10000,
+            timeoutMsg: `Case management lists no application of a submission ${count}`
+          }
+        )
+        return found
+      }
+    )
+    reportDetails('Application', card)
+
+    const firstPage = await reportStep(
+      `Case management: open ${card.reference}'s Related change requests`,
+      () => openRelatedRequests(card.workItemId)
+    )
+
+    await reportStep(
+      'AC2: 10 requests on page 1, this one first, with pagination',
+      async () => {
+        expect(firstPage).toHaveLength(10)
+        expect(firstPage[0].reference).toEqual(card.reference)
+        await expect(CmWorkItemPage.relatedRequestsPagination).toBeDisplayed()
+      }
+    )
+
+    const pages = [firstPage]
+    await reportStep('AC2: move through the pages', async () => {
+      while (await CmWorkItemPage.relatedRequestsNextPage.isExisting()) {
+        await CmWorkItemPage.clickAndWaitForNextPage(
+          CmWorkItemPage.relatedRequestsNextPage
+        )
+        const page = await CmWorkItemPage.relatedRequests()
+        reportDetails(`Page ${pages.length + 1}`, {
+          url: await browser.getUrl(),
+          page
+        })
+        expect(page.length).toBeGreaterThan(0)
+        expect(page.length).toBeLessThanOrEqual(10)
+        pages.push(page)
+      }
+      const references = pages.flat().map(({ reference }) => reference)
+      // Every request of the submission, each once.
+      expect(references).toHaveLength(total)
+      expect(new Set(references).size).toEqual(total)
+      expect(pages).toHaveLength(Math.ceil(total / 10))
+    })
+
+    await reportStep(
+      `AC2: the heading reads "Related requests (${total})"`,
+      async () => {
+        await expect(CmWorkItemPage.relatedRequestsHeading).toHaveText(
+          `Related requests (${total})`
+        )
+      }
     )
   })
 })

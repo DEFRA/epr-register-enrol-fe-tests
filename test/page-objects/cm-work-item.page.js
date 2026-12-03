@@ -157,6 +157,10 @@ class CmWorkItemPage extends Page {
     return $('[data-testid="related-requests-tab"] .govuk-pagination')
   }
 
+  get relatedRequestsNextPage() {
+    return $('[data-testid="related-requests-tab"] .govuk-pagination__next a')
+  }
+
   /** A row's reference link, by its request reference. */
   relatedRequestLink(reference) {
     return $(

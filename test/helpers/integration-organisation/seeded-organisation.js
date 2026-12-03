@@ -51,7 +51,10 @@ const OVERSEAS_SITES = [
     registered: 1
   },
   // Last, so the sites before it keep the locations they are seeded with.
-  { material: IN_YEAR_CHANGES_MATERIAL, accredited: 8, registered: 8 }
+  // Registered ones to spare: after the two single adds, the run submits the
+  // rest with the interim site changes as one submission of more than 10
+  // requests (the sites in India need BES evidence, so are left out).
+  { material: IN_YEAR_CHANGES_MATERIAL, accredited: 8, registered: 14 }
 ]
 
 const timestamp = () => new Date().toISOString().replace(/\D/g, '').slice(0, 14)
