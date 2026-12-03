@@ -478,11 +478,14 @@ describe(`RA-492: add a registered ORS to a granted accreditation ${DOCKER_ONLY_
   it('AC08/AC09: submitted sites show as pending and cannot be added again', async () => {
     await openManageOverseasSites()
 
-    await expect(ManageOverseasSitesPage.pendingChangeBanner).toHaveText(
+    // User, 2026-12-03: the request is still to pay for (bank transfer), so
+    // the pay banner shows in place of the pending banner.
+    await expect(ManageOverseasSitesPage.payBanner).toHaveText(
       expect.stringContaining(
-        'Your regulator is reviewing your applications for 2 overseas reprocessing sites. You will not be able to apply for any other changes to these sites until your regulator makes their decisions.'
+        'You still need to pay for the in-year change application that you submitted.'
       )
     )
+    await expect(ManageOverseasSitesPage.pendingChangeBanner).not.toExist()
     await expect(ManageOverseasSitesPage.requestsBanner).not.toExist()
 
     // AC08: only what is on the accreditation is Approved, so a submitted
@@ -512,7 +515,7 @@ describe(`RA-492: add a registered ORS to a granted accreditation ${DOCKER_ONLY_
     // AC09: the summary for a pending site is not reachable by URL...
     await browser.url(`${changePath}/add/${completeSite.siteId}`)
     await waitForPath(OVERSEAS_SITES_PATH)
-    await expect(ManageOverseasSitesPage.pendingChangeBanner).toBeDisplayed()
+    await expect(ManageOverseasSitesPage.payBanner).toBeDisplayed()
 
     // ...and the backend refuses to add it to a new request.
     expect(

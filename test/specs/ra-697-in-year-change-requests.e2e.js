@@ -677,15 +677,12 @@ describe(`RA-697: view in-year change requests ${DOCKER_ONLY_TAG}`, () => {
       // A reprocessor has no overseas sites to manage.
       await expect(managePage.manageOverseasSitesCard).not.toBeExisting()
 
-      const submitted = requestIdOf(tonnageSubmitted, year)
-      expect(await managePage.changeRequestsSummaryRequestIds()).toEqual([
-        submitted
+      // RA-659 (user, 2026-12-03): one row per kind of change.
+      expect(await managePage.changeRequestsSummaryTypes()).toEqual([
+        'upgrade-tonnage-band'
       ])
-      await expect(managePage.changeRequestsSummaryType(submitted)).toHaveText(
-        'Tonnage band upgrade'
-      )
       await expect(
-        managePage.changeRequestsSummaryStatus(submitted)
+        managePage.changeRequestsSummaryStatus('upgrade-tonnage-band')
       ).toHaveText('SUBMITTED')
     })
 
@@ -805,18 +802,14 @@ describe(`RA-697: view in-year change requests ${DOCKER_ONLY_TAG}`, () => {
       await expect(managePage.changeRequestsHeading).toHaveText(
         'In-year change applications'
       )
-      // One row per active application, most urgent first.
-      const active = ['QUERIED', 'SUBMITTED', 'DULY MADE'].map(
-        registrationOnlyItem
-      )
-      expect(await managePage.changeRequestsSummaryRequestIds()).toEqual(
-        active.map((item) => requestIdOf(item, year))
-      )
-      for (const item of active) {
-        await expect(
-          managePage.changeRequestsSummaryStatus(requestIdOf(item, year))
-        ).toHaveText(item.status)
-      }
+      // RA-659 (user, 2026-12-03): one row per kind of change, at its most
+      // urgent active status; its ORSs are all registered.
+      expect(await managePage.changeRequestsSummaryTypes()).toEqual([
+        'update-registered-ors'
+      ])
+      await expect(
+        managePage.changeRequestsSummaryStatus('update-registered-ors')
+      ).toHaveText('QUERIED')
 
       // Overseas sites: none accredited, all four registered, and no
       // accreditation to add one to.

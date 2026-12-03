@@ -127,11 +127,10 @@ describe(`RA-814: one table of overseas reprocessing sites ${DOCKER_ONLY_TAG}`, 
       // A registered site's Change is RA-683's.
       await expect(page.changeSiteLink(ORS.dragon)).not.toBeExisting()
 
-      // The design's Add buttons and Remove are for later tickets.
+      // Remove is for a later ticket. RA-659 (user, 2026-12-03): Add a new
+      // overseas reprocessing site shows.
       for (const text of await page.controlTexts()) {
-        expect(text).not.toMatch(
-          /^(Add a new overseas reprocessing site|Withdraw|Remove)\b/
-        )
+        expect(text).not.toMatch(/^(Withdraw|Remove)\b/)
       }
     })
 
