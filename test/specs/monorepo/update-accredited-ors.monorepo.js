@@ -424,7 +424,9 @@ describe('RA-682: change accredited ORSs alongside adding one @monorepo', () => 
       SUBMISSION_REFERENCE
     )
     await expect(UpdateOverseasSitePage.submittedNext).toHaveText(
-      expect.stringContaining('A regulator will assess your application')
+      expect.stringContaining(
+        'Your in-year change application will be assessed by your regulator.'
+      )
     )
 
     // Case management may record the submission after the operator's page
