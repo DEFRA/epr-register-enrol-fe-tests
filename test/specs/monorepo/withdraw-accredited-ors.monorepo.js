@@ -200,7 +200,7 @@ describe('RA-676: withdraw an accredited ORS from the accreditation @monorepo', 
       1
     )
     await expect(AccreditationRequestsPage.requestType(ORS.a.orsId)).toHaveText(
-      'Accreditation: ORS withdraw'
+      'Withdraw approved ORS'
     )
     await expect(AccreditationRequestsPage.chargeInset).not.toExist()
 

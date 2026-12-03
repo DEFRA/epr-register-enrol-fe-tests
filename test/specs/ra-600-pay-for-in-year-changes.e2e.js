@@ -121,7 +121,7 @@ describe(`RA-600: pay for an in-year change ${DOCKER_ONLY_TAG}`, () => {
       ManageRegistrationAccreditationPage.outstandingPaymentBanner
     ).toHaveText(
       expect.stringContaining(
-        'You still need to pay for the in year change application that you submitted.'
+        'You still need to pay for the in-year change application that you submitted.'
       )
     )
     // User, 2026-12-03: the way back to paying is the manage ORS page's pay
@@ -141,7 +141,7 @@ describe(`RA-600: pay for an in-year change ${DOCKER_ONLY_TAG}`, () => {
     )
     await waitForPath('/application')
     await expect(InYearChangeApplicationPage.pageHeading).toHaveText(
-      'In year change application'
+      'In-year change application'
     )
     await expect(InYearChangeApplicationPage.sites).toBeElementsArrayOfSize(2)
     await expect(InYearChangeApplicationPage.outstandingTotal).toHaveText(

@@ -183,7 +183,7 @@ export const CHANGE_ITEMS = {
   // registration-only request, so the ids above don't move.
   berlinWithdrawalRefused: item('a', 13, 1, {
     orsId: ORS_IDS.berlin,
-    type: 'Accreditation: ORS withdraw',
+    type: 'Withdraw approved ORS',
     status: 'REFUSED',
     sent: dayOf(4, 20)
   })
