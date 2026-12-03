@@ -337,10 +337,11 @@ describe(`RA-697: view in-year change requests ${DOCKER_ONLY_TAG}`, () => {
       await expect(ChangeRequestsPage.currentPageNumber).toHaveText('1')
       await expect(ChangeRequestsPage.previousPageLink).not.toBeExisting()
 
-      // An ORS row names its site and address; a tonnage row has no site.
+      // An ORS row names its site, with its ORS ID (Figma 800:37654), and
+      // address; a tonnage row has no site.
       const queriedId = rotterdamUpdateQueried.itemId(year)
       await expect(ChangeRequestsPage.siteName(queriedId)).toHaveText(
-        'Rotterdam Recycling BV'
+        `Rotterdam Recycling BV (${rotterdamUpdateQueried.orsId})`
       )
       await expect(ChangeRequestsPage.siteAddress(queriedId)).toHaveText(
         'Industrieweg 44, Netherlands'
@@ -888,7 +889,7 @@ describe(`RA-697: view in-year change requests ${DOCKER_ONLY_TAG}`, () => {
       await expect(ChangeRequestsPage.pagination).not.toBeExisting()
       for (const item of REGISTRATION_ONLY_CHANGE_ITEMS) {
         await expect(ChangeRequestsPage.siteName(item.itemId(year))).toHaveText(
-          item.siteName
+          `${item.siteName} (${item.orsId})`
         )
         await expect(
           ChangeRequestsPage.siteAddress(item.itemId(year))
