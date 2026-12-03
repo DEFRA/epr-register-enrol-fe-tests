@@ -12,6 +12,7 @@ import AddInterimSiteSiteNamePage from 'page-objects/add-interim-site-site-name.
 import AddInterimSiteSiteLocationPage from 'page-objects/add-interim-site-site-location.page'
 import AddInterimSiteSiteContactPage from 'page-objects/add-interim-site-site-contact.page'
 import SubmitApplicationPage from 'page-objects/submit-application.page'
+import AccreditationRequestsPage from 'page-objects/accreditation-requests.page'
 import { patchQueriedItem } from '../helpers/case-management.js'
 import {
   DOCKER_ONLY_TAG,
@@ -51,10 +52,9 @@ import { seededRegistrationYear } from '../fixtures/year-suffix.js'
  *   - the BES evidence page takes new files only: it lists the files the item
  *     held when it was queried read-only and lets only a file added in response
  *     be removed;
- *   - while the query is open no ORS can be added or managed: the manage page
- *     has no link to the overseas sites page, and the add-to-accreditation
- *     routes go back to the manage page. The link returns once the item is
- *     answered;
+ *   - while the query is open only the queried ORS is held (by the
+ *     one-active-change rule): the manage page still links to the overseas
+ *     sites page, Add a new ORS shows there, and the change application opens;
  *   - the backend refuses a locked field with a 422 (the UI offers no way to
  *     send one, so the API is called directly);
  *   - the declaration (full name and job title) sends the response; the manage
@@ -250,8 +250,9 @@ describe(`RA-698: answer a regulator's query on an in-year change request ${DOCK
 
   // User, 2026-12-03 (AC05, AC09): an open query stops the queried ORS being
   // changed, not managing ORSs: the manage page still links to the overseas
-  // sites page, and Add a new ORS still shows there.
-  it('still links to Manage ORS, with Add a new ORS, while the query is open', async () => {
+  // sites page, Add a new ORS still shows there, and the change application
+  // opens.
+  it('still links to Manage ORS, with Add a new ORS and the change application, while the query is open', async () => {
     await ManageRegistrationAccreditationPage.open(MANAGE_PATH)
     await ManageRegistrationAccreditationPage.pageHeading.waitForDisplayed()
     await expect(
@@ -261,18 +262,18 @@ describe(`RA-698: answer a regulator's query on an in-year change request ${DOCK
       ManageRegistrationAccreditationPage.manageOverseasSitesLink
     ).toBeDisplayed()
 
-    // The add-to-accreditation pages send the operator back to the manage
-    // page (the seeded ORSs on this page have no addable one, so its buttons
-    // say nothing about the query). They read the accreditation from the
-    // session, which the overseas sites page puts there; without it the page
-    // sends the operator to Re/Ex, which this environment cannot reach.
+    // The old requests page reads the accreditation from the session, which
+    // the overseas sites page puts there; without it the page sends the
+    // operator to Re/Ex, which this environment cannot reach. It now moves on
+    // to the change application rather than back to the manage page.
     await ManageOverseasSitesPage.open(`${MANAGE_PATH}/overseas-sites`)
     await ManageOverseasSitesPage.pageHeading.waitForDisplayed()
     await expect(ManageOverseasSitesPage.addNewSiteButton).toBeDisplayed()
     await ManageOverseasSitesPage.open(
       `/accreditation/manage-overseas-sites/${applicationId}/requests`
     )
-    await waitForPath(MANAGE_PATH)
+    await waitForPath(`${MANAGE_PATH}/change-application`)
+    await expect(AccreditationRequestsPage.pageHeading).toBeDisplayed()
   })
 
   it('cancels a change without saving it', async () => {
