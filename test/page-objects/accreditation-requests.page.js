@@ -1,7 +1,8 @@
 import { Page } from 'page-objects/page'
 
-// RA-492 (f05): "Accreditation requests" — the in-progress add-ORS requests
-// against a granted accreditation, with the in-year charge (AC03/AC04), at
+// RA-492 (f05), RA-717 (Figma "Request"): "In year change application" — the
+// in-progress changes to a granted accreditation, with each row's charge and
+// the total (AC03/AC04), at
 // .../manage-overseas-sites/{applicationId}/requests.
 class AccreditationRequestsPage extends Page {
   get pageHeading() {
@@ -24,12 +25,14 @@ class AccreditationRequestsPage extends Page {
     return $('[data-testid="charge-inset"]')
   }
 
-  get chargeCount() {
-    return $('[data-testid="charge-count"]')
+  // "Each new overseas reprocessing site … is charged at £328."
+  get chargeEach() {
+    return $('[data-testid="charge-each"]')
   }
 
-  get chargePerOrs() {
-    return $('[data-testid="charge-per-ors"]')
+  // The application's one status tag, above the table.
+  get status() {
+    return $('[data-testid="request-status"]')
   }
 
   get chargeTotal() {
@@ -68,8 +71,9 @@ class AccreditationRequestsPage extends Page {
     return $(`[data-testid="request-type-${orsId}"]`)
   }
 
-  requestStatus(orsId) {
-    return $(`[data-testid="request-status-${orsId}"]`)
+  // A new ORS's charge, or "-" for an update.
+  requestCharge(orsId) {
+    return $(`[data-testid="request-charge-${orsId}"]`)
   }
 
   requestViewLink(orsId) {

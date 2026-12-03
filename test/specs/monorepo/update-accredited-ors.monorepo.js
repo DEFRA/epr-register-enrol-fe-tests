@@ -3,6 +3,7 @@ import AccreditationRequestsPage from 'page-objects/accreditation-requests.page'
 import AddToAccreditationPage from 'page-objects/add-to-accreditation.page'
 import ManageOverseasSitesPage from 'page-objects/manage-overseas-sites.page'
 import SubmitApplicationPage from 'page-objects/submit-application.page'
+import PayPage, { PAYMENT_OPTIONS } from 'page-objects/pay.page'
 import UpdateOverseasSitePage from 'page-objects/update-overseas-site.page'
 
 import { getAccreditationChanges } from '../../helpers/case-management.js'
@@ -216,11 +217,18 @@ describe('RA-682: change accredited ORSs alongside adding one @monorepo', () => 
       3
     )
     await expect(AccreditationRequestsPage.requestType(ORS.c.orsId)).toHaveText(
-      'New ORS'
+      'Accreditation: new ORS'
     )
-    await expect(AccreditationRequestsPage.chargeCount).toHaveText(
-      'Number of overseas reprocessing sites: 1'
-    )
+    // Only the new ORS is charged; the updates show "-".
+    await expect(
+      AccreditationRequestsPage.requestCharge(ORS.c.orsId)
+    ).toHaveText('£328')
+    for (const update of [ORS.a, ORS.b]) {
+      await expect(
+        AccreditationRequestsPage.requestCharge(update.orsId)
+      ).toHaveText('-')
+    }
+    await expect(AccreditationRequestsPage.chargeTotal).toHaveText('£328')
     progress.c = true
   })
 
@@ -274,9 +282,7 @@ describe('RA-682: change accredited ORSs alongside adding one @monorepo', () => 
     await expect(AccreditationRequestsPage.requestRows).toBeElementsArrayOfSize(
       2
     )
-    await expect(AccreditationRequestsPage.chargeCount).toHaveText(
-      'Number of overseas reprocessing sites: 1'
-    )
+    await expect(AccreditationRequestsPage.chargeTotal).toHaveText('£328')
 
     await openDetails(ORS.b)
     await expect(UpdateOverseasSitePage.statusTag).toHaveText('Approved')
@@ -298,6 +304,9 @@ describe('RA-682: change accredited ORSs alongside adding one @monorepo', () => 
     await waitForPath('/declaration')
     await SubmitApplicationPage.submitApplication()
     // Reached only once case management has accepted both submissions.
+    // A charged change asks how to pay (RA-600); bank transfer goes on to /payment.
+    await waitForPath('/pay')
+    await PayPage.payByBankTransfer(PAYMENT_OPTIONS.cardOrBankTransfer)
     await waitForPath('/payment')
 
     const { requests } = await getAccreditationChanges(
