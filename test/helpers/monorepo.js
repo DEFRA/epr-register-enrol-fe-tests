@@ -457,7 +457,10 @@ export async function orsWorkItemsFor({
           chargePence: w.payload.site.chargePence ?? null,
           selected: w.payload.site.selected ?? null,
           proposed: w.payload.site.proposed ?? null,
-          interimSiteChanges: (w.payload.site.interimSiteChanges ?? []).map((c) => c.action)
+          interimSiteChanges: (w.payload.site.interimSiteChanges ?? []).map((c) => c.action),
+          code1: w.payload.site.code1 ?? null,
+          repatriatedLoads: w.payload.site.repatriatedLoads ?? null,
+          interimSiteNames: (w.payload.site.interimSites ?? []).map((i) => i.siteName)
         }))
     ))
   `)
