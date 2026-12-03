@@ -129,9 +129,9 @@ describe(`RA-425: view ORSs and interim sites for an existing accreditation ${DO
       urlEndingWith(REEX_REGISTRATION_PATH)
     )
 
-    // RA-698: the seed's Queried ORS update means no ORS can be added, so
-    // the link to the overseas sites page is hidden; its page still opens.
-    await expect(managePage.manageOverseasSitesLink).not.toBeExisting()
+    // RA-698 AC09 (user, 2026-12-03): the seed's Queried ORS update stops only
+    // that ORS being changed, so the link to the overseas sites page shows.
+    await expect(managePage.manageOverseasSitesLink).toBeDisplayed()
     await ManageOverseasSitesPage.open(OVERSEAS_SITES_PATH)
 
     await expect(browser).toHaveUrl(urlEndingWith(OVERSEAS_SITES_PATH))

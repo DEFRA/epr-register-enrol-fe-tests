@@ -248,16 +248,18 @@ describe(`RA-698: answer a regulator's query on an in-year change request ${DOCK
     await expect(detail.cancelLink).toBeDisplayed()
   })
 
-  it('hides Add ORS and Manage ORS while the query is open', async () => {
+  // User, 2026-12-03 (AC05, AC09): an open query stops the queried ORS being
+  // changed, not managing ORSs: the manage page still links to the overseas
+  // sites page, and Add a new ORS still shows there.
+  it('still links to Manage ORS, with Add a new ORS, while the query is open', async () => {
     await ManageRegistrationAccreditationPage.open(MANAGE_PATH)
     await ManageRegistrationAccreditationPage.pageHeading.waitForDisplayed()
-    // The card stays; its link to the overseas sites page goes.
     await expect(
       ManageRegistrationAccreditationPage.manageOverseasSitesCard
     ).toBeDisplayed()
     await expect(
       ManageRegistrationAccreditationPage.manageOverseasSitesLink
-    ).not.toBeExisting()
+    ).toBeDisplayed()
 
     // The add-to-accreditation pages send the operator back to the manage
     // page (the seeded ORSs on this page have no addable one, so its buttons
@@ -266,6 +268,7 @@ describe(`RA-698: answer a regulator's query on an in-year change request ${DOCK
     // sends the operator to Re/Ex, which this environment cannot reach.
     await ManageOverseasSitesPage.open(`${MANAGE_PATH}/overseas-sites`)
     await ManageOverseasSitesPage.pageHeading.waitForDisplayed()
+    await expect(ManageOverseasSitesPage.addNewSiteButton).toBeDisplayed()
     await ManageOverseasSitesPage.open(
       `/accreditation/manage-overseas-sites/${applicationId}/requests`
     )
@@ -597,7 +600,7 @@ describe(`RA-698: answer a regulator's query on an in-year change request ${DOCK
     await SubmitApplicationPage.submitApplication()
     await waitForPath(MANAGE_PATH)
 
-    // The manage page says so, and the overseas sites link is back: nothing is
+    // The manage page says so, with its overseas sites link: nothing is
     // queried any more.
     const managePage = ManageRegistrationAccreditationPage
     await expect(managePage.successBanner).toHaveText(
