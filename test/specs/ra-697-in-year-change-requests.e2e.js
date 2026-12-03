@@ -38,7 +38,7 @@ import {
   PORTO_INTERIM_SITES,
   registrationNumber as registrationOnlyRegistrationNumber
 } from '../fixtures/registration-only-org.js'
-import { SUBMITTER_NAME, requestIdOf } from '../fixtures/change-request-seed.js'
+import { SUBMITTER_NAME } from '../fixtures/change-request-seed.js'
 
 /**
  * RA-697: an operator views the in-year change requests on its current
@@ -858,9 +858,7 @@ describe(`RA-697: view in-year change requests ${DOCKER_ONLY_TAG}`, () => {
         urlEndingWith(REGISTRATION_ONLY_MANAGE_PATH)
       )
       await managePage.clickAndWaitForNextPage(
-        managePage.changeRequestsSummaryViewLink(
-          requestIdOf(registrationOnlyItem('QUERIED'), year)
-        )
+        managePage.changeRequestsSummaryViewLink('update-registered-ors')
       )
 
       await waitForListQuery(
