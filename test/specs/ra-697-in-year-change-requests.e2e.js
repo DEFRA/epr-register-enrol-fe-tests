@@ -241,7 +241,7 @@ describe(`RA-697: view in-year change requests ${DOCKER_ONLY_TAG}`, () => {
   })
 
   describe('Plastic exporter dashboard', () => {
-    it('shows one row per application with active items, most urgent first, and opens a submitted ORS application or the filtered list', async () => {
+    it('shows one row per application with active items, most urgent first, and opens the filtered list for each one (only a charged application opens its own page)', async () => {
       await OperatorPage.open()
       await OperatorPage.navigateToManageExporter()
 
