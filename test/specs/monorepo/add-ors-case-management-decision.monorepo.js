@@ -194,10 +194,10 @@ describe('RA-495: an add-ORS change request decided in case management @monorepo
     await AccreditationRequestsPage.continue()
     await waitForPath('/declaration')
     await SubmitApplicationPage.submitApplication()
-    // A charged change asks how to pay (RA-600); bank transfer goes on to /payment.
+    // A charged change asks how to pay (RA-600); bank transfer goes on to /bank-transfer.
     await waitForPath('/pay')
     await PayPage.payByBankTransfer(PAYMENT_OPTIONS.cardOrBankTransfer)
-    await waitForPath('/payment')
+    await waitForPath('/bank-transfer')
 
     const { requests } = await getAccreditationChanges(
       ORGANISATION_ID,
@@ -549,10 +549,10 @@ describe("RA-495: a granted add-ORS request writes the operator's supplied answe
         await AccreditationRequestsPage.continue()
         await waitForPath('/declaration')
         await SubmitApplicationPage.submitApplication()
-        // A charged change asks how to pay (RA-600); bank transfer goes on to /payment.
+        // A charged change asks how to pay (RA-600); bank transfer goes on to /bank-transfer.
         await waitForPath('/pay')
         await PayPage.payByBankTransfer(PAYMENT_OPTIONS.cardOrBankTransfer)
-        await waitForPath('/payment')
+        await waitForPath('/bank-transfer')
       }
     )
 

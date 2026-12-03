@@ -253,10 +253,10 @@ describe('RA-782: an ORS update reviewed, approved and refused in case managemen
       await SubmitApplicationPage.submitApplication()
       // C is charged for, so the payment page; reached only once case
       // management has accepted the request (one submission for A and C).
-      // A charged change asks how to pay (RA-600); bank transfer goes on to /payment.
+      // A charged change asks how to pay (RA-600); bank transfer goes on to /bank-transfer.
       await waitForPath('/pay')
       await PayPage.payByBankTransfer(PAYMENT_OPTIONS.cardOrBankTransfer)
-      await waitForPath('/payment')
+      await waitForPath('/bank-transfer')
     })
 
     const { requests } = await getAccreditationChanges(

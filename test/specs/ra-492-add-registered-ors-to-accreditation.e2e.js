@@ -427,10 +427,10 @@ describe(`RA-492: add a registered ORS to a granted accreditation ${DOCKER_ONLY_
     await waitForPath('/declaration')
 
     await SubmitApplicationPage.submitApplication()
-    // A charged change asks how to pay (RA-600); bank transfer goes on to /payment.
+    // A charged change asks how to pay (RA-600); bank transfer goes on to /bank-transfer.
     await waitForPath('/pay')
     await PayPage.payByBankTransfer(PAYMENT_OPTIONS.cardOrBankTransfer)
-    await waitForPath('/payment')
+    await waitForPath('/bank-transfer')
 
     await expect(InYearBankTransferPage.pageHeading).toHaveText(
       'Pay by bank transfer'

@@ -134,12 +134,12 @@ describe(`RA-600: pay for an in-year change ${DOCKER_ONLY_TAG}`, () => {
     )
     await expect(ManageOverseasSitesPage.payLink).toHaveAttribute(
       'href',
-      expect.stringContaining(`request=${requestId}`)
+      expect.stringContaining(`/change-applications/${requestId}`)
     )
     await ManageOverseasSitesPage.clickAndWaitForNextPage(
       ManageOverseasSitesPage.payLink
     )
-    await waitForPath('/application')
+    await waitForPath(`/change-applications/${requestId}`)
     await expect(InYearChangeApplicationPage.pageHeading).toHaveText(
       'In-year change application'
     )
@@ -155,7 +155,7 @@ describe(`RA-600: pay for an in-year change ${DOCKER_ONLY_TAG}`, () => {
     expect(new URL(await browser.getUrl()).searchParams.get('resume')).toBe('1')
     await expect(PayPage.submittedPanel).not.toBeExisting()
     await PayPage.payByBankTransfer(PAYMENT_OPTIONS.cardOrBankTransfer)
-    await waitForPath('/payment')
+    await waitForPath('/bank-transfer')
     await expect(InYearBankTransferPage.bankAmount).toHaveText('£656')
     // The reference to quote (RA-722): an England exporter's, by org number.
     await expect(InYearBankTransferPage.paymentReference).toHaveText(
@@ -176,7 +176,7 @@ describe(`RA-600: pay for an in-year change ${DOCKER_ONLY_TAG}`, () => {
       )
     )
     await PayPage.payByBankTransfer(PAYMENT_OPTIONS.bankTransferOnly)
-    await waitForPath('/payment')
+    await waitForPath('/bank-transfer')
     await expect(InYearBankTransferPage.bankAmount).toHaveText('£5,248')
   })
 
