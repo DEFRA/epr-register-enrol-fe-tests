@@ -1,5 +1,6 @@
 import { browser, expect } from '@wdio/globals'
 import AccreditationRequestsPage from 'page-objects/accreditation-requests.page'
+import AddOrsSiteLocationPage from 'page-objects/add-ors-site-location.page'
 import AddToAccreditationPage from 'page-objects/add-to-accreditation.page'
 import ManageOverseasSitesPage from 'page-objects/manage-overseas-sites.page'
 import SubmitApplicationPage from 'page-objects/submit-application.page'
@@ -408,5 +409,45 @@ describe('RA-676: withdraw an accredited ORS from the accreditation @monorepo', 
     await expect(AddToAccreditationPage.rowValue('location')).toHaveText(
       expect.stringContaining('India')
     )
+  })
+
+  // F14: B is in Portugal (EU), so no BES evidence is asked for. Changing its
+  // country to India in the add journey leaves the stored EU flags as they
+  // are, so only the request's country can make the evidence required.
+  it('Q9: changing the country to one outside the EU and OECD on the re-add asks for BES evidence', async function () {
+    requireStage(this, progress, 'submitted')
+    await clearChangeRequests({ organisationId: ORGANISATION_ID })
+    await setOverseasSiteCountry({
+      organisationId: ORGANISATION_ID,
+      siteId: ORS.b.siteId,
+      country: 'Portugal',
+      isEu: true,
+      isOecd: true
+    })
+    await markOverseasSiteWithdrawn({
+      organisationId: ORGANISATION_ID,
+      siteId: ORS.b.siteId
+    })
+    await browser.url(OVERSEAS_SITES_PATH)
+    await ManageOverseasSitesPage.addToAccreditation(ORS.b.siteId)
+    await waitForPath(`/add/${ORS.b.siteId}`)
+    await expect(
+      AddToAccreditationPage.rowMissingTag('bes-evidence')
+    ).not.toExist()
+
+    await AddToAccreditationPage.rowAction('location').click()
+    await AddOrsSiteLocationPage.countryInput.waitForDisplayed()
+    await AddOrsSiteLocationPage.countryInput.click()
+    await browser.keys(['Control', 'a'])
+    await browser.keys('India')
+    await browser.pause(500)
+    await browser.keys('Enter')
+    await AddOrsSiteLocationPage.continue()
+    await waitForPath(`/add/${ORS.b.siteId}`)
+
+    await expect(AddToAccreditationPage.rowValue('location')).toHaveText(
+      expect.stringContaining('India')
+    )
+    await expect(AddToAccreditationPage.rowMissingTag('bes-evidence')).toExist()
   })
 })
