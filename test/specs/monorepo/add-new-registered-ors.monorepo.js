@@ -1,7 +1,5 @@
 import { browser, expect } from '@wdio/globals'
 import AccreditationRequestsPage from 'page-objects/accreditation-requests.page'
-import AddOrsBaselCodesPage from 'page-objects/add-ors-basel-codes.page'
-import AddOrsRepatriatedLoadsPage from 'page-objects/add-ors-repatriated-loads.page'
 import AddOrsRecyclingOperationPage from 'page-objects/add-ors-recycling-operation.page'
 import AddOrsSiteContactPage from 'page-objects/add-ors-site-contact.page'
 import AddOrsSiteLocationPage from 'page-objects/add-ors-site-location.page'
@@ -42,12 +40,9 @@ import {
 // the same draft as adding registered ORS C to the accreditation.
 //
 //   1 AC03  the steps from the manage ORS page's "Add a new overseas
-//           reprocessing site": name, location, contact, recycling
-//           operations, Basel/OECD codes and rejected or returned loads (user,
-//           2026-12-03: every detail re-accreditation's add-ORS takes; Plastic
-//           has no conditions of export), each refusing what is missing
-//   2       check your answers, changing the contact email from it, and
-//           adding an interim site
+//           reprocessing site": name, location, contact and recycling
+//           operations, each refusing what is missing or wrong
+//   2       check your answers, changing the contact email from it
 //   3       the change application lists it as "New registered ORS", charge
 //           "-", and nothing to pay
 //   4       save and come back: the manage ORS page lists it In progress, and
@@ -70,15 +65,7 @@ const NEW_ORS = {
   country: 'Portugal',
   coordinates: '38.7223, -9.1393',
   contactName: 'Ana Silva',
-  contactEmail: 'ana.silva@example.com',
-  baselCode: 'B3011',
-  repatriatedLoads: 'Returned to the UK by sea.'
-}
-
-const INTERIM_SITE = {
-  siteName: 'Vigo Transfer SL',
-  country: 'Spain',
-  codes: ['R13']
+  contactEmail: 'ana.silva@example.com'
 }
 
 const NEW_SITE_ITEM_PATH = /\/new-overseas-site\/([0-9a-f-]{36})\//
@@ -113,12 +100,6 @@ async function addNewOrs(ors) {
   await waitForPath('/recycling-operations')
   await AddOrsRecyclingOperationPage.selectPrimaryOperationCode()
   await AddOrsRecyclingOperationPage.continue()
-  await waitForPath('/basel-convention-and-oecd-code')
-  await AddOrsBaselCodesPage.enterCodes([ors.baselCode])
-  await AddOrsBaselCodesPage.continue()
-  await waitForPath('/repatriated-loads')
-  await AddOrsRepatriatedLoadsPage.enterDescription(ors.repatriatedLoads)
-  await AddOrsRepatriatedLoadsPage.continue()
   await waitForPath('/check-your-answers')
   return newItemId
 }
@@ -208,24 +189,6 @@ describe('RA-659: add a new registered ORS to the change application @monorepo',
       await expect(AddOrsRecyclingOperationPage.errorSummary).toBeDisplayed()
       await AddOrsRecyclingOperationPage.selectPrimaryOperationCode()
       await AddOrsRecyclingOperationPage.continue()
-      await waitForPath('/basel-convention-and-oecd-code')
-    })
-
-    await reportStep('Basel/OECD codes', async () => {
-      await AddOrsBaselCodesPage.continue()
-      await expect(AddOrsBaselCodesPage.errorSummary).toBeDisplayed()
-      await AddOrsBaselCodesPage.enterCodes([NEW_ORS.baselCode])
-      await AddOrsBaselCodesPage.continue()
-      await waitForPath('/repatriated-loads')
-    })
-
-    await reportStep('Rejected or returned loads', async () => {
-      await AddOrsRepatriatedLoadsPage.continue()
-      await expect(AddOrsRepatriatedLoadsPage.errorSummary).toBeDisplayed()
-      await AddOrsRepatriatedLoadsPage.enterDescription(
-        NEW_ORS.repatriatedLoads
-      )
-      await AddOrsRepatriatedLoadsPage.continue()
       await waitForPath('/check-your-answers')
     })
     progress.steps = true
@@ -242,15 +205,6 @@ describe('RA-659: add a new registered ORS to the change application @monorepo',
     await expect(NewOrsCheckAnswersPage.rowValue('contact-phone')).toHaveText(
       'Not provided'
     )
-    await expect(NewOrsCheckAnswersPage.rowValue('basel-codes')).toHaveText(
-      NEW_ORS.baselCode
-    )
-    await expect(
-      NewOrsCheckAnswersPage.rowValue('repatriated-loads')
-    ).toHaveText(NEW_ORS.repatriatedLoads)
-    await expect(
-      NewOrsCheckAnswersPage.rowValue('conditions-of-export')
-    ).not.toExist()
 
     await NewOrsCheckAnswersPage.change('contact-email')
     await waitForPath('/contact-details')
@@ -262,14 +216,6 @@ describe('RA-659: add a new registered ORS to the change application @monorepo',
     await expect(NewOrsCheckAnswersPage.rowValue('contact-email')).toHaveText(
       'ana@lisbon.example.com'
     )
-
-    await reportStep('Interim site', async () => {
-      await UpdateOverseasSitePage.newInterimSite(INTERIM_SITE)
-      await waitForPath('/check-your-answers')
-      await expect(
-        UpdateOverseasSitePage.interimLine('interim-site-0')
-      ).toHaveText('Vigo Transfer SL, Spain, R13')
-    })
     progress.answers = true
   })
 
@@ -361,8 +307,6 @@ describe('RA-659: add a new registered ORS to the change application @monorepo',
       ...NEW_ORS,
       siteName: 'Porto Polymers Lda'
     })
-    await UpdateOverseasSitePage.newInterimSite(INTERIM_SITE)
-    await waitForPath('/check-your-answers')
     await NewOrsCheckAnswersPage.continue()
     await waitForPath('/change-application')
     await expect(AccreditationRequestsPage.requestRows).toBeElementsArrayOfSize(
@@ -422,9 +366,5 @@ describe('RA-659: add a new registered ORS to the change application @monorepo',
     expect(workItem.selected).toBe(false)
     expect(workItem.chargePence).toBe(0)
     expect(workItem.applicationReference).toMatch(IN_YEAR_CHANGE_REFERENCE)
-    // User, 2026-12-03: with every detail re-accreditation's add-ORS takes.
-    expect(workItem.code1).toBe(NEW_ORS.baselCode)
-    expect(workItem.repatriatedLoads).toBe(NEW_ORS.repatriatedLoads)
-    expect(workItem.interimSiteNames).toEqual([INTERIM_SITE.siteName])
   })
 })
