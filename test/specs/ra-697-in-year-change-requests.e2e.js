@@ -274,16 +274,12 @@ describe(`RA-697: view in-year change requests ${DOCKER_ONLY_TAG}`, () => {
           managePage.changeRequestsSummaryStatus(requestId)
         ).toHaveText(status)
       }
-      // A submitted application with ORSs opens its application page (RA-600);
-      // a draft or a tonnage band upgrade, the list filtered to its type.
+      // Only a submitted application with a charge opens its application page
+      // (RA-600). These seeded ones are ORS updates (free), a draft and a
+      // tonnage band upgrade, so each opens the list filtered to its type.
       await expect(
         managePage.changeRequestsSummaryViewLink(queried)
-      ).toHaveAttribute(
-        'href',
-        expect.stringContaining(
-          `/application?request=${encodeURIComponent(queried)}`
-        )
-      )
+      ).toHaveAttribute('href', `${LIST_PATH}?type=update-overseas-site`)
       await expect(
         managePage.changeRequestsSummaryViewLink(tonnage)
       ).toHaveAttribute('href', `${LIST_PATH}?type=upgrade-tonnage-band`)
