@@ -285,7 +285,7 @@ export async function unaccreditOverseasSite({
  * in on the organisation's accreditation applications: no longer selected,
  * with the date it was withdrawn, its active interim sites withdrawn on that
  * date and recorded as taken by the withdrawal (so adding the ORS again
- * restores them), and its BES evidence held, and everything else (its answers, ids) kept, so
+ * restores them), and its BES evidence cleared, and everything else (its answers, ids) kept, so
  * a spec can add it again. Only the legacy application:
  * the monorepo stack runs without dual-write. A spec that does this restores
  * the site with `resetOverseasSites`.
@@ -322,6 +322,7 @@ export async function markOverseasSiteWithdrawn({
         }
       }
       site.selected = false
+      delete site.besEvidence
       site.validTo = '${validTo}'
       site.withdrawnInterimSiteIds = taken
       applications += collection.updateOne(
@@ -965,48 +966,4 @@ export async function discardOverseasSitesSnapshot(organisationId) {
       .filter((file) => file.startsWith(prefix))
       .map((file) => rm(path.join(SNAPSHOT_DIRECTORY, file), { force: true }))
   )
-}
-
-/**
- * RA-676: gives a withdrawn ORS one clean BES file, held under the country and
- * conditions of export it has now (as the withdrawal grant records them), so a
- * re-add counts it while they are unchanged.
- *
- * @param {{ organisationId: string, siteId: number }} site
- * @returns {Promise<{ applications: number }>} how many were changed
- */
-export async function holdBesEvidence({ organisationId, siteId }) {
-  const filter = JSON.stringify({
-    organisationId,
-    'overseasSites.sites.siteId': siteId
-  })
-  return mongosh(`
-    const collection = db.getSiblingDB('${OPERATOR_DATABASE}')
-      .accreditationApplications
-    let applications = 0
-    collection.find(${filter}).forEach((application) => {
-      const site = application.overseasSites.sites.find(
-        (candidate) => candidate.siteId === ${siteId}
-      )
-      site.besEvidence = {
-        besEvidenceUploads: [
-          {
-            fileId: 'held-bes-1',
-            filename: 'held-bes.pdf',
-            scanStatus: 'Clean',
-            s3Key: 'held/held-bes.pdf',
-            uploadedAt: new Date()
-          }
-        ],
-        doYouWantToUploadMoreEvidence: false
-      }
-      site.heldBesCountry = site.country
-      site.heldBesConditionsOfExport = site.conditionsOfExport
-      applications += collection.updateOne(
-        { _id: application._id },
-        { $set: { 'overseasSites.sites': application.overseasSites.sites } }
-      ).modifiedCount
-    })
-    print(JSON.stringify({ applications }))
-  `)
 }
