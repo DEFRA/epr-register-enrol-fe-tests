@@ -95,6 +95,11 @@ class ManageOverseasSitesPage extends withInterimSiteDisclosure(Page) {
     return $(`[data-testid="ors-status-tag-${siteId}"]`)
   }
 
+  // A new ORS, neither Approved nor Registered until granted, shows "-".
+  orsStatusEmpty(siteId) {
+    return $(`[data-testid="ors-status-empty-${siteId}"]`)
+  }
+
   siteActionsCell(siteId) {
     return $(`[data-testid="site-actions-${siteId}"]`)
   }

@@ -246,8 +246,10 @@ describe('RA-659: add a new registered ORS to the change application @monorepo',
     await expect(ManageOverseasSitesPage.siteName(rowId)).toHaveText(
       NEW_ORS.siteName
     )
-    await expect(ManageOverseasSitesPage.siteStatusTag(rowId)).toHaveText(
-      'In progress'
+    // User, 2026-12-03: no ORS status until granted; the tag is in Actions.
+    await expect(ManageOverseasSitesPage.orsStatusEmpty(rowId)).toHaveText('-')
+    await expect(ManageOverseasSitesPage.siteActionsCell(rowId)).toHaveText(
+      expect.stringContaining('In progress')
     )
     await ManageOverseasSitesPage.clickAndWaitForNextPage(
       ManageOverseasSitesPage.viewRequestLink(rowId)
@@ -342,7 +344,8 @@ describe('RA-659: add a new registered ORS to the change application @monorepo',
     await expect(ManageOverseasSitesPage.siteName(rowId)).toHaveText(
       'Porto Polymers Lda'
     )
-    await expect(ManageOverseasSitesPage.siteStatusTag(rowId)).toHaveText(
+    await expect(ManageOverseasSitesPage.orsStatusEmpty(rowId)).toHaveText('-')
+    await expect(ManageOverseasSitesPage.siteActionsCell(rowId)).toHaveText(
       'Pending'
     )
     await expect(ManageOverseasSitesPage.siteOrsId(rowId)).toHaveText(ORS_ID)
