@@ -58,3 +58,11 @@ export const changeRequestId = (organisationId, year, side, request) =>
 // 19 digits (the backend's DevExporterAccreditationSeedService.ApplicationIdFor).
 export const exporterApplicationId = (organisationId, year) =>
   `a${year}${organisationId.padStart(19, '0')}`
+
+// The id of the request holding a seeded item, from the item's fixture.
+export const requestIdOf = (item, year) =>
+  item
+    .itemId(year)
+    .split('-')
+    .map((part, index) => (index === 2 ? '0000' : part))
+    .join('-')
