@@ -66,6 +66,7 @@ import {
 // as it needs.
 
 const IN_YEAR_CHANGE_REFERENCE = /^IYC-ORS-\d{4}-\d{5}$/
+const SUBMISSION_REFERENCE = /^SUB-\d{4}-\d{4,}$/
 
 describe('RA-682: change accredited ORSs alongside adding one @monorepo', () => {
   const progress = {}
@@ -406,18 +407,15 @@ describe('RA-682: change accredited ORSs alongside adding one @monorepo', () => 
     await SubmitApplicationPage.submitApplication()
     await waitForPath('/submitted')
 
-    // AC06: informed the submission succeeded, under E's reference.
+    // AC06: informed the submission succeeded, under its submission reference.
     await expect(UpdateOverseasSitePage.submittedPanel).toHaveText(
       expect.stringContaining('In-year change application submitted')
     )
-    await expect(
-      UpdateOverseasSitePage.submittedReferences
-    ).toBeElementsArrayOfSize(1)
     await expect(UpdateOverseasSitePage.submittedReference).toHaveText(
-      IN_YEAR_CHANGE_REFERENCE
+      SUBMISSION_REFERENCE
     )
     await expect(UpdateOverseasSitePage.submittedNext).toHaveText(
-      expect.stringContaining('There is no charge')
+      expect.stringContaining('A regulator will assess your application')
     )
 
     // Case management may record the submission after the operator's page

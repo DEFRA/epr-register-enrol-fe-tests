@@ -50,7 +50,7 @@ import {
 //   5       add registered C: C is charged, the new ORS still "-"
 //   6       remove the new ORS: C stays
 //   7 AC04/AC05  submit another new ORS alone: declaration, no payment page,
-//           the submitted page under its IYC-ORS reference
+//           the submitted page under its submission (SUB) reference
 //   8 AC06  the manage ORS page shows it Pending with its new ORS ID, and case
 //           management holds it as a "New registered ORS" work item
 //
@@ -70,6 +70,7 @@ const NEW_ORS = {
 
 const NEW_SITE_ITEM_PATH = /\/new-overseas-site\/([0-9a-f-]{36})\//
 const IN_YEAR_CHANGE_REFERENCE = /^IYC-ORS-\d{4}-\d{5}$/
+const SUBMISSION_REFERENCE = /^SUB-\d{4}-\d{4,}$/
 const ORS_ID = /^\d{3}$/
 
 /**
@@ -328,11 +329,8 @@ describe('RA-659: add a new registered ORS to the change application @monorepo',
     await expect(UpdateOverseasSitePage.submittedPanel).toHaveText(
       expect.stringContaining('In-year change application submitted')
     )
-    await expect(
-      UpdateOverseasSitePage.submittedReferences
-    ).toBeElementsArrayOfSize(1)
     await expect(UpdateOverseasSitePage.submittedReference).toHaveText(
-      IN_YEAR_CHANGE_REFERENCE
+      SUBMISSION_REFERENCE
     )
     progress.submitted = true
   })

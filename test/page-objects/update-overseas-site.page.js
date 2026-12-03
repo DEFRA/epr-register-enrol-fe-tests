@@ -32,10 +32,6 @@ class UpdateOverseasSitePage extends Page {
     return $('[data-testid="submitted-panel"]')
   }
 
-  get submittedReferences() {
-    return $$('[data-testid="submitted-reference"]')
-  }
-
   get submittedReference() {
     return $('[data-testid="submitted-reference"]')
   }
