@@ -279,9 +279,8 @@ describe('RA-659: add a new registered ORS to the change application @monorepo',
     await expect(AccreditationRequestsPage.requestCharge(itemId)).toHaveText(
       '-'
     )
-    await expect(AccreditationRequestsPage.chargeCount).toHaveText(
-      'Number of overseas reprocessing sites: 1'
-    )
+    // RA-717: only C is charged.
+    await expect(AccreditationRequestsPage.chargeTotal).toHaveText('£328')
     progress.mixed = true
   })
 

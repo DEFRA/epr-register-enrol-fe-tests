@@ -38,7 +38,7 @@ import {
   PORTO_INTERIM_SITES,
   registrationNumber as registrationOnlyRegistrationNumber
 } from '../fixtures/registration-only-org.js'
-import { SUBMITTER_NAME } from '../fixtures/change-request-seed.js'
+import { SUBMITTER_NAME, requestIdOf } from '../fixtures/change-request-seed.js'
 
 /**
  * RA-697: an operator views the in-year change requests on its current
@@ -54,8 +54,8 @@ import { SUBMITTER_NAME } from '../fixtures/change-request-seed.js'
  * with IN_YEAR_CHANGES_ENABLED on the frontend), for the calendar year the
  * stack started in:
  *   - org 50018's Plastic exporter (test/fixtures/manage-exporter-org.js,
- *     shared read-only with RA-425): 14 items over 12 requests, in all 8
- *     statuses and all 3 types, so the list runs to two pages, including
+ *     shared read-only with RA-425): 15 items over 13 requests, in all 8
+ *     statuses and all 4 types, so the list runs to two pages, including
  *     one registration-only ORS update (no accreditation) on Dragon;
  *   - org 50018's Glass reprocessor: 3 tonnage band upgrades;
  *   - org 50020 (test/fixtures/no-change-requests-org.js): an exporter with
@@ -98,6 +98,7 @@ const {
   dragonUpdateRefusedRegistrationOnly,
   tonnageRefused,
   berlinUpdateRefused,
+  berlinWithdrawalRefused,
   dragonNewRefused,
   rotterdamUpdateWithdrawn,
   dragonNewWithdrawn
@@ -118,6 +119,7 @@ const FIRST_PAGE = [
 ]
 const SECOND_PAGE = [
   berlinUpdateRefused,
+  berlinWithdrawalRefused,
   dragonNewRefused,
   rotterdamUpdateWithdrawn,
   dragonNewWithdrawn
@@ -241,7 +243,7 @@ describe(`RA-697: view in-year change requests ${DOCKER_ONLY_TAG}`, () => {
   })
 
   describe('Plastic exporter dashboard', () => {
-    it('shows each type once, at its most urgent active status, and links each to the filtered list', async () => {
+    it('shows one row per application with active items, most urgent first, and opens the filtered list for each one (only a charged application opens its own page)', async () => {
       await OperatorPage.open()
       await OperatorPage.navigateToManageExporter()
 
@@ -249,34 +251,67 @@ describe(`RA-697: view in-year change requests ${DOCKER_ONLY_TAG}`, () => {
       await expect(managePage.changeRequestsHeading).toHaveText(
         'In-year change applications'
       )
-      expect(await managePage.changeRequestsSummaryTypes()).toEqual([
-        'add-overseas-site',
-        'update-approved-ors',
-        'upgrade-tonnage-band'
+      const queried = requestIdOf(rotterdamUpdateQueried, year)
+      const draft = requestIdOf(dragonNewInProgress, year)
+      const updated = requestIdOf(berlinUpdateUpdated, year)
+      const tonnage = requestIdOf(tonnageDulyMade, year)
+      expect(await managePage.changeRequestsSummaryRequestIds()).toEqual([
+        queried,
+        draft,
+        updated,
+        tonnage
       ])
-      await expect(
-        managePage.changeRequestsSummaryStatus('add-overseas-site')
-      ).toHaveText('IN PROGRESS')
-      await expect(
-        managePage.changeRequestsSummaryStatus('update-approved-ors')
-      ).toHaveText('QUERIED')
-      await expect(
-        managePage.changeRequestsSummaryStatus('upgrade-tonnage-band')
-      ).toHaveText('DULY MADE')
-      for (const type of ['add-overseas-site', 'upgrade-tonnage-band']) {
+      // Rotterdam's queried update and Bharat's submitted one share a request:
+      // one row, at the more urgent status.
+      for (const [requestId, type, status] of [
+        // RA-659: one label per kind of change (agreed with Rafa).
+        [queried, 'Update approved ORS', 'QUERIED'],
+        [draft, 'Add registered ORS to accreditation', 'IN PROGRESS'],
+        [updated, 'Update approved ORS', 'UPDATED'],
+        [tonnage, 'Tonnage band upgrade', 'DULY MADE']
+      ]) {
         await expect(
-          managePage.changeRequestsSummaryViewLink(type)
-        ).toHaveAttribute('href', `${LIST_PATH}?type=${type}`)
+          managePage.changeRequestsSummaryType(requestId)
+        ).toHaveText(type)
+        await expect(
+          managePage.changeRequestsSummaryStatus(requestId)
+        ).toHaveText(status)
       }
+      // Only a submitted application with a charge opens its application page
+      // (RA-600). These seeded ones are ORS updates (free), a draft and a
+      // tonnage band upgrade, so each opens the list filtered to its type.
+      await expect(
+        managePage.changeRequestsSummaryViewLink(queried)
+      ).toHaveAttribute('href', `${LIST_PATH}?type=update-approved-ors`)
+      await expect(
+        managePage.changeRequestsSummaryViewLink(tonnage)
+      ).toHaveAttribute('href', `${LIST_PATH}?type=upgrade-tonnage-band`)
+      await expect(
+        managePage.changeRequestsSummaryViewLink(draft)
+      ).toHaveAttribute('href', `${LIST_PATH}?type=add-overseas-site`)
 
       await managePage.clickAndWaitForNextPage(
-        managePage.changeRequestsSummaryViewLink('update-approved-ors')
+        managePage.changeRequestsSummaryViewLink(draft)
       )
+
+      await waitForListQuery(LIST_PATH, '?type=add-overseas-site')
+      await expectSelectedFilters(
+        'Select status',
+        'Add registered ORS to accreditation'
+      )
+      await expectRows(
+        [dragonNewInProgress, dragonNewRefused, dragonNewWithdrawn],
+        year
+      )
+    })
+
+    it('lists every approved ORS update, final ones too, filtered by type', async () => {
+      await ChangeRequestsPage.open(`${LIST_PATH}?type=update-approved-ors`)
 
       await waitForListQuery(LIST_PATH, '?type=update-approved-ors')
       await expectSelectedFilters('Select status', 'Update approved ORS')
       // Every approved ORS's update, final ones too. Dragon's registration-only
-      // update is a registered ORS's, so it has its own type.
+      // update is a registered ORS's, so it has its own type (RA-659).
       await expectRows(
         [
           rotterdamUpdateQueried,
@@ -306,7 +341,7 @@ describe(`RA-697: view in-year change requests ${DOCKER_ONLY_TAG}`, () => {
       )
       await expectSelectedFilters('Select status', 'Select type')
       await expect(ChangeRequestsPage.countLine).toHaveText(
-        'Showing 1-10 of 14'
+        'Showing 1-10 of 15'
       )
       await expectRows(FIRST_PAGE, year)
       await expect(ChangeRequestsPage.currentPageNumber).toHaveText('1')
@@ -350,7 +385,7 @@ describe(`RA-697: view in-year change requests ${DOCKER_ONLY_TAG}`, () => {
 
       await waitForListQuery(LIST_PATH, '?page=2')
       await expect(ChangeRequestsPage.countLine).toHaveText(
-        'Showing 11-14 of 14'
+        'Showing 11-15 of 15'
       )
       await expectRows(SECOND_PAGE, year)
       await expect(ChangeRequestsPage.currentPageNumber).toHaveText('2')
@@ -429,7 +464,7 @@ describe(`RA-697: view in-year change requests ${DOCKER_ONLY_TAG}`, () => {
       await waitForListQuery(LIST_PATH, '')
       await expectSelectedFilters('Select status', 'Select type')
       await expect(ChangeRequestsPage.countLine).toHaveText(
-        'Showing 1-10 of 14'
+        'Showing 1-10 of 15'
       )
       await expectRows(FIRST_PAGE, year)
     })
@@ -652,11 +687,15 @@ describe(`RA-697: view in-year change requests ${DOCKER_ONLY_TAG}`, () => {
       // A reprocessor has no overseas sites to manage.
       await expect(managePage.manageOverseasSitesCard).not.toBeExisting()
 
-      expect(await managePage.changeRequestsSummaryTypes()).toEqual([
-        'upgrade-tonnage-band'
+      const submitted = requestIdOf(tonnageSubmitted, year)
+      expect(await managePage.changeRequestsSummaryRequestIds()).toEqual([
+        submitted
       ])
+      await expect(managePage.changeRequestsSummaryType(submitted)).toHaveText(
+        'Tonnage band upgrade'
+      )
       await expect(
-        managePage.changeRequestsSummaryStatus('upgrade-tonnage-band')
+        managePage.changeRequestsSummaryStatus(submitted)
       ).toHaveText('SUBMITTED')
     })
 
@@ -776,12 +815,18 @@ describe(`RA-697: view in-year change requests ${DOCKER_ONLY_TAG}`, () => {
       await expect(managePage.changeRequestsHeading).toHaveText(
         'In-year change applications'
       )
-      expect(await managePage.changeRequestsSummaryTypes()).toEqual([
-        'update-registered-ors'
-      ])
-      await expect(
-        managePage.changeRequestsSummaryStatus('update-registered-ors')
-      ).toHaveText('QUERIED')
+      // One row per active application, most urgent first.
+      const active = ['QUERIED', 'SUBMITTED', 'DULY MADE'].map(
+        registrationOnlyItem
+      )
+      expect(await managePage.changeRequestsSummaryRequestIds()).toEqual(
+        active.map((item) => requestIdOf(item, year))
+      )
+      for (const item of active) {
+        await expect(
+          managePage.changeRequestsSummaryStatus(requestIdOf(item, year))
+        ).toHaveText(item.status)
+      }
 
       // Overseas sites: none accredited, all four registered, and no
       // accreditation to add one to.
@@ -829,7 +874,9 @@ describe(`RA-697: view in-year change requests ${DOCKER_ONLY_TAG}`, () => {
         urlEndingWith(REGISTRATION_ONLY_MANAGE_PATH)
       )
       await managePage.clickAndWaitForNextPage(
-        managePage.changeRequestsSummaryViewLink('update-registered-ors')
+        managePage.changeRequestsSummaryViewLink(
+          requestIdOf(registrationOnlyItem('QUERIED'), year)
+        )
       )
 
       await waitForListQuery(

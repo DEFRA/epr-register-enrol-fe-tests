@@ -165,6 +165,16 @@ class ManageOverseasSitesPage extends withInterimSiteDisclosure(Page) {
     return $(`[data-testid="change-site-${siteId}"]`)
   }
 
+  // RA-676: an approved ORS's red Withdraw link, to its confirmation page. An
+  // ORS with an active item has none.
+  withdrawSiteLink(siteId) {
+    return $(`[data-testid="withdraw-site-${siteId}"]`)
+  }
+
+  async withdrawSite(siteId) {
+    await this.clickAndWaitForNextPage(this.withdrawSiteLink(siteId))
+  }
+
   // A site already in the draft shows "In progress" and View instead, which
   // goes to the change application, where its own View opens its details page.
   async changeSite(siteId) {

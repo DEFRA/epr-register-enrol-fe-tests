@@ -167,10 +167,13 @@ export const ADD_OVERSEAS_SITE_TYPE_ID = 'add-overseas-site'
 export const UPDATE_OVERSEAS_SITE_TYPE_ID = 'update-overseas-site'
 // RA-659: a brand-new ORS added to a registration ("New registered ORS").
 export const ADD_NEW_OVERSEAS_SITE_TYPE_ID = 'add-new-overseas-site'
+// RA-676: withdrawing an accredited ORS from the accreditation.
+export const WITHDRAW_OVERSEAS_SITE_TYPE_ID = 'withdraw-overseas-site'
 const ORS_CHANGE_TYPE_IDS = [
   ADD_OVERSEAS_SITE_TYPE_ID,
   UPDATE_OVERSEAS_SITE_TYPE_ID,
-  ADD_NEW_OVERSEAS_SITE_TYPE_ID
+  ADD_NEW_OVERSEAS_SITE_TYPE_ID,
+  WITHDRAW_OVERSEAS_SITE_TYPE_ID
 ]
 
 /**
@@ -281,6 +284,60 @@ export async function unaccreditOverseasSite({
 }
 
 /**
+ * RA-676: puts an accredited ORS in the state a granted withdrawal leaves it
+ * in on the organisation's accreditation applications: no longer selected,
+ * with the date it was withdrawn, its active interim sites withdrawn on that
+ * date and recorded as taken by the withdrawal (so adding the ORS again
+ * restores them), and its BES evidence cleared, and everything else (its answers, ids) kept, so
+ * a spec can add it again. Only the legacy application:
+ * the monorepo stack runs without dual-write. A spec that does this restores
+ * the site with `resetOverseasSites`.
+ *
+ * @param {{ organisationId: string, siteId: number, validTo?: string }} site
+ * @returns {Promise<{ applications: number }>} how many were changed
+ */
+export async function markOverseasSiteWithdrawn({
+  organisationId,
+  siteId,
+  validTo = '2026-03-01T00:00:00.000Z'
+}) {
+  const filter = JSON.stringify({
+    organisationId,
+    'overseasSites.sites.siteId': siteId
+  })
+
+  // Per document, because the interim sites it withdraws are the ORS's own
+  // active ones, as the grant takes them.
+  return mongosh(`
+    const collection = db.getSiblingDB('${OPERATOR_DATABASE}')
+      .accreditationApplications
+    const withdrawnAt = new Date('${validTo}')
+    let applications = 0
+    collection.find(${filter}).forEach((application) => {
+      const site = application.overseasSites.sites.find(
+        (candidate) => candidate.siteId === ${siteId}
+      )
+      const taken = []
+      for (const interim of site.interimSites ?? []) {
+        if (!interim.removedAt) {
+          interim.removedAt = withdrawnAt
+          taken.push(interim.siteId)
+        }
+      }
+      site.selected = false
+      delete site.besEvidence
+      site.validTo = '${validTo}'
+      site.withdrawnInterimSiteIds = taken
+      applications += collection.updateOne(
+        { _id: application._id },
+        { $set: { 'overseasSites.sites': application.overseasSites.sites } }
+      ).modifiedCount
+    })
+    print(JSON.stringify({ applications }))
+  `)
+}
+
+/**
  * RA-495 (3bb.38): gives an ORS on the organisation's accreditation
  * applications the BES evidence files named, Clean, as if uploaded on the
  * application, so a spec can check a change request's upload against the
@@ -321,6 +378,49 @@ export async function setOverseasSiteBesEvidence({
           }
         }
   )
+  const arrayFilters = JSON.stringify([{ 'site.siteId': siteId }])
+
+  return mongosh(`
+    const applications = db.getSiblingDB('${OPERATOR_DATABASE}')
+      .accreditationApplications
+      .updateMany(${filter}, ${update}, { arrayFilters: ${arrayFilters} })
+      .modifiedCount
+    print(JSON.stringify({ applications }))
+  `)
+}
+
+/**
+ * RA-676: moves an ORS to a country outside the EU and OECD (or any country
+ * named), so the add journey needs BES evidence for it. Only the legacy
+ * application; `resetOverseasSites` puts the site back.
+ *
+ * @param {{ organisationId: string, siteId: number, country?: string, isEu?: boolean, isOecd?: boolean }} site
+ * @returns {Promise<{ applications: number }>} how many were changed
+ */
+export async function setOverseasSiteCountry({
+  organisationId,
+  siteId,
+  country = 'India',
+  isEu = false,
+  isOecd = false,
+  conditionsOfExport
+}) {
+  const filter = JSON.stringify({
+    organisationId,
+    'overseasSites.sites.siteId': siteId
+  })
+  const update = JSON.stringify({
+    $set: {
+      'overseasSites.sites.$[site].country': country,
+      'overseasSites.sites.$[site].isEu': isEu,
+      'overseasSites.sites.$[site].isOecd': isOecd,
+      ...(conditionsOfExport === undefined
+        ? {}
+        : {
+            'overseasSites.sites.$[site].conditionsOfExport': conditionsOfExport
+          })
+    }
+  })
   const arrayFilters = JSON.stringify([{ 'site.siteId': siteId }])
 
   return mongosh(`
@@ -625,14 +725,15 @@ async function readSavedSnapshot(file, expected) {
  * pushed onto `mismatches` rather than skipped silently.
  */
 const ROLL_BACK_GRANTS = `
-  const GRANTED = 'ChangeRequestGranted'
+  // RA-676: a withdrawal writes its own reason.
+  const GRANTED = ['ChangeRequestGranted', 'ChangeRequestWithdrawalGranted']
   const mismatches = []
   function rollBackGrants(versions, filter, label) {
     let deleted = 0
     // Not migrated: nothing in the model to roll back.
     if (versions.countDocuments(filter) === 0) return 0
     const [firstGrant] = versions
-      .find({ ...filter, 'lastChange.reason': GRANTED })
+      .find({ ...filter, 'lastChange.reason': { $in: GRANTED } })
       .sort({ version: 1 })
       .limit(1)
       .toArray()
@@ -641,7 +742,7 @@ const ROLL_BACK_GRANTS = `
         .find({
           ...filter,
           version: { $gt: firstGrant.version },
-          'lastChange.reason': { $ne: GRANTED }
+          'lastChange.reason': { $nin: GRANTED }
         })
         .forEach((v) => mismatches.push(
           label + ' version ' + v.version + ' (' + v.lastChange?.reason +
@@ -663,7 +764,7 @@ const ROLL_BACK_GRANTS = `
     const current = versions.find({ ...filter, isCurrent: true }).toArray()
     if (current.length !== 1) {
       mismatches.push(label + ' has ' + current.length + ' current versions')
-    } else if (current[0].lastChange?.reason === GRANTED) {
+    } else if (GRANTED.includes(current[0].lastChange?.reason)) {
       mismatches.push(label + ' version ' + current[0].version + ', now current, is a grant')
     }
     return deleted
@@ -785,7 +886,7 @@ export async function resetOverseasSites({ organisationId, siteIds }) {
     ${ROLL_BACK_GRANTS}
     const asNumber = (v) => (typeof v?.toNumber === 'function' ? v.toNumber() : Number(v))
     function grantsLeft(versions, filter, label) {
-      const grants = versions.countDocuments({ ...filter, 'lastChange.reason': GRANTED })
+      const grants = versions.countDocuments({ ...filter, 'lastChange.reason': { $in: GRANTED } })
       if (grants > 0) {
         mismatches.push(
           label + ' has ' + grants + ' grant version(s), left as they are: ' +

@@ -10,7 +10,8 @@ import AddOrsRecyclingOperationPage from 'page-objects/add-ors-recycling-operati
 import AddOrsConditionsOfExportPage from 'page-objects/add-ors-conditions-of-export.page'
 import BesEvidencePage from 'page-objects/bes-evidence.page'
 import SubmitApplicationPage from 'page-objects/submit-application.page'
-import ViewPaymentDetailsPage from 'page-objects/view-payment-details.page'
+import PayPage, { PAYMENT_OPTIONS } from 'page-objects/pay.page'
+import InYearBankTransferPage from 'page-objects/in-year-bank-transfer.page'
 import { assertEligiblePersonWording } from '../helpers/declaration.js'
 import {
   addSiteToChangeRequest,
@@ -210,23 +211,19 @@ describe(`RA-492: add a registered ORS to a granted accreditation ${DOCKER_ONLY_
     await expect(
       AccreditationRequestsPage.requestType(completeSite.orsId)
     ).toHaveText('Add registered ORS to accreditation')
+    await expect(AccreditationRequestsPage.status).toHaveText('In progress')
     await expect(
-      AccreditationRequestsPage.requestStatus(completeSite.orsId)
-    ).toHaveText('In progress')
+      AccreditationRequestsPage.requestCharge(completeSite.orsId)
+    ).toHaveText('£328')
+    await expect(AccreditationRequestsPage.chargeEach).toHaveText(
+      expect.stringContaining('is charged at £328.')
+    )
     await expect(AccreditationRequestsPage.chargeInset).toHaveText(
       expect.stringContaining(
-        'There will be a charge for this request and it will need to be approved by your regulator.'
+        'Payment details will be given after the application is submitted to the regulator.'
       )
     )
-    await expect(AccreditationRequestsPage.chargeCount).toHaveText(
-      expect.stringContaining('1')
-    )
-    await expect(AccreditationRequestsPage.chargePerOrs).toHaveText(
-      expect.stringContaining('£328.00')
-    )
-    await expect(AccreditationRequestsPage.chargeTotal).toHaveText(
-      expect.stringContaining('£328.00')
-    )
+    await expect(AccreditationRequestsPage.chargeTotal).toHaveText('£328')
   })
 
   it('AC10/AC02/AC01: "Add to this application" adds a second ORS, which cannot continue until its missing information is added', async () => {
@@ -377,15 +374,10 @@ describe(`RA-492: add a registered ORS to a granted accreditation ${DOCKER_ONLY_
     await expect(
       AccreditationRequestsPage.requestRow(incompleteSite.orsId)
     ).toBeDisplayed()
-    await expect(AccreditationRequestsPage.chargeCount).toHaveText(
-      expect.stringContaining('2')
-    )
-    await expect(AccreditationRequestsPage.chargePerOrs).toHaveText(
-      expect.stringContaining('£328.00')
-    )
-    await expect(AccreditationRequestsPage.chargeTotal).toHaveText(
-      expect.stringContaining('£656.00')
-    )
+    await expect(
+      AccreditationRequestsPage.requestCharge(incompleteSite.orsId)
+    ).toHaveText('£328')
+    await expect(AccreditationRequestsPage.chargeTotal).toHaveText('£656')
   })
 
   it('AC05/AC07: the declaration submits the request without accrediting the sites, then shows the £656 bank transfer', async () => {
@@ -435,14 +427,15 @@ describe(`RA-492: add a registered ORS to a granted accreditation ${DOCKER_ONLY_
     await waitForPath('/declaration')
 
     await SubmitApplicationPage.submitApplication()
+    // A charged change asks how to pay (RA-600); bank transfer goes on to /payment.
+    await waitForPath('/pay')
+    await PayPage.payByBankTransfer(PAYMENT_OPTIONS.cardOrBankTransfer)
     await waitForPath('/payment')
 
-    await expect(ViewPaymentDetailsPage.amountDue).toHaveText(
-      expect.stringContaining('£656.00')
+    await expect(InYearBankTransferPage.pageHeading).toHaveText(
+      'Pay by bank transfer'
     )
-    await expect(ViewPaymentDetailsPage.bankAmount).toHaveText(
-      expect.stringContaining('£656.00')
-    )
+    await expect(InYearBankTransferPage.bankAmount).toHaveText('£656')
 
     // AC07: Submitted, against the existing ORS records and ids.
     const changes = await getAccreditationChanges(
