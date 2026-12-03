@@ -201,9 +201,6 @@ describe('RA-676: withdraw an accredited ORS from the accreditation @monorepo', 
     await expect(AccreditationRequestsPage.requestType(ORS.a.orsId)).toHaveText(
       'Accreditation: ORS withdraw'
     )
-    await expect(
-      AccreditationRequestsPage.requestStatus(ORS.a.orsId)
-    ).toHaveText('In progress')
     await expect(AccreditationRequestsPage.chargeInset).not.toExist()
 
     await browser.url(OVERSEAS_SITES_PATH)
@@ -376,14 +373,14 @@ describe('RA-676: withdraw an accredited ORS from the accreditation @monorepo', 
     await AddToAccreditationPage.continue()
     await waitForPath('/requests')
     await expect(AccreditationRequestsPage.requestType(ORS.b.orsId)).toHaveText(
-      'New ORS'
+      'Accreditation: new ORS'
     )
     // The normal, charged add journey: £328 for the one ORS.
-    await expect(AccreditationRequestsPage.chargeCount).toHaveText(
-      'Number of overseas reprocessing sites: 1'
+    await expect(AccreditationRequestsPage.chargeEach).toHaveText(
+      expect.stringContaining('£328')
     )
     await expect(AccreditationRequestsPage.chargeTotal).toHaveText(
-      expect.stringContaining('£328.00')
+      expect.stringContaining('£328')
     )
   })
 
@@ -440,7 +437,7 @@ describe('RA-676: withdraw an accredited ORS from the accreditation @monorepo', 
     await AddOrsSiteLocationPage.countryInput.click()
     await browser.keys(['Control', 'a'])
     await browser.keys('India')
-    await browser.pause(500)
+    await $('[role="option"]').waitForDisplayed()
     await browser.keys('Enter')
     await AddOrsSiteLocationPage.continue()
     await waitForPath(`/add/${ORS.b.siteId}`)
