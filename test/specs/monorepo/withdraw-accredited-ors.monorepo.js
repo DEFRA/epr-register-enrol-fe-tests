@@ -11,6 +11,7 @@ import { assertDeclarationContent } from '../../helpers/declaration.js'
 import {
   WITHDRAW_OVERSEAS_SITE_TYPE_ID as WITHDRAW,
   clearChangeRequests,
+  holdBesEvidence,
   discardOverseasSitesSnapshot,
   markOverseasSiteWithdrawn,
   orsWorkItemsFor,
@@ -61,7 +62,7 @@ import {
 //                normal journey: its old answers are filled in and editable,
 //                and the request is charged for it
 //   8 Q9         a withdrawn ORS outside the EU and OECD keeps its country, but
-//                its BES evidence is not kept: it is asked for again
+//                its BES evidence is kept and counts on a re-add while its country and conditions of export are unchanged
 //
 // The run first deletes 50025's change requests and the case management work
 // items and submissions they raised, so it can be run again and again.
@@ -386,11 +387,8 @@ describe('RA-676: withdraw an accredited ORS from the accreditation @monorepo', 
     )
   })
 
-  it('Q9: a withdrawn ORS outside the EU and OECD keeps its country but is asked for BES evidence again', async function () {
+  it('Q9: a withdrawn ORS keeps its held BES file, which counts and can be removed', async function () {
     requireStage(this, progress, 'submitted')
-    // Clears the previous test's add request for B, then puts B outside the EU
-    // and OECD, as a withdrawal leaves it. A withdrawal clears the ORS's BES
-    // evidence (descoped pending design), so the add journey asks for it again.
     await clearChangeRequests({ organisationId: ORGANISATION_ID })
     await setOverseasSiteCountry({
       organisationId: ORGANISATION_ID,
@@ -398,15 +396,44 @@ describe('RA-676: withdraw an accredited ORS from the accreditation @monorepo', 
       country: 'India',
       conditionsOfExport: false
     })
+    await holdBesEvidence({
+      organisationId: ORGANISATION_ID,
+      siteId: ORS.b.siteId
+    })
     await browser.url(OVERSEAS_SITES_PATH)
-
     await ManageOverseasSitesPage.addToAccreditation(ORS.b.siteId)
     await waitForPath(`/add/${ORS.b.siteId}`)
 
-    // No held BES file: the evidence is asked for again.
-    await expect(AddToAccreditationPage.rowMissingTag('bes-evidence')).toExist()
-    await expect(AddToAccreditationPage.rowValue('location')).toHaveText(
-      expect.stringContaining('India')
+    // The held file counts: it is listed and the evidence is not missing.
+    await expect($('[data-testid="filename-held-bes-1"]')).toHaveText(
+      'held-bes.pdf'
     )
+    await expect(
+      AddToAccreditationPage.rowMissingTag('bes-evidence')
+    ).not.toExist()
+
+    // Removing it asks for evidence again.
+    await $('[data-testid="delete-file-button-held-bes-1"]').click()
+    await waitForPath(`/add/${ORS.b.siteId}`)
+    await expect(AddToAccreditationPage.rowMissingTag('bes-evidence')).toExist()
+  })
+
+  it('Q9: held BES evidence does not count once the ORS country has changed', async function () {
+    requireStage(this, progress, 'submitted')
+    await clearChangeRequests({ organisationId: ORGANISATION_ID })
+    await holdBesEvidence({
+      organisationId: ORGANISATION_ID,
+      siteId: ORS.b.siteId
+    })
+    await setOverseasSiteCountry({
+      organisationId: ORGANISATION_ID,
+      siteId: ORS.b.siteId,
+      country: 'Brazil',
+      conditionsOfExport: false
+    })
+    await browser.url(OVERSEAS_SITES_PATH)
+    await ManageOverseasSitesPage.addToAccreditation(ORS.b.siteId)
+    await waitForPath(`/add/${ORS.b.siteId}`)
+    await expect(AddToAccreditationPage.rowMissingTag('bes-evidence')).toExist()
   })
 })
