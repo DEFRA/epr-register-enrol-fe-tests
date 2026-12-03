@@ -243,7 +243,7 @@ describe(`RA-697: view in-year change requests ${DOCKER_ONLY_TAG}`, () => {
   })
 
   describe('Plastic exporter dashboard', () => {
-    it('shows one row per application with active items, most urgent first, and opens the filtered list for each one (only a charged application opens its own page)', async () => {
+    it('shows each type once, at its most urgent active status, and links each to the filtered list', async () => {
       await OperatorPage.open()
       await OperatorPage.navigateToManageExporter()
 
@@ -251,58 +251,48 @@ describe(`RA-697: view in-year change requests ${DOCKER_ONLY_TAG}`, () => {
       await expect(managePage.changeRequestsHeading).toHaveText(
         'In-year change applications'
       )
-      const queried = requestIdOf(rotterdamUpdateQueried, year)
-      const draft = requestIdOf(dragonNewInProgress, year)
-      const updated = requestIdOf(berlinUpdateUpdated, year)
-      const tonnage = requestIdOf(tonnageDulyMade, year)
-      expect(await managePage.changeRequestsSummaryRequestIds()).toEqual([
-        queried,
-        draft,
-        updated,
-        tonnage
+      expect(await managePage.changeRequestsSummaryTypes()).toEqual([
+        'add-overseas-site',
+        'update-approved-ors',
+        'upgrade-tonnage-band'
       ])
-      // Rotterdam's queried update and Bharat's submitted one share a request:
-      // one row, at the more urgent status.
-      for (const [requestId, type, status] of [
-        // RA-659: one label per kind of change (agreed with Rafa).
-        [queried, 'Update approved ORS', 'QUERIED'],
-        [draft, 'Add registered ORS to accreditation', 'IN PROGRESS'],
-        [updated, 'Update approved ORS', 'UPDATED'],
-        [tonnage, 'Tonnage band upgrade', 'DULY MADE']
-      ]) {
+      await expect(
+        managePage.changeRequestsSummaryStatus('add-overseas-site')
+      ).toHaveText('IN PROGRESS')
+      await expect(
+        managePage.changeRequestsSummaryStatus('update-approved-ors')
+      ).toHaveText('QUERIED')
+      await expect(
+        managePage.changeRequestsSummaryStatus('upgrade-tonnage-band')
+      ).toHaveText('DULY MADE')
+      for (const type of ['add-overseas-site', 'upgrade-tonnage-band']) {
         await expect(
-          managePage.changeRequestsSummaryType(requestId)
-        ).toHaveText(type)
-        await expect(
-          managePage.changeRequestsSummaryStatus(requestId)
-        ).toHaveText(status)
+          managePage.changeRequestsSummaryViewLink(type)
+        ).toHaveAttribute('href', `${LIST_PATH}?type=${type}`)
       }
-      // Only a submitted application with a charge opens its application page
-      // (RA-600). These seeded ones are ORS updates (free), a draft and a
-      // tonnage band upgrade, so each opens the list filtered to its type.
-      await expect(
-        managePage.changeRequestsSummaryViewLink(queried)
-      ).toHaveAttribute('href', `${LIST_PATH}?type=update-approved-ors`)
-      await expect(
-        managePage.changeRequestsSummaryViewLink(tonnage)
-      ).toHaveAttribute('href', `${LIST_PATH}?type=upgrade-tonnage-band`)
-      await expect(
-        managePage.changeRequestsSummaryViewLink(draft)
-      ).toHaveAttribute('href', `${LIST_PATH}?type=add-overseas-site`)
 
       await managePage.clickAndWaitForNextPage(
-        managePage.changeRequestsSummaryViewLink(draft)
+        managePage.changeRequestsSummaryViewLink('update-approved-ors')
       )
 
-      await waitForListQuery(LIST_PATH, '?type=add-overseas-site')
-      await expectSelectedFilters(
-        'Select status',
-        'Add registered ORS to accreditation'
-      )
+      await waitForListQuery(LIST_PATH, '?type=update-approved-ors')
+      await expectSelectedFilters('Select status', 'Update approved ORS')
+      // Every approved ORS's update, final ones too. Dragon's registration-only
+      // update is a registered ORS's, so it has its own type.
       await expectRows(
-        [dragonNewInProgress, dragonNewRefused, dragonNewWithdrawn],
+        [
+          rotterdamUpdateQueried,
+          bharatUpdateSubmitted,
+          berlinUpdateUpdated,
+          rotterdamUpdateGranted,
+          bharatUpdateGranted,
+          berlinUpdateRefused,
+          rotterdamUpdateWithdrawn
+        ],
         year
       )
+      await expect(ChangeRequestsPage.countLine).toHaveText('Showing 1-7 of 7')
+      await expect(ChangeRequestsPage.pagination).not.toBeExisting()
     })
 
     it('lists every approved ORS update, final ones too, filtered by type', async () => {

@@ -1,6 +1,7 @@
 import { browser, expect } from '@wdio/globals'
 import LoginPage from 'page-objects/login.page'
 import ManageRegistrationAccreditationPage from 'page-objects/manage-registration-accreditation.page'
+import ManageOverseasSitesPage from 'page-objects/manage-overseas-sites.page'
 import SubmitApplicationPage from 'page-objects/submit-application.page'
 import PayPage, { PAYMENT_OPTIONS } from 'page-objects/pay.page'
 import InYearChangeApplicationPage from 'page-objects/in-year-change-application.page'
@@ -95,7 +96,7 @@ describe(`RA-600: pay for an in-year change ${DOCKER_ONLY_TAG}`, () => {
     await SubmitApplicationPage.submitApplication()
   }
 
-  it('asks how to pay, and an application paid later can be found from the dashboard and returned to the pay page (RA-718, RA-777)', async () => {
+  it('asks how to pay, and an application paid later is returned to from the pay banner on the manage ORS page (RA-718, RA-777)', async () => {
     await addSites(registeredSiteIds(2, 2))
     const requestId = await currentRequestId()
     await submitThroughDeclaration()
@@ -123,18 +124,20 @@ describe(`RA-600: pay for an in-year change ${DOCKER_ONLY_TAG}`, () => {
         'You still need to pay for the in year change application that you submitted.'
       )
     )
-    // The applications table: this run's application, by its request id
-    // (an earlier run's may be there too), with what it owes; View opens it.
-    await expect(
-      ManageRegistrationAccreditationPage.changeRequestsSummaryCharge(requestId)
-    ).toHaveText('£656')
-    await expect(
-      ManageRegistrationAccreditationPage.changeRequestsSummaryStatus(requestId)
-    ).toHaveText('SUBMITTED')
-    await ManageRegistrationAccreditationPage.clickAndWaitForNextPage(
-      ManageRegistrationAccreditationPage.changeRequestsSummaryViewLink(
-        requestId
+    // User, 2026-12-03: the way back to paying is the manage ORS page's pay
+    // banner, beside its requests banner; it opens this run's application.
+    await ManageRegistrationAccreditationPage.openManageOverseasSites()
+    await expect(ManageOverseasSitesPage.payBanner).toHaveText(
+      expect.stringContaining(
+        'You still need to pay for the in-year change application that you submitted.'
       )
+    )
+    await expect(ManageOverseasSitesPage.payLink).toHaveAttribute(
+      'href',
+      expect.stringContaining(`request=${requestId}`)
+    )
+    await ManageOverseasSitesPage.clickAndWaitForNextPage(
+      ManageOverseasSitesPage.payLink
     )
     await waitForPath('/application')
     await expect(InYearChangeApplicationPage.pageHeading).toHaveText(

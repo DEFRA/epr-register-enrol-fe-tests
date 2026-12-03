@@ -120,6 +120,16 @@ class ManageOverseasSitesPage extends withInterimSiteDisclosure(Page) {
     return $('[data-testid="view-requests-link"]')
   }
 
+  // User, 2026-12-03: an application still to pay for is returned to from
+  // here, beside the requests banner (RA-600's application page).
+  get payBanner() {
+    return $('[data-testid="pay-banner"]')
+  }
+
+  get payLink() {
+    return $('[data-testid="pay-link"]')
+  }
+
   // RA-492 AC09: shown once a request is Submitted and awaiting the regulator.
   get pendingChangeBanner() {
     return $('[data-testid="pending-change-banner"]')

@@ -85,9 +85,8 @@ class ManageRegistrationAccreditationPage extends Page {
     await this.clickAndWaitForNextPage(this.applyBannerLink)
   }
 
-  // RA-697, RA-600 (Figma: Returning to pay later): the "In year change
-  // applications" section, one row per application with active items, keyed
-  // by its request id.
+  // RA-697: the "In-year change applications" section, one row per kind of
+  // change with active items (RA-659, user 2026-12-03).
   get changeRequestsHeading() {
     return $('[data-testid="change-requests-heading"]')
   }
@@ -96,34 +95,12 @@ class ManageRegistrationAccreditationPage extends Page {
     return $('[data-testid="change-requests-summary-table"]')
   }
 
-  changeRequestsSummaryRow(requestId) {
-    return $(
-      `[data-testid="change-requests-summary-row"][data-request-id="${requestId}"]`
-    )
+  changeRequestsSummaryStatus(changeType) {
+    return $(`[data-testid="change-requests-summary-status-${changeType}"]`)
   }
 
-  changeRequestsSummaryType(requestId) {
-    return this.changeRequestsSummaryRow(requestId).$(
-      '[data-testid="change-requests-summary-type"]'
-    )
-  }
-
-  changeRequestsSummaryCharge(requestId) {
-    return this.changeRequestsSummaryRow(requestId).$(
-      '[data-testid="change-requests-summary-charge"]'
-    )
-  }
-
-  changeRequestsSummaryStatus(requestId) {
-    return this.changeRequestsSummaryRow(requestId).$(
-      '[data-testid="change-requests-summary-status"]'
-    )
-  }
-
-  changeRequestsSummaryViewLink(requestId) {
-    return this.changeRequestsSummaryRow(requestId).$(
-      '[data-testid="change-requests-summary-view"]'
-    )
+  changeRequestsSummaryViewLink(changeType) {
+    return $(`[data-testid="change-requests-summary-view-${changeType}"]`)
   }
 
   get noActiveChangeRequests() {
@@ -134,14 +111,15 @@ class ManageRegistrationAccreditationPage extends Page {
     return $('[data-testid="view-change-requests-link"]')
   }
 
-  async changeRequestsSummaryRequestIds() {
-    const ids = []
+  async changeRequestsSummaryTypes() {
+    const types = []
     for (const row of [
-      ...(await $$('[data-testid="change-requests-summary-row"]'))
+      ...(await $$('[data-testid^="change-requests-summary-row-"]'))
     ]) {
-      ids.push(await row.getAttribute('data-request-id'))
+      const testId = await row.getAttribute('data-testid')
+      types.push(testId.slice('change-requests-summary-row-'.length))
     }
-    return ids
+    return types
   }
 
   async openManageOverseasSites() {
