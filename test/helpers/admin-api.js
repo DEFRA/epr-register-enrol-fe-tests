@@ -1,3 +1,5 @@
+import { randomBytes } from 'node:crypto'
+
 import { expect } from '@wdio/globals'
 import { request } from 'undici'
 
@@ -14,17 +16,9 @@ import { serviceClientHeaders } from './service-client-signing.js'
 // environment's admin secret is a CDP secret this suite does not hold, so
 // specs that use this are @docker-only.
 
-/**
- * GETs a path on the backend's /admin API.
- *
- * @param {string} path e.g. /admin/accreditation-application-statuses?workItemId=...
- * @param {object} [options]
- * @param {{ clientId: string, secret: string } | null} [options.client] the
- *   client to sign as (default the admin client); null sends it unsigned
- * @returns {Promise<{status: number, contentType: string, retryAfter: string | undefined, body: any}>}
- */
-export async function getAdminApi(path, { client = adminApiClient() } = {}) {
+async function adminApiRequest(method, path, { client = adminApiClient() }) {
   const { statusCode, headers, body } = await request(`${backendUrl}${path}`, {
+    method,
     headers: client ? serviceClientHeaders(client) : {}
   })
   const text = await body.text()
@@ -35,6 +29,28 @@ export async function getAdminApi(path, { client = adminApiClient() } = {}) {
     body: text ? JSON.parse(text) : null
   }
 }
+
+/**
+ * GETs a path on the backend's /admin API.
+ *
+ * @param {string} path e.g. /admin/accreditation-application-statuses?workItemId=...
+ * @param {object} [options]
+ * @param {{ clientId: string, secret: string } | null} [options.client] the
+ *   client to sign as (default the admin client); null sends it unsigned
+ * @returns {Promise<{status: number, contentType: string, retryAfter: string | undefined, body: any}>}
+ */
+export const getAdminApi = (path, options = {}) =>
+  adminApiRequest('GET', path, options)
+
+/**
+ * RA-754: POSTs to a path on the backend's /admin API, which has no POST
+ * route: for a spec that checks it answers 405.
+ *
+ * @param {string} path
+ * @param {object} [options] as getAdminApi
+ */
+export const postAdminApi = (path, options = {}) =>
+  adminApiRequest('POST', path, options)
 
 /**
  * Asserts an /admin response is an application/problem+json error.
@@ -123,3 +139,44 @@ export function searchOperatorJourney(type, params = {}, options) {
  */
 export const getOverseasSiteCountries = (options) =>
   getAdminApi('/admin/operator-journey/overseas-site-countries', options)
+
+/**
+ * RA-754: the Operator journey record types that are versioned, each with a
+ * `*Versions` collection. Organisations are overwritten in place, so they have
+ * no versions.
+ */
+export const VERSIONED_RECORD_TYPES = OPERATOR_JOURNEY_RECORD_TYPES.filter(
+  (type) => type !== 'organisations'
+)
+
+/**
+ * RA-754: a well-formed record id (24 hex characters) that no record has.
+ */
+export const unknownObjectId = () => randomBytes(12).toString('hex')
+
+/**
+ * RA-754: lists every version of a record, newest first.
+ *
+ * @param {string} type one of VERSIONED_RECORD_TYPES, or 'organisations' to
+ *   ask the route that always answers 404 not_versioned
+ * @param {string} entityId the record's stable id: the `id` of a search row
+ * @param {object} [options] as getAdminApi
+ */
+export function getOperatorJourneyVersions(type, entityId, options) {
+  return getAdminApi(
+    `/admin/operator-journey/${type}/${entityId}/versions`,
+    options
+  )
+}
+
+/**
+ * RA-754: reads one stored document, as relaxed extended JSON, by its Mongo
+ * `_id`: a version's `id` from the versions list, or an organisation's.
+ *
+ * @param {string} type one of OPERATOR_JOURNEY_RECORD_TYPES
+ * @param {string} id
+ * @param {object} [options] as getAdminApi
+ */
+export function getOperatorJourneyRecord(type, id, options) {
+  return getAdminApi(`/admin/operator-journey/${type}/${id}`, options)
+}

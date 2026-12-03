@@ -292,21 +292,23 @@ export async function deleteApplication(applicationId) {
 }
 
 /**
- * RA-751: makes the sandbox MongoDB answer the next find on the Legacy
- * applications collection with MaxTimeMSExpired (code 50), which the backend
- * reads as a query that ran past its limit. Uses the failCommand fail point,
- * so it needs the test commands compose.yml enables on the mongodb service.
- * Narrowed to finds on that one collection, and to one of them, but any
- * caller's find there consumes it: only call it from a spec in
- * test/serial-specs, which run alone. Always clear it with
- * clearApplicationsFindTimeout.
+ * RA-751, RA-754: makes the sandbox MongoDB answer the next find on a
+ * collection with MaxTimeMSExpired (code 50), which the backend reads as a
+ * query that ran past its limit. Uses the failCommand fail point, so it needs
+ * the test commands compose.yml enables on the mongodb service. Narrowed to
+ * finds on that one collection, and to one of them, but any caller's find
+ * there consumes it: only call it from a spec in test/serial-specs, which run
+ * alone. Always clear it with clearFindTimeout.
  *
+ * @param {string} collection a collection of the operator database, such as
+ *   'accreditationApplications' (the Legacy applications) or
+ *   'applicationVersions'
  * @returns {Promise<number>} how many times the fail point has fired since
- *   mongod started, to compare with clearApplicationsFindTimeout's
+ *   mongod started, to compare with clearFindTimeout's
  */
-export async function failNextApplicationsFindWithTimeout() {
+export async function failNextFindWithTimeout(collection) {
   const { ok, count } = await sandboxMongosh(
-    `print(JSON.stringify(db.adminCommand({ configureFailPoint: 'failCommand', mode: { times: 1 }, data: { failCommands: ['find'], namespace: '${OPERATOR_DATABASE}.accreditationApplications', errorCode: 50 } })))`
+    `print(JSON.stringify(db.adminCommand({ configureFailPoint: 'failCommand', mode: { times: 1 }, data: { failCommands: ['find'], namespace: '${OPERATOR_DATABASE}.${collection}', errorCode: 50 } })))`
   )
   if (ok !== 1) {
     throw new Error('Could not set the failCommand fail point')
@@ -320,7 +322,7 @@ export async function failNextApplicationsFindWithTimeout() {
  * @returns {Promise<number>} how many times the fail point has fired since
  *   mongod started
  */
-export async function clearApplicationsFindTimeout() {
+export async function clearFindTimeout() {
   const { ok, count } = await sandboxMongosh(
     `print(JSON.stringify(db.adminCommand({ configureFailPoint: 'failCommand', mode: 'off' })))`
   )

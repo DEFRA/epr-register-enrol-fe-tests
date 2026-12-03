@@ -4,8 +4,8 @@ import { expect } from '@wdio/globals'
 import { skipDockerOnlyOnDeployedEnvironment } from '../helpers/docker-only.js'
 import { getLegacyApplicationStatuses } from '../helpers/admin-api.js'
 import {
-  clearApplicationsFindTimeout,
-  failNextApplicationsFindWithTimeout
+  clearFindTimeout,
+  failNextFindWithTimeout
 } from '../helpers/sandbox-mongo.js'
 
 /**
@@ -37,18 +37,20 @@ describe('RA-751: Legacy application statuses when the database times out @docke
 
   after(async () => {
     if (armed) {
-      await clearApplicationsFindTimeout()
+      await clearFindTimeout()
     }
   })
 
   it('answers 503 query_timeout with Retry-After when its query times out', async () => {
     armed = true
-    const firedBefore = await failNextApplicationsFindWithTimeout()
+    const firedBefore = await failNextFindWithTimeout(
+      'accreditationApplications'
+    )
 
     const response = await getLegacyApplicationStatuses([randomUUID()])
 
     // The backend's find, and only it, took the failure.
-    expect((await clearApplicationsFindTimeout()) - firedBefore).toBe(1)
+    expect((await clearFindTimeout()) - firedBefore).toBe(1)
     expect(response.status).toBe(503)
     expect(response.contentType).toContain('application/problem+json')
     expect(response.retryAfter).toBe('5')
