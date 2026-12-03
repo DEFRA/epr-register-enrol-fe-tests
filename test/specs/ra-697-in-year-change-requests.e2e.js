@@ -54,8 +54,8 @@ import { SUBMITTER_NAME, requestIdOf } from '../fixtures/change-request-seed.js'
  * with IN_YEAR_CHANGES_ENABLED on the frontend), for the calendar year the
  * stack started in:
  *   - org 50018's Plastic exporter (test/fixtures/manage-exporter-org.js,
- *     shared read-only with RA-425): 14 items over 12 requests, in all 8
- *     statuses and all 3 types, so the list runs to two pages, including
+ *     shared read-only with RA-425): 15 items over 13 requests, in all 8
+ *     statuses and all 4 types, so the list runs to two pages, including
  *     one registration-only ORS update (no accreditation) on Dragon;
  *   - org 50018's Glass reprocessor: 3 tonnage band upgrades;
  *   - org 50020 (test/fixtures/no-change-requests-org.js): an exporter with
@@ -98,6 +98,7 @@ const {
   dragonUpdateRefusedRegistrationOnly,
   tonnageRefused,
   berlinUpdateRefused,
+  berlinWithdrawalRefused,
   dragonNewRefused,
   rotterdamUpdateWithdrawn,
   dragonNewWithdrawn
@@ -118,6 +119,7 @@ const FIRST_PAGE = [
 ]
 const SECOND_PAGE = [
   berlinUpdateRefused,
+  berlinWithdrawalRefused,
   dragonNewRefused,
   rotterdamUpdateWithdrawn,
   dragonNewWithdrawn
@@ -335,7 +337,7 @@ describe(`RA-697: view in-year change requests ${DOCKER_ONLY_TAG}`, () => {
       )
       await expectSelectedFilters('Select status', 'Select type')
       await expect(ChangeRequestsPage.countLine).toHaveText(
-        'Showing 1-10 of 14'
+        'Showing 1-10 of 15'
       )
       await expectRows(FIRST_PAGE, year)
       await expect(ChangeRequestsPage.currentPageNumber).toHaveText('1')
@@ -379,7 +381,7 @@ describe(`RA-697: view in-year change requests ${DOCKER_ONLY_TAG}`, () => {
 
       await waitForListQuery(LIST_PATH, '?page=2')
       await expect(ChangeRequestsPage.countLine).toHaveText(
-        'Showing 11-14 of 14'
+        'Showing 11-15 of 15'
       )
       await expectRows(SECOND_PAGE, year)
       await expect(ChangeRequestsPage.currentPageNumber).toHaveText('2')
@@ -456,7 +458,7 @@ describe(`RA-697: view in-year change requests ${DOCKER_ONLY_TAG}`, () => {
       await waitForListQuery(LIST_PATH, '')
       await expectSelectedFilters('Select status', 'Select type')
       await expect(ChangeRequestsPage.countLine).toHaveText(
-        'Showing 1-10 of 14'
+        'Showing 1-10 of 15'
       )
       await expectRows(FIRST_PAGE, year)
     })

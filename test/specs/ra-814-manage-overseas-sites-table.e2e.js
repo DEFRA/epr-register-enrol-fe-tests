@@ -17,9 +17,10 @@ import { MANAGE_PATH as NO_OVERSEAS_SITES_MANAGE_PATH } from '../fixtures/no-ove
  * green) or Registered (grey), with a "Showing {start}-{end} of {total}" line
  * above them. Approved rows keep RA-682's Change, "Pending", "In progress"
  * and View; registered rows keep RA-492's "Add to accreditation", "Pending",
- * "In progress" and "View change requests". The Add buttons, Withdraw, Remove
- * and a registered site's Change in the design are for later tickets, so must
- * not show.
+ * "In progress" and "View change requests". The Add buttons, Remove and a
+ * registered site's Change in the design are for later tickets, so must not
+ * show. RA-676's Withdraw shows only on an approved ORS with no active item
+ * (see monorepo/withdraw-accredited-ors.monorepo.js).
  *
  * Read-only, against the backend's dev seed (see ra-425's header):
  *   - org 50018 (test/fixtures/manage-exporter-org.js): ORSs 001-003
@@ -105,12 +106,14 @@ describe(`RA-814: one table of overseas reprocessing sites ${DOCKER_ONLY_TAG}`, 
     it('offers each row its own actions, and none the page does not support yet', async () => {
       const page = ManageOverseasSitesPage
       // Approved rows: each is in a submitted ORS update, so RA-682 shows
-      // "Pending" and no Change; Withdraw is RA-676's. The status column still
-      // says Approved (checked above).
+      // "Pending" and no Change or Withdraw (RA-676: only an ORS with no
+      // active item offers it). The status column still says Approved (checked
+      // above).
       for (const siteId of APPROVED) {
         await expect(page.siteStatusTag(siteId)).toHaveText('Pending')
         await expect(page.siteActionsCell(siteId)).toHaveText('Pending')
         await expect(page.changeSiteLink(siteId)).not.toBeExisting()
+        await expect(page.withdrawSiteLink(siteId)).not.toBeExisting()
         await expect(page.addToAccreditationButton(siteId)).not.toBeExisting()
       }
 
@@ -124,7 +127,7 @@ describe(`RA-814: one table of overseas reprocessing sites ${DOCKER_ONLY_TAG}`, 
       // A registered site's Change is RA-683's.
       await expect(page.changeSiteLink(ORS.dragon)).not.toBeExisting()
 
-      // The design's Add buttons, Withdraw and Remove are for later tickets.
+      // The design's Add buttons and Remove are for later tickets.
       for (const text of await page.controlTexts()) {
         expect(text).not.toMatch(
           /^(Add a new overseas reprocessing site|Withdraw|Remove)\b/
