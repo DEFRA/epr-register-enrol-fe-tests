@@ -17,7 +17,7 @@ import { MANAGE_PATH as NO_OVERSEAS_SITES_MANAGE_PATH } from '../fixtures/no-ove
  * green) or Registered (grey), with a "Showing {start}-{end} of {total}" line
  * above them. Approved rows keep RA-682's Change, "Pending", "In progress"
  * and View; registered rows keep RA-492's "Add to accreditation", "Pending",
- * "In progress" and "View change requests". The Add buttons, Withdraw, Remove
+ * "In progress" and "View change application". The Add buttons, Withdraw, Remove
  * and a registered site's Change in the design are for later tickets, so must
  * not show.
  *
@@ -118,7 +118,7 @@ describe(`RA-814: one table of overseas reprocessing sites ${DOCKER_ONLY_TAG}`, 
       await expect(page.siteStatusTag(ORS.dragon)).toHaveText('In progress')
       // Its hidden text names the site for screen readers.
       await expect(page.viewRequestLink(ORS.dragon)).toHaveText(
-        expect.stringContaining('View change requests')
+        expect.stringContaining('View change application')
       )
       await expect(page.addToAccreditationButton(ORS.dragon)).not.toBeExisting()
       // A registered site's Change is RA-683's.

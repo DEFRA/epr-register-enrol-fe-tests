@@ -38,7 +38,7 @@ import { readSeededYear as readSeededYearFrom } from '../helpers/seeded-year.js'
  *     interim site (Saigon), which must never show
  * RA-697's seed (DevChangeRequestSeedService) also gives the accreditation
  * change requests without touching its sites, so the sites below hold; it
- * shows Dragon as "In progress" with "View change requests", which
+ * shows Dragon as "In progress" with "View change application", which
  * ra-814-manage-overseas-sites-table.e2e.js asserts on. RA-814 put all four
  * ORSs in one table, which that spec covers too.
  * Nothing here writes, but every read is still scoped to these seeded site ids

@@ -46,7 +46,7 @@ import {
 //   3       the change application lists it as "New registered ORS", charge
 //           "-", and nothing to pay
 //   4       save and come back: the manage ORS page lists it In progress, and
-//           its View opens its answers
+//           its View opens the change application, whose row opens its answers
 //   5       add registered C: C is charged, the new ORS still "-"
 //   6       remove the new ORS: C stays
 //   7 AC04/AC05  submit another new ORS alone: declaration, no payment page,
@@ -250,6 +250,12 @@ describe('RA-659: add a new registered ORS to the change application @monorepo',
     )
     await ManageOverseasSitesPage.clickAndWaitForNextPage(
       ManageOverseasSitesPage.viewRequestLink(rowId)
+    )
+    // User, 2026-12-03: View goes to the change application, as the banner
+    // does; its row opens the new ORS's answers.
+    await waitForPath('/change-application')
+    await AccreditationRequestsPage.clickAndWaitForNextPage(
+      AccreditationRequestsPage.requestViewLink(itemId)
     )
     await waitForPath(`/new-overseas-site/${itemId}/check-your-answers`)
     progress.cameBack = true
