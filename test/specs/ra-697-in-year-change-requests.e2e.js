@@ -251,14 +251,14 @@ describe(`RA-697: view in-year change requests ${DOCKER_ONLY_TAG}`, () => {
       )
       expect(await managePage.changeRequestsSummaryTypes()).toEqual([
         'add-overseas-site',
-        'update-overseas-site',
+        'update-approved-ors',
         'upgrade-tonnage-band'
       ])
       await expect(
         managePage.changeRequestsSummaryStatus('add-overseas-site')
       ).toHaveText('IN PROGRESS')
       await expect(
-        managePage.changeRequestsSummaryStatus('update-overseas-site')
+        managePage.changeRequestsSummaryStatus('update-approved-ors')
       ).toHaveText('QUERIED')
       await expect(
         managePage.changeRequestsSummaryStatus('upgrade-tonnage-band')
@@ -270,12 +270,13 @@ describe(`RA-697: view in-year change requests ${DOCKER_ONLY_TAG}`, () => {
       }
 
       await managePage.clickAndWaitForNextPage(
-        managePage.changeRequestsSummaryViewLink('update-overseas-site')
+        managePage.changeRequestsSummaryViewLink('update-approved-ors')
       )
 
-      await waitForListQuery(LIST_PATH, '?type=update-overseas-site')
+      await waitForListQuery(LIST_PATH, '?type=update-approved-ors')
       await expectSelectedFilters('Select status', 'Update approved ORS')
-      // Every ORS update, final ones too, and the registration-only one.
+      // Every approved ORS's update, final ones too. Dragon's registration-only
+      // update is a registered ORS's, so it has its own type.
       await expectRows(
         [
           rotterdamUpdateQueried,
@@ -283,13 +284,12 @@ describe(`RA-697: view in-year change requests ${DOCKER_ONLY_TAG}`, () => {
           berlinUpdateUpdated,
           rotterdamUpdateGranted,
           bharatUpdateGranted,
-          dragonUpdateRefusedRegistrationOnly,
           berlinUpdateRefused,
           rotterdamUpdateWithdrawn
         ],
         year
       )
-      await expect(ChangeRequestsPage.countLine).toHaveText('Showing 1-8 of 8')
+      await expect(ChangeRequestsPage.countLine).toHaveText('Showing 1-7 of 7')
       await expect(ChangeRequestsPage.pagination).not.toBeExisting()
     })
   })
@@ -385,7 +385,7 @@ describe(`RA-697: view in-year change requests ${DOCKER_ONLY_TAG}`, () => {
 
       await waitForListQuery(
         LIST_PATH,
-        '?status=Approved&type=update-overseas-site'
+        '?status=Approved&type=update-approved-ors'
       )
       await expectSelectedFilters('Granted', 'Update approved ORS')
       await expectRows([rotterdamUpdateGranted, bharatUpdateGranted], year)
@@ -394,7 +394,7 @@ describe(`RA-697: view in-year change requests ${DOCKER_ONLY_TAG}`, () => {
       // Back to the placeholder drops the status from the query.
       await ChangeRequestsPage.statusFilter.selectByVisibleText('Select status')
 
-      await waitForListQuery(LIST_PATH, '?type=update-overseas-site')
+      await waitForListQuery(LIST_PATH, '?type=update-approved-ors')
       await ChangeRequestsPage.typeFilter.selectByVisibleText(
         'Tonnage band upgrade'
       )
@@ -418,7 +418,7 @@ describe(`RA-697: view in-year change requests ${DOCKER_ONLY_TAG}`, () => {
 
     it('clears the filters back to the whole list', async () => {
       await ChangeRequestsPage.open(
-        `${LIST_PATH}?status=Approved&type=update-overseas-site`
+        `${LIST_PATH}?status=Approved&type=update-approved-ors`
       )
       await expectRows([rotterdamUpdateGranted, bharatUpdateGranted], year)
 
@@ -777,10 +777,10 @@ describe(`RA-697: view in-year change requests ${DOCKER_ONLY_TAG}`, () => {
         'In year change applications'
       )
       expect(await managePage.changeRequestsSummaryTypes()).toEqual([
-        'update-overseas-site'
+        'update-registered-ors'
       ])
       await expect(
-        managePage.changeRequestsSummaryStatus('update-overseas-site')
+        managePage.changeRequestsSummaryStatus('update-registered-ors')
       ).toHaveText('QUERIED')
 
       // Overseas sites: none accredited, all four registered, and no
@@ -829,12 +829,12 @@ describe(`RA-697: view in-year change requests ${DOCKER_ONLY_TAG}`, () => {
         urlEndingWith(REGISTRATION_ONLY_MANAGE_PATH)
       )
       await managePage.clickAndWaitForNextPage(
-        managePage.changeRequestsSummaryViewLink('update-overseas-site')
+        managePage.changeRequestsSummaryViewLink('update-registered-ors')
       )
 
       await waitForListQuery(
         REGISTRATION_ONLY_LIST_PATH,
-        '?type=update-overseas-site'
+        '?type=update-registered-ors'
       )
       await expectSelectedFilters('Select status', 'Update registered ORS')
       await expectRows(REGISTRATION_ONLY_CHANGE_ITEMS, year)
@@ -852,7 +852,7 @@ describe(`RA-697: view in-year change requests ${DOCKER_ONLY_TAG}`, () => {
         await ChangeRequestsPage.filterOptionTexts(
           ChangeRequestsPage.typeFilter
         )
-      ).toEqual(['Select type', 'Update registered ORS', 'New registered ORS'])
+      ).toEqual(['Select type', 'New registered ORS', 'Update registered ORS'])
       await expectRows(REGISTRATION_ONLY_CHANGE_ITEMS, year)
       await expect(ChangeRequestsPage.countLine).toHaveText('Showing 1-5 of 5')
       await expect(ChangeRequestsPage.pagination).not.toBeExisting()
