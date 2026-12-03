@@ -57,6 +57,10 @@ class ManageRegistrationAccreditationPage extends Page {
     return $('[data-testid="outstanding-payment-banner"]')
   }
 
+  get payLink() {
+    return this.outstandingPaymentBanner.$('[data-testid="pay-link"]')
+  }
+
   // RA-765: the "Important" notification banner offering the accreditation
   // year the operator can apply for. Absent when there is no year to offer.
   get applyBanner() {

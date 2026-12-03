@@ -28,8 +28,8 @@ import {
 } from '../fixtures/payment-journeys-org.js'
 
 // RA-600: after the declaration a charged in-year change asks how to pay;
-// the operator can pay later and come back to pay through the manage ORS
-// page's pay banner (RA-659: the dashboard's banner has no link); over the
+// the operator can pay later and come back to pay through the banner on the
+// dashboard or on the manage ORS page (RA-659: both link to it); over the
 // card limit only bank transfer is offered; and a free change has no payment
 // step. Card payment itself goes to GOV.UK Pay, which this stack has no key
 // for, so it is left to the backend's and frontend's own tests and to manual
@@ -125,8 +125,11 @@ describe(`RA-600: pay for an in-year change ${DOCKER_ONLY_TAG}`, () => {
         'You still need to pay for the in-year change application that you submitted.'
       )
     )
-    // RA-659: the way back to paying is the manage ORS page's pay banner,
-    // beside its requests banner; it opens this run's application.
+    // RA-659: both pages' banners link to this run's application.
+    await expect(ManageRegistrationAccreditationPage.payLink).toHaveAttribute(
+      'href',
+      expect.stringContaining(`/change-applications/${requestId}`)
+    )
     await ManageRegistrationAccreditationPage.openManageOverseasSites()
     await expect(ManageOverseasSitesPage.payBanner).toHaveText(
       expect.stringContaining(
