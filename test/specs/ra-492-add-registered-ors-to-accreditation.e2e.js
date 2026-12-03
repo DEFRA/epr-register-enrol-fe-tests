@@ -199,7 +199,7 @@ describe(`RA-492: add a registered ORS to a granted accreditation ${DOCKER_ONLY_
     )
 
     await expect(AccreditationRequestsPage.pageHeading).toHaveText(
-      'Accreditation requests'
+      'In-year change application'
     )
     await expect(AccreditationRequestsPage.requestRows).toBeElementsArrayOfSize(
       1
@@ -229,7 +229,7 @@ describe(`RA-492: add a registered ORS to a granted accreditation ${DOCKER_ONLY_
     )
   })
 
-  it('AC10/AC02/AC01: "Add another request" adds a second ORS, which cannot continue until its missing information is added', async () => {
+  it('AC10/AC02/AC01: "Add to this application" adds a second ORS, which cannot continue until its missing information is added', async () => {
     await openManageOverseasSites()
 
     // f12: the unsubmitted request is signposted from the manage page.

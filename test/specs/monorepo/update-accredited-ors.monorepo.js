@@ -408,7 +408,7 @@ describe('RA-682: change accredited ORSs alongside adding one @monorepo', () => 
 
     // AC06: informed the submission succeeded, under E's reference.
     await expect(UpdateOverseasSitePage.submittedPanel).toHaveText(
-      expect.stringContaining('In year change application submitted')
+      expect.stringContaining('In-year change application submitted')
     )
     await expect(
       UpdateOverseasSitePage.submittedReferences

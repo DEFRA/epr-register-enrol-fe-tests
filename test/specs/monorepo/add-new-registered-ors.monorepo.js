@@ -320,7 +320,7 @@ describe('RA-659: add a new registered ORS to the change application @monorepo',
     await waitForPath('/submitted')
 
     await expect(UpdateOverseasSitePage.submittedPanel).toHaveText(
-      expect.stringContaining('In year change application submitted')
+      expect.stringContaining('In-year change application submitted')
     )
     await expect(
       UpdateOverseasSitePage.submittedReferences

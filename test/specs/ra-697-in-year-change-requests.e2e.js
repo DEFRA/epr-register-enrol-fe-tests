@@ -42,7 +42,7 @@ import { SUBMITTER_NAME } from '../fixtures/change-request-seed.js'
 
 /**
  * RA-697: an operator views the in-year change requests on its current
- * accreditation - the dashboard's "In year change requests" section on
+ * accreditation - the dashboard's "In-year change requests" section on
  * "Manage registration and accreditation", the list behind it at
  * {manage page}/change-requests (sorted most urgent first, 10 a page,
  * filtered by status and type) and each item's read-only detail page. The
@@ -247,7 +247,7 @@ describe(`RA-697: view in-year change requests ${DOCKER_ONLY_TAG}`, () => {
 
       const managePage = ManageRegistrationAccreditationPage
       await expect(managePage.changeRequestsHeading).toHaveText(
-        'In year change applications'
+        'In-year change applications'
       )
       expect(await managePage.changeRequestsSummaryTypes()).toEqual([
         'add-overseas-site',
@@ -299,7 +299,7 @@ describe(`RA-697: view in-year change requests ${DOCKER_ONLY_TAG}`, () => {
       await ChangeRequestsPage.open(LIST_PATH)
 
       await expect(ChangeRequestsPage.pageHeading).toHaveText(
-        'In year change applications'
+        'In-year change applications'
       )
       await expect(ChangeRequestsPage.pageCaption).toHaveText(
         `${ORGANISATION_NAME} (${year}, ${MATERIAL})`
@@ -664,7 +664,7 @@ describe(`RA-697: view in-year change requests ${DOCKER_ONLY_TAG}`, () => {
       await ChangeRequestsPage.open(REPROCESSOR_LIST_PATH)
 
       await expect(ChangeRequestsPage.pageHeading).toHaveText(
-        'In year change applications'
+        'In-year change applications'
       )
       await expectRows([tonnageSubmitted, granted, refused], year)
       await expect(ChangeRequestsPage.countLine).toHaveText('Showing 1-3 of 3')
@@ -715,11 +715,11 @@ describe(`RA-697: view in-year change requests ${DOCKER_ONLY_TAG}`, () => {
       await expect(managePage.manageOverseasSitesCard).toBeDisplayed()
 
       await expect(managePage.changeRequestsHeading).toHaveText(
-        'In year change applications'
+        'In-year change applications'
       )
       await expect(managePage.changeRequestsSummaryTable).not.toBeExisting()
       await expect(managePage.noActiveChangeRequests).toHaveText(
-        'You currently have no active change requests. View your in year change applications.'
+        'You currently have no active change requests. View your in-year change applications.'
       )
 
       await managePage.clickAndWaitForNextPage(
@@ -728,7 +728,7 @@ describe(`RA-697: view in-year change requests ${DOCKER_ONLY_TAG}`, () => {
 
       await waitForListQuery(EMPTY_LIST_PATH, '')
       await expect(ChangeRequestsPage.pageHeading).toHaveText(
-        'In year change applications'
+        'In-year change applications'
       )
       await expect(ChangeRequestsPage.noResultsTitle).toHaveText(
         'There are no matching results'
@@ -774,7 +774,7 @@ describe(`RA-697: view in-year change requests ${DOCKER_ONLY_TAG}`, () => {
 
       // Its change requests section: ORS updates, the only type it can have.
       await expect(managePage.changeRequestsHeading).toHaveText(
-        'In year change applications'
+        'In-year change applications'
       )
       expect(await managePage.changeRequestsSummaryTypes()).toEqual([
         'update-registered-ors'
