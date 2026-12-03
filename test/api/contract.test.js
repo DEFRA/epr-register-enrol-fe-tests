@@ -14,6 +14,7 @@ import {
   assertOneOf,
   assertStatusHistory,
   assertStatusTimeline,
+  assertTimelinePeriods,
   assertLatestStatus,
   assertLatestStatusMatchesHistory
 } from './status-history.js'
@@ -95,11 +96,12 @@ describe(
       })
     }
 
-    // RA-802: a search item is a summary (no history) plus, for an exporter,
-    // its overseas sites, in the same shape as getting the accreditation, so
-    // paging through search gives every accreditation with its sites. A
-    // reprocessor item has none.
-    it("searches as a page of summaries, with an exporter's overseas sites (RA-802)", async () => {
+    // RA-802, RA-831: a search item is a summary (no history) plus the
+    // accreditation's statusTimeline and, for an exporter, its overseas sites,
+    // each in the same shape as getting the accreditation, so paging through
+    // search gives every accreditation with its status on any date and its
+    // sites. A reprocessor item has no sites.
+    it("searches as a page of summaries, with each status timeline and an exporter's overseas sites (RA-802, RA-831)", async () => {
       const { status, body } = await getAccreditationApi(
         `/v1/accreditations?year=${year}&organisationNumber=${context.organisation.orgId}&limit=100`
       )
@@ -113,17 +115,35 @@ describe(
         assert.equal(item.accreditationYear, year)
         assertAbsent(
           item,
-          [
-            'statusHistory',
-            'statusTimeline',
-            'tonnageBandHistory',
-            'signatories'
-          ],
+          ['statusHistory', 'tonnageBandHistory', 'signatories'],
           what
         )
+        assertTimelinePeriods(item, what)
         if (item.wasteProcessingType === 'reprocessor') {
           assertAbsent(item, ['overseasSites'], what)
         }
+      }
+
+      // The reprocessor's timeline is checked against getting it here, and the
+      // exporter's below, with its sites.
+      const reprocessor =
+        context.reprocessor &&
+        body.items.find(
+          ({ registrationNumber }) =>
+            registrationNumber === context.reprocessor.registrationNumber
+        )
+      if (context.reprocessor) {
+        assert.ok(
+          reprocessor,
+          `${context.reprocessor.registrationNumber} is not in the search`
+        )
+        const detail = await getAccreditationApi(context.reprocessor.path)
+        assert.equal(detail.status, 200)
+        assert.deepStrictEqual(
+          reprocessor.statusTimeline,
+          detail.body.statusTimeline,
+          "the search item's statusTimeline is the accreditation's"
+        )
       }
 
       // Matched by registration number, so the item compared is the one
@@ -152,6 +172,11 @@ describe(
           exporter.overseasSites,
           detail.body.overseasSites,
           "the search item's overseas sites are the accreditation's"
+        )
+        assert.deepStrictEqual(
+          exporter.statusTimeline,
+          detail.body.statusTimeline,
+          "the search item's statusTimeline is the accreditation's"
         )
       }
     })
