@@ -2,14 +2,6 @@ import { browser, expect, $$ } from '@wdio/globals'
 import OperatorPage from 'page-objects/operator.page'
 import OperatorAccreditationPage from 'page-objects/operator-accreditation.page'
 import TaskListPage from 'page-objects/tasklist.page'
-import OverseasReprocessingSitesPage from 'page-objects/overseas-reprocessing-sites.page'
-import AddOrsSiteNamePage from 'page-objects/add-ors-site-name.page'
-import AddOrsSiteLocationPage from 'page-objects/add-ors-site-location.page'
-import AddOrsSiteContactPage from 'page-objects/add-ors-site-contact.page'
-import AddOrsRecyclingOperationPage from 'page-objects/add-ors-recycling-operation.page'
-import AddOrsBaselCodesPage from 'page-objects/add-ors-basel-codes.page'
-import AddOrsRepatriatedLoadsPage from 'page-objects/add-ors-repatriated-loads.page'
-import AddOrsCyaPage from 'page-objects/add-ors-cya.page'
 import AddInterimSiteCountryPage from 'page-objects/add-interim-site-country.page'
 import AddInterimSiteSiteNamePage from 'page-objects/add-interim-site-site-name.page'
 import AddInterimSiteSiteLocationPage from 'page-objects/add-interim-site-site-location.page'
@@ -17,6 +9,7 @@ import AddInterimSiteSiteContactPage from 'page-objects/add-interim-site-site-co
 import AddInterimSiteRecyclingOperationPage from 'page-objects/add-interim-site-recycling-operation.page'
 import AddInterimSiteCyaPage from 'page-objects/add-interim-site-cya.page'
 import { completePrnBusinessPlanSamplingPlan } from './accreditation-journey.js'
+import { addOverseasSiteViaWizard } from './overseas-site-wizard.js'
 
 /**
  * Every ORS that has at least one interim site renders exactly one
@@ -90,54 +83,21 @@ export async function createOrsWithInterimSite({
   )
   const orsIdsBefore = await interimDisclosureOrsIds()
 
-  await OverseasReprocessingSitesPage.addNewOrsButton.waitForDisplayed()
-  await OverseasReprocessingSitesPage.addNewOrsButton.click()
-
-  await expect(browser).toHaveUrl(expect.stringContaining('/site-name'))
-  await AddOrsSiteNamePage.enterSiteName(orsName)
-  await AddOrsSiteNamePage.continue()
-
-  await expect(browser).toHaveUrl(expect.stringContaining('/site-location'))
-  await AddOrsSiteLocationPage.enterLocation({
+  await addOverseasSiteViaWizard({
+    siteName: orsName,
     addressLine1: 'Entkopplungsweg 1',
     townOrCity: 'Munich',
     country: 'Germany',
-    coordinates: '48.1351, 11.5820'
+    coordinates: '48.1351, 11.5820',
+    contactName: 'Test Contact',
+    contactEmail: 'test@ra603.example.com',
+    contactPhone: '+49 89 7654321',
+    operationCode: 'R3',
+    baselCodes: ['A1181'],
+    repatriatedLoadsDescription:
+      'Rejected loads are returned within 30 days at our expense via licensed courier.',
+    submitViaAddInterimSite: true
   })
-  await AddOrsSiteLocationPage.continue()
-
-  await expect(browser).toHaveUrl(
-    expect.stringContaining('/site-contact-details')
-  )
-  await AddOrsSiteContactPage.enterContactDetails({
-    name: 'Test Contact',
-    email: 'test@ra603.example.com',
-    phone: '+49 89 7654321'
-  })
-  await AddOrsSiteContactPage.continue()
-
-  await expect(browser).toHaveUrl(
-    expect.stringContaining('/recycling-operation-details')
-  )
-  await AddOrsRecyclingOperationPage.selectOperationCode('R3')
-  await AddOrsRecyclingOperationPage.continue()
-
-  await expect(browser).toHaveUrl(
-    expect.stringContaining('/basel-convention-and-oecd-code')
-  )
-  await AddOrsBaselCodesPage.enterCodes(['A1181'])
-  await AddOrsBaselCodesPage.continue()
-
-  await expect(browser).toHaveUrl(expect.stringContaining('/repatriated-loads'))
-  await AddOrsRepatriatedLoadsPage.enterDescription(
-    'Rejected loads are returned within 30 days at our expense via licensed courier.'
-  )
-  await AddOrsRepatriatedLoadsPage.continue()
-
-  await expect(browser).toHaveUrl(
-    expect.stringContaining('/check-your-answers')
-  )
-  await AddOrsCyaPage.saveAndAddInterimSite()
 
   await addInterimSite({
     siteName: interimSiteName,
