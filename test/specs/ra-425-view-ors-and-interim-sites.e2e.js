@@ -32,8 +32,9 @@ import { readSeededYear as readSeededYearFrom } from '../helpers/seeded-year.js'
  * accreditation for the calendar year the stack started in:
  *   - ORS 001 Rotterdam: Calais (current), Antwerp (also used by 002) and
  *     Old Depot (removed - must never show)
- *   - ORS 002 Bharat: withdrawn from the accreditation (RA-812), with its
- *     own copy of Antwerp, so registered only and with no interim sites
+ *   - ORS 002 Bharat: withdrawn from the accreditation (RA-812), so
+ *     registered only; it still lists its own copy of Antwerp, the interim
+ *     site it lost with the withdrawal (RA-676)
  *   - ORS 003 Berlin: no interim sites, so no disclosure
  *   - ORS 004 Dragon: registered, not accredited; its registration lists an
  *     interim site (Saigon), which must never show
@@ -202,14 +203,20 @@ describe(`RA-425: view ORSs and interim sites for an existing accreditation ${DO
         ManageOverseasSitesPage.interimSiteRow(INTERIM.oldDepot)
       ).not.toBeExisting()
 
-      // ORS 002: RA-812's seeded withdrawal took its own copy of the site
-      // ORS 001 also uses with it, so it has no interim sites to show.
+      // ORS 002: withdrawn by RA-812's seed, so registered, and RA-676 lists
+      // the interim site it lost with it: its own copy of the site ORS 001
+      // also uses.
       await expect(
-        ManageOverseasSitesPage.interimSiteDisclosure(ORS.bharat)
-      ).not.toBeExisting()
-      await expect(
-        ManageOverseasSitesPage.interimSiteRow(INTERIM.antwerpForBharat)
-      ).not.toBeExisting()
+        ManageOverseasSitesPage.interimSiteDisclosureSummary(ORS.bharat)
+      ).toHaveText('Interim sites (1)')
+      expect(
+        await ManageOverseasSitesPage.interimSiteIdsIn(ORS.bharat)
+      ).toEqual([String(INTERIM.antwerpForBharat)])
+      await expectInterimSite(
+        ORS.bharat,
+        INTERIM.antwerpForBharat,
+        'Antwerp Transfer Hub, Belgium, R3, R13'
+      )
 
       // ORS 003 has no interim sites, so no disclosure at all.
       await expect(
