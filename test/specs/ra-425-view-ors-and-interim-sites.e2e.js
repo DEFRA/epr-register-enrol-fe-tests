@@ -129,7 +129,7 @@ describe(`RA-425: view ORSs and interim sites for an existing accreditation ${DO
       urlEndingWith(REEX_REGISTRATION_PATH)
     )
 
-    // RA-698 AC09 (user, 2026-12-03): the seed's Queried ORS update stops only
+    // RA-698 AC09: the seed's Queried ORS update stops only
     // that ORS being changed, so the link to the overseas sites page shows.
     await expect(managePage.manageOverseasSitesLink).toBeDisplayed()
     await ManageOverseasSitesPage.open(OVERSEAS_SITES_PATH)

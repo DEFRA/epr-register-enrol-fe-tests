@@ -4,7 +4,7 @@ import AccreditationRequestsPage from 'page-objects/accreditation-requests.page'
 
 // RA-425: the "Manage overseas reprocessing sites" page for an exporter's
 // current accreditation (or, since RA-697, its registration only). RA-814:
-// one table of every ORS - Site name, Status and Actions - ordered by ORS ID,
+// one table of every ORS - ORS, Status and Actions - ordered by ORS ID,
 // ten to a page. Each row is tagged Approved (on the accreditation) or
 // Registered, and carries the shared, read-only "Interim sites (n)"
 // disclosure when the ORS has interim sites.
@@ -125,8 +125,8 @@ class ManageOverseasSitesPage extends withInterimSiteDisclosure(Page) {
     return $('[data-testid="view-requests-link"]')
   }
 
-  // User, 2026-12-03: an application still to pay for is returned to from
-  // here, beside the requests banner (RA-600's application page).
+  // RA-659: an application still to pay for is returned to from here, beside
+  // the requests banner (RA-600's application page).
   get payBanner() {
     return $('[data-testid="pay-banner"]')
   }
@@ -159,7 +159,7 @@ class ManageOverseasSitesPage extends withInterimSiteDisclosure(Page) {
   }
 
   // "View change application": beside the "In progress" tag on a site already
-  // in the in-progress request, to the change application (user, 2026-12-03).
+  // in the in-progress request, to the change application (RA-659).
   viewRequestLink(siteId) {
     return $(`[data-testid="view-request-${siteId}"]`)
   }

@@ -112,7 +112,7 @@ describe(`RA-600: pay for an in-year change ${DOCKER_ONLY_TAG}`, () => {
     if (references.length > 0) {
       expect(references).toEqual([expect.stringMatching(/^SUB-\d{4}-\d+$/)])
     }
-    await expect(PayPage.total).toHaveText('£656')
+    await expect(PayPage.total).toHaveText('£656.00')
     await PayPage.expectPaymentOptions(PAYMENT_OPTIONS.cardOrBankTransfer)
 
     // Pay later: nothing is paid and the dashboard says so.
@@ -149,7 +149,7 @@ describe(`RA-600: pay for an in-year change ${DOCKER_ONLY_TAG}`, () => {
     )
     await expect(InYearChangeApplicationPage.sites).toBeElementsArrayOfSize(2)
     await expect(InYearChangeApplicationPage.outstandingTotal).toHaveText(
-      '£656'
+      '£656.00'
     )
     await InYearChangeApplicationPage.payApplicationCharge()
 
@@ -160,7 +160,7 @@ describe(`RA-600: pay for an in-year change ${DOCKER_ONLY_TAG}`, () => {
     await expect(PayPage.submittedPanel).not.toBeExisting()
     await PayPage.payByBankTransfer(PAYMENT_OPTIONS.cardOrBankTransfer)
     await waitForPath('/bank-transfer')
-    await expect(InYearBankTransferPage.bankAmount).toHaveText('£656')
+    await expect(InYearBankTransferPage.bankAmount).toHaveText('£656.00')
     // The reference to quote (RA-722): an England exporter's, by org number.
     await expect(InYearBankTransferPage.paymentReference).toHaveText(
       `PR/PK/EXP/${ORGANISATION_ID}`
@@ -168,12 +168,12 @@ describe(`RA-600: pay for an in-year change ${DOCKER_ONLY_TAG}`, () => {
   })
 
   it('offers only bank transfer over the £5,000 card limit (RA-718 AC04)', async () => {
-    // 16 sites at £328 is £5,248.
+    // 16 sites at £328.00 is £5,248.00.
     await addSites(registeredSiteIds(4, 16))
     await submitThroughDeclaration()
 
     await waitForPath('/pay')
-    await expect(PayPage.total).toHaveText('£5,248')
+    await expect(PayPage.total).toHaveText('£5,248.00')
     await expect(PayPage.cardNotAvailable).toHaveText(
       expect.stringContaining(
         'is more than the card payment limit of £5,000, so you’ll need to pay by bank transfer.'
@@ -181,7 +181,7 @@ describe(`RA-600: pay for an in-year change ${DOCKER_ONLY_TAG}`, () => {
     )
     await PayPage.payByBankTransfer(PAYMENT_OPTIONS.bankTransferOnly)
     await waitForPath('/bank-transfer')
-    await expect(InYearBankTransferPage.bankAmount).toHaveText('£5,248')
+    await expect(InYearBankTransferPage.bankAmount).toHaveText('£5,248.00')
   })
 
   it('has no payment step for a change with no charge (RA-682 AC05)', async () => {

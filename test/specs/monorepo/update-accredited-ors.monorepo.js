@@ -80,7 +80,7 @@ describe('RA-682: change accredited ORSs alongside adding one @monorepo', () => 
   }
 
   async function openRequests() {
-    await browser.url(`${changeRequestPath(applicationId)}/requests`)
+    await browser.url(`${MANAGE_PATH}/change-application`)
     await waitForPath('/change-application')
   }
 
@@ -223,13 +223,13 @@ describe('RA-682: change accredited ORSs alongside adding one @monorepo', () => 
     // Only the new ORS is charged; the updates show "-".
     await expect(
       AccreditationRequestsPage.requestCharge(ORS.c.orsId)
-    ).toHaveText('£328')
+    ).toHaveText('£328.00')
     for (const update of [ORS.a, ORS.b]) {
       await expect(
         AccreditationRequestsPage.requestCharge(update.orsId)
       ).toHaveText('-')
     }
-    await expect(AccreditationRequestsPage.chargeTotal).toHaveText('£328')
+    await expect(AccreditationRequestsPage.chargeTotal).toHaveText('£328.00')
     progress.c = true
   })
 
@@ -283,7 +283,7 @@ describe('RA-682: change accredited ORSs alongside adding one @monorepo', () => 
     await expect(AccreditationRequestsPage.requestRows).toBeElementsArrayOfSize(
       2
     )
-    await expect(AccreditationRequestsPage.chargeTotal).toHaveText('£328')
+    await expect(AccreditationRequestsPage.chargeTotal).toHaveText('£328.00')
 
     await openDetails(ORS.b)
     await expect(UpdateOverseasSitePage.statusTag).toHaveText('Approved')

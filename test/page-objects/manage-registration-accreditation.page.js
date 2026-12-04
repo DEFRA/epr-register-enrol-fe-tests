@@ -42,7 +42,7 @@ class ManageRegistrationAccreditationPage extends Page {
     return $('[data-testid="manage-overseas-sites-link"]')
   }
 
-  // RA-698: "Request updated", shown once after the operator answers a query.
+  // RA-698: "Application updated", shown once after the operator answers a query.
   get successBanner() {
     return $('[data-testid="success-banner"]')
   }
@@ -90,13 +90,18 @@ class ManageRegistrationAccreditationPage extends Page {
   }
 
   // RA-697: the "In-year change applications" section, one row per kind of
-  // change with active items (RA-659, user 2026-12-03).
+  // change with active items (RA-659).
   get changeRequestsHeading() {
     return $('[data-testid="change-requests-heading"]')
   }
 
   get changeRequestsSummaryTable() {
     return $('[data-testid="change-requests-summary-table"]')
+  }
+
+  // RA-659: the row's label for its kind, e.g. "Update approved ORS".
+  changeRequestsSummaryType(changeType) {
+    return $(`[data-testid="change-requests-summary-type-${changeType}"]`)
   }
 
   changeRequestsSummaryStatus(changeType) {

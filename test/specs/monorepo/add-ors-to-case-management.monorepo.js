@@ -279,7 +279,7 @@ describe('RA-739: an add-ORS change request reaches case management @monorepo', 
           state: WORK_ITEM_STATES.notStarted,
           submissionReference: `${progress.submissionReference} (${SITES.length} requests)`,
           site: `${item.siteName} (${item.orsId})`,
-          requestType: 'Request type: Add registered ORS to accreditation'
+          requestType: 'Application type: Add registered ORS to accreditation'
         })
       )
     }
@@ -448,7 +448,7 @@ describe('RA-739: an add-ORS change request reaches case management @monorepo', 
       await waitForPath(MANAGE_PATH)
       await expect(
         ManageRegistrationAccreditationPage.successBanner
-      ).toHaveText(expect.stringContaining('Request updated'))
+      ).toHaveText(expect.stringContaining('Application updated'))
     })
 
     await reportStep('Operator: the item is Updated', async () => {

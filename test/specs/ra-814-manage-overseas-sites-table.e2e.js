@@ -12,7 +12,7 @@ import { MANAGE_PATH as NO_OVERSEAS_SITES_MANAGE_PATH } from '../fixtures/no-ove
 
 /**
  * RA-814: "Manage overseas reprocessing sites" shows every ORS in one table -
- * Site name, Status and Actions - instead of the Accredited and Registered
+ * ORS, Status and Actions - instead of the Accredited and Registered
  * tabs. Rows are ordered by ORS ID, tagged Approved (on the accreditation,
  * green) or Registered (grey), with a "Showing {start}-{end} of {total}" line
  * above them. Approved rows keep RA-682's Change, "Pending", "In progress"
@@ -79,11 +79,7 @@ describe(`RA-814: one table of overseas reprocessing sites ${DOCKER_ONLY_TAG}`, 
       )
       await expect(page.anyTabs).not.toBeExisting()
       await expect(page.table).toBeDisplayed()
-      expect(await page.columnHeadings()).toEqual([
-        'Site name',
-        'Status',
-        'Actions'
-      ])
+      expect(await page.columnHeadings()).toEqual(['ORS', 'Status', 'Actions'])
       await expect(page.countLine).toHaveText('Showing 1-4 of 4')
       await expect(page.pagination).not.toBeExisting()
       expect(await page.rowOrsIds()).toEqual(['001', '002', '003', '004'])
@@ -127,8 +123,8 @@ describe(`RA-814: one table of overseas reprocessing sites ${DOCKER_ONLY_TAG}`, 
       // A registered site's Change is RA-683's.
       await expect(page.changeSiteLink(ORS.dragon)).not.toBeExisting()
 
-      // Remove is for a later ticket. RA-659 (user, 2026-12-03): Add a new
-      // overseas reprocessing site shows.
+      // Remove is for a later ticket. RA-659: Add a new overseas reprocessing
+      // site shows.
       for (const text of await page.controlTexts()) {
         expect(text).not.toMatch(/^(Withdraw|Remove)\b/)
       }

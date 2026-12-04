@@ -58,7 +58,7 @@ import { seededRegistrationYear } from '../fixtures/year-suffix.js'
  *   - the backend refuses a locked field with a 422 (the UI offers no way to
  *     send one, so the API is called directly);
  *   - the declaration (full name and job title) sends the response; the manage
- *     page says "Request updated" and the item becomes Updated, with no Change
+ *     page says "Application updated" and the item becomes Updated, with no Change
  *     links and no way back into the response pages.
  *
  * Answering is one-way, and RA-697's and RA-425's read-only specs expect the
@@ -248,7 +248,7 @@ describe(`RA-698: answer a regulator's query on an in-year change request ${DOCK
     await expect(detail.cancelLink).toBeDisplayed()
   })
 
-  // User, 2026-12-03 (AC05, AC09): an open query stops the queried ORS being
+  // RA-698 AC05, AC09: an open query stops the queried ORS being
   // changed, not managing ORSs: the manage page still links to the overseas
   // sites page, Add a new ORS still shows there, and the change application
   // opens.
@@ -605,7 +605,7 @@ describe(`RA-698: answer a regulator's query on an in-year change request ${DOCK
     // queried any more.
     const managePage = ManageRegistrationAccreditationPage
     await expect(managePage.successBanner).toHaveText(
-      expect.stringContaining('Request updated')
+      expect.stringContaining('Application updated')
     )
     await expect(managePage.manageOverseasSitesLink).toBeDisplayed()
   })

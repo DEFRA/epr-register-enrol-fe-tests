@@ -96,7 +96,7 @@ describe('RA-676: withdraw an accredited ORS from the accreditation @monorepo', 
   }
 
   async function openRequests() {
-    await browser.url(`${changeRequestPath(applicationId)}/requests`)
+    await browser.url(`${MANAGE_PATH}/change-application`)
     await waitForPath('/change-application')
   }
 
@@ -278,10 +278,10 @@ describe('RA-676: withdraw an accredited ORS from the accreditation @monorepo', 
     expect(requests).toHaveLength(1)
     const [request] = requests
     expect(request.status).toBe('Submitted')
-    expect(request.changeType).toBe(WITHDRAW)
     expect(request.charge.totalPence).toBe(0)
     expect(request.sites).toHaveLength(1)
     expect(request.sites[0].orsId).toBe(ORS.a.orsId)
+    expect(request.sites[0].changeType).toBe(WITHDRAW)
     expect(request.sites[0].caseManagementReference).toMatch(
       IN_YEAR_CHANGE_REFERENCE
     )
@@ -374,12 +374,12 @@ describe('RA-676: withdraw an accredited ORS from the accreditation @monorepo', 
     await expect(AccreditationRequestsPage.requestType(ORS.b.orsId)).toHaveText(
       'Add registered ORS to accreditation'
     )
-    // The normal, charged add journey: £328 for the one ORS.
+    // The normal, charged add journey: £328.00 for the one ORS.
     await expect(AccreditationRequestsPage.chargeEach).toHaveText(
-      expect.stringContaining('£328')
+      expect.stringContaining('£328.00')
     )
     await expect(AccreditationRequestsPage.chargeTotal).toHaveText(
-      expect.stringContaining('£328')
+      expect.stringContaining('£328.00')
     )
   })
 

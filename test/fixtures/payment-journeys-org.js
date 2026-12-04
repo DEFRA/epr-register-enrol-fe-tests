@@ -17,7 +17,7 @@ export const MANAGE_PATH = `/manage/${ORGANISATION_ID}/${registrationNumber(seed
 
 // Site 904401 (ORS 001) is accredited, so it can be updated for free; 904402
 // to 904421 (ORS 002 to 021) are registered only, complete, EU and OECD, so
-// each can be added (£328) with nothing to answer and no BES evidence.
+// each can be added (£328.00) with nothing to answer and no BES evidence.
 export const ACCREDITED_SITE_ID = 904401
 export const registeredSiteIds = (first, count) =>
   Array.from({ length: count }, (_, i) => 904400 + first + i)
