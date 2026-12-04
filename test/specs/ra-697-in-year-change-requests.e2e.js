@@ -846,7 +846,9 @@ describe(`RA-697: view in-year change requests ${DOCKER_ONLY_TAG}`, () => {
         `${REGISTRATION_ONLY_ORGANISATION_NAME} (${year}, ${REGISTRATION_ONLY_MATERIAL})`
       )
       // RA-814: an intro that does not mention accreditation, and every site
-      // in the one table, Registered.
+      // in the one table. RA-659: one tag per row, so a site held by an active
+      // ORS update (001 Submitted, 002 Queried, 003 Duly made) shows Submitted
+      // in place of Registered; 004's update was granted, so it is Registered.
       await expect(sitesPage.intro).toHaveText(
         'Add new overseas reprocessing sites, change site details and view your applications.'
       )
@@ -856,15 +858,28 @@ describe(`RA-697: view in-year change requests ${DOCKER_ONLY_TAG}`, () => {
       expect(await sitesPage.rowOrsIds()).toEqual(
         REGISTRATION_ONLY_ORS.map((site) => site.orsId)
       )
+      const heldOrsIds = new Set(
+        REGISTRATION_ONLY_CHANGE_ITEMS.filter((item) =>
+          ['SUBMITTED', 'QUERIED', 'DULY MADE'].includes(item.status)
+        ).map((item) => item.orsId)
+      )
       for (const site of REGISTRATION_ONLY_ORS) {
         await expect(sitesPage.siteOrsId(site.siteId)).toHaveText(site.orsId)
         await expect(sitesPage.siteName(site.siteId)).toHaveText(site.name)
         await expect(sitesPage.siteAddress(site.siteId)).toHaveText(
           site.address
         )
-        await expect(sitesPage.orsStatusTag(site.siteId)).toHaveText(
-          'Registered'
-        )
+        if (heldOrsIds.has(site.orsId)) {
+          await expect(sitesPage.siteStatusTag(site.siteId)).toHaveText(
+            'Submitted'
+          )
+          await expect(sitesPage.orsStatusTag(site.siteId)).not.toBeExisting()
+        } else {
+          await expect(sitesPage.orsStatusTag(site.siteId)).toHaveText(
+            'Registered'
+          )
+          await expect(sitesPage.siteStatusTag(site.siteId)).not.toBeExisting()
+        }
         await expect(sitesPage.viewRequestLink(site.siteId)).not.toBeExisting()
       }
       await expect(sitesPage.anyAddToAccreditationButton).not.toBeExisting()

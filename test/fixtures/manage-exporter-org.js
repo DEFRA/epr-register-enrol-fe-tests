@@ -170,7 +170,8 @@ export const CHANGE_ITEMS = {
   dragonNewInProgress: item('a', 11, 1, {
     orsId: ORS_IDS.dragon,
     type: 'Add registered ORS to accreditation',
-    status: 'IN PROGRESS'
+    // RA-659: the list calls an In progress item Ready to submit.
+    status: 'READY TO SUBMIT'
   }),
   // Refused, as Dragon's draft is its one active item.
   dragonUpdateRefusedRegistrationOnly: item('a', 12, 1, {

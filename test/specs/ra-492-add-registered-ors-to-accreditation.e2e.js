@@ -481,16 +481,15 @@ describe(`RA-492: add a registered ORS to a granted accreditation ${DOCKER_ONLY_
     await expect(ManageOverseasSitesPage.requestsBanner).not.toExist()
 
     // AC08: only what is on the accreditation is Approved, so a submitted
-    // site stays Registered, tagged pending and no longer addable, until the
-    // regulator decides.
+    // site is not Approved, but tagged pending and no longer addable, until the
+    // regulator decides. RA-659: one tag per row, so Submitted takes
+    // Registered's place.
     await expect(
       ManageOverseasSitesPage.orsStatusTag(ORS.hamburg.siteId)
     ).toHaveText('Approved')
     for (const { siteId } of [completeSite, incompleteSite]) {
       await expect(ManageOverseasSitesPage.siteRow(siteId)).toBeDisplayed()
-      await expect(ManageOverseasSitesPage.orsStatusTag(siteId)).toHaveText(
-        'Registered'
-      )
+      await expect(ManageOverseasSitesPage.orsStatusTag(siteId)).not.toExist()
       await expect(ManageOverseasSitesPage.siteStatusTag(siteId)).toHaveText(
         'Submitted'
       )

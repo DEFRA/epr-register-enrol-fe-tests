@@ -54,7 +54,7 @@ import {
 //   3            withdrawing B too, then taking B's withdrawal out again
 //   4 AC06       submit: no payment page, straight to the confirmation, with
 //                A's reference and the text that a regulator will assess it
-//   5 AC04       A is pending, and still reads Approved until the regulator
+//   5 AC04       A is pending, and reads only Submitted until the regulator
 //                decides; E can still be withdrawn
 //   6            case management raised one free ORS withdrawal work item
 //   7 Q9         a withdrawn ORS (B, put in the state a granted withdrawal
@@ -217,10 +217,10 @@ describe('RA-676: withdraw an accredited ORS from the accreditation @monorepo', 
     await expect(
       ManageOverseasSitesPage.withdrawSiteLink(ORS.a.siteId)
     ).not.toExist()
-    // Still approved.
-    await expect(ManageOverseasSitesPage.orsStatusTag(ORS.a.siteId)).toHaveText(
-      'Approved'
-    )
+    // RA-659: one tag per row, so Ready to submit takes Approved's place.
+    await expect(
+      ManageOverseasSitesPage.orsStatusTag(ORS.a.siteId)
+    ).not.toExist()
     progress.a = true
   })
 
@@ -288,15 +288,16 @@ describe('RA-676: withdraw an accredited ORS from the accreditation @monorepo', 
     progress.submitted = true
   })
 
-  it('AC04: A is pending and still Approved until the regulator decides; E can still be withdrawn', async function () {
+  it('AC04: A shows only Submitted until the regulator decides; E can still be withdrawn', async function () {
     requireStage(this, progress, 'submitted')
     await browser.url(OVERSEAS_SITES_PATH)
     await expect(
       ManageOverseasSitesPage.siteStatusTag(ORS.a.siteId)
     ).toHaveText('Submitted')
-    await expect(ManageOverseasSitesPage.orsStatusTag(ORS.a.siteId)).toHaveText(
-      'Approved'
-    )
+    // RA-659: one tag per row, so Submitted takes Approved's place.
+    await expect(
+      ManageOverseasSitesPage.orsStatusTag(ORS.a.siteId)
+    ).not.toExist()
     await expect(
       ManageOverseasSitesPage.withdrawSiteLink(ORS.a.siteId)
     ).not.toExist()

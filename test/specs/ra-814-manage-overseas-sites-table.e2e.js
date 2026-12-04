@@ -85,29 +85,34 @@ describe(`RA-814: one table of overseas reprocessing sites ${DOCKER_ONLY_TAG}`, 
       expect(await page.rowOrsIds()).toEqual(['001', '002', '003', '004'])
     })
 
-    it('tags each site Approved or Registered', async () => {
+    // RA-659: one tag per row. Every site here is in a change, so its change
+    // tag takes the place of Approved or Registered.
+    it('tags each site with its change, in place of Approved or Registered', async () => {
       const page = ManageOverseasSitesPage
       for (const siteId of APPROVED) {
-        await expect(page.orsStatusTag(siteId)).toHaveText('Approved')
-        await expect(page.orsStatusTag(siteId)).toHaveElementClass(
-          'govuk-tag--green'
+        await expect(page.siteStatusTag(siteId)).toHaveText('Submitted')
+        await expect(page.siteStatusTag(siteId)).toHaveElementClass(
+          'govuk-tag--yellow'
         )
+        await expect(page.orsStatusTag(siteId)).not.toBeExisting()
       }
-      await expect(page.orsStatusTag(ORS.dragon)).toHaveText('Registered')
-      await expect(page.orsStatusTag(ORS.dragon)).toHaveElementClass(
-        'govuk-tag--grey'
+      await expect(page.siteStatusTag(ORS.dragon)).toHaveText('Ready to submit')
+      await expect(page.siteStatusTag(ORS.dragon)).toHaveElementClass(
+        'govuk-tag--blue'
       )
+      await expect(page.orsStatusTag(ORS.dragon)).not.toBeExisting()
     })
 
     it('offers each row its own actions, and none the page does not support yet', async () => {
       const page = ManageOverseasSitesPage
       // Approved rows: each is in a submitted ORS update, so RA-682 shows
       // "Submitted" and no Change or Withdraw (RA-676: only an ORS with no
-      // active item offers it). The status column still says Approved (checked
-      // above).
+      // active item offers it). RA-659: the tag alone fills the Status
+      // column, leaving Actions empty.
       for (const siteId of APPROVED) {
         await expect(page.siteStatusTag(siteId)).toHaveText('Submitted')
-        await expect(page.siteActionsCell(siteId)).toHaveText('Submitted')
+        await expect(page.siteStatusCell(siteId)).toHaveText('Submitted')
+        await expect(page.siteActionsCell(siteId)).toHaveText('')
         await expect(page.changeSiteLink(siteId)).not.toBeExisting()
         await expect(page.withdrawSiteLink(siteId)).not.toBeExisting()
         await expect(page.addToAccreditationButton(siteId)).not.toBeExisting()

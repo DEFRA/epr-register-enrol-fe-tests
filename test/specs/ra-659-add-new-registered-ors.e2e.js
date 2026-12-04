@@ -200,10 +200,12 @@ describe(`RA-659: add a new registered ORS to the change application ${DOCKER_ON
     await expect(ManageOverseasSitesPage.siteName(rowId)).toHaveText(
       NEW_ORS.siteName
     )
-    // RA-659: no ORS status until granted; the tag is in Actions.
-    await expect(ManageOverseasSitesPage.orsStatusEmpty(rowId)).toHaveText('-')
-    await expect(ManageOverseasSitesPage.siteActionsCell(rowId)).toHaveText(
-      expect.stringContaining('Ready to submit')
+    // RA-659: no ORS status until granted, so Status holds only its tag.
+    await expect(
+      ManageOverseasSitesPage.orsStatusEmpty(rowId)
+    ).not.toBeExisting()
+    await expect(ManageOverseasSitesPage.siteStatusCell(rowId)).toHaveText(
+      'Ready to submit'
     )
     await ManageOverseasSitesPage.clickAndWaitForNextPage(
       ManageOverseasSitesPage.viewRequestLink(rowId)

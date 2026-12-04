@@ -173,11 +173,16 @@ describe('RA-495: an add-ORS change request decided in case management @monorepo
     await expect(ChangeRequestDetailPage.statusTag).toHaveText(text)
   }
 
+  // RA-659: one tag per row, so while the request is assessed Submitted takes
+  // Registered's place.
   async function expectSiteLocked() {
     await browser.url(OVERSEAS_SITES_PATH)
-    await expect(ManageOverseasSitesPage.orsStatusTag(SITE.siteId)).toHaveText(
-      'Registered'
+    await expect(ManageOverseasSitesPage.siteStatusTag(SITE.siteId)).toHaveText(
+      'Submitted'
     )
+    await expect(
+      ManageOverseasSitesPage.orsStatusTag(SITE.siteId)
+    ).not.toBeExisting()
     await expect(
       ManageOverseasSitesPage.addToAccreditationButton(SITE.siteId)
     ).not.toBeExisting()

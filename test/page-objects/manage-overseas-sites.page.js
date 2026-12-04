@@ -90,14 +90,23 @@ class ManageOverseasSitesPage extends withInterimSiteDisclosure(Page) {
     return $(`[data-testid="site-address-${siteId}"]`)
   }
 
-  // "Approved" (green) or "Registered" (grey).
+  // "Approved" (green) or "Registered" (grey). RA-659: shown only when the
+  // ORS has no change tag (siteStatusTag).
   orsStatusTag(siteId) {
     return $(`[data-testid="ors-status-tag-${siteId}"]`)
   }
 
-  // A new ORS, neither Approved nor Registered until granted, shows "-".
+  // "-", shown only when the Status cell has no tag at all. A new ORS is
+  // neither Approved nor Registered until granted, so its Status holds only
+  // its Ready to submit or Submitted tag.
   orsStatusEmpty(siteId) {
     return $(`[data-testid="ors-status-empty-${siteId}"]`)
+  }
+
+  // RA-659: one tag, its change's (siteStatusTag) or else the ORS's own
+  // (orsStatusTag), or "-" (orsStatusEmpty).
+  siteStatusCell(siteId) {
+    return $(`[data-testid="site-status-${siteId}"]`)
   }
 
   siteActionsCell(siteId) {
@@ -130,7 +139,7 @@ class ManageOverseasSitesPage extends withInterimSiteDisclosure(Page) {
     return $('[data-testid="pending-change-banner"]')
   }
 
-  // On a registered site: "Ready to submit" while it is in the in-progress
+  // In the Status cell: "Ready to submit" while the ORS is in the in-progress
   // request, "Submitted" once that request is submitted.
   siteStatusTag(siteId) {
     return $(`[data-testid="site-status-tag-${siteId}"]`)
