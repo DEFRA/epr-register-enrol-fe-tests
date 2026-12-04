@@ -156,7 +156,7 @@ describe(`RA-814: one table of overseas reprocessing sites ${DOCKER_ONLY_TAG}`, 
         'Manage overseas reprocessing sites'
       )
       await expect(page.intro).toHaveText(
-        'You can add new overseas reprocessing sites or change existing site details.'
+        'Add new overseas reprocessing sites, change site details and view your applications.'
       )
       await expect(page.emptyMessage).toHaveText(
         'You have no overseas reprocessing sites.'

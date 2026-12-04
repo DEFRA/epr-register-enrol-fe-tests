@@ -848,7 +848,7 @@ describe(`RA-697: view in-year change requests ${DOCKER_ONLY_TAG}`, () => {
       // RA-814: an intro that does not mention accreditation, and every site
       // in the one table, Registered.
       await expect(sitesPage.intro).toHaveText(
-        'You can add new overseas reprocessing sites or change existing site details.'
+        'Add new overseas reprocessing sites, change site details and view your applications.'
       )
       await expect(sitesPage.countLine).toHaveText(
         `Showing 1-${REGISTRATION_ONLY_ORS.length} of ${REGISTRATION_ONLY_ORS.length}`
