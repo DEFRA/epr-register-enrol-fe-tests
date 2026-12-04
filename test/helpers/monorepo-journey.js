@@ -21,7 +21,7 @@ export async function signInAsOperator() {
 
 /**
  * Clears the organisation's application and work items, so the run always
- * starts from NOT STARTED, then signs in through the stub as the operator.
+ * starts from Not started, then signs in through the stub as the operator.
  *
  * @param {...{ organisationId: string, registrationId: string }} orgs
  */
@@ -39,7 +39,7 @@ export async function startFresh(...orgs) {
  * Opens the organisation's accreditation landing page.
  *
  * @param {{ organisationId: string, registrationId: string, material: string }} org
- * @returns {Promise<string>} the application status it shows, e.g. QUERIED
+ * @returns {Promise<string>} the application status it shows, e.g. Queried
  */
 export async function openAccreditation(org) {
   await browser.url(
@@ -62,7 +62,7 @@ export async function openAccreditation(org) {
  * @returns {Promise<string>} the application reference
  */
 export async function submitAccreditation({ org, isExporter }) {
-  expect(await openAccreditation(org)).toBe('NOT STARTED')
+  expect(await openAccreditation(org)).toBe('Not started')
 
   await OperatorAccreditationPage.clickContinue()
   await browser.waitUntil(
@@ -114,7 +114,7 @@ async function completeExporterTasks() {
 
   await completeStubOverseasSites(applicationId)
   await confirmOverseasSites()
-  await expect(TaskListPage.overseasSitesStatus).toHaveText('COMPLETED')
+  await expect(TaskListPage.overseasSitesStatus).toHaveText('Completed')
 
   // What is left: BES evidence.
   await completeOutstandingTasks({ isExporter: true })

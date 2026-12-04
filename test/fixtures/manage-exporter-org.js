@@ -89,29 +89,29 @@ const ORS_IDS = {
 export const CHANGE_ITEMS = {
   rotterdamUpdateGranted: item('a', 1, 1, {
     orsId: ORS_IDS.rotterdam,
-    type: 'ORS update',
-    status: 'GRANTED',
+    type: 'Update approved ORS',
+    status: 'Granted',
     sent: dayOf(2, 3),
     validFrom: dayOf(3, 2),
     validTo: dayOf(12, 31)
   }),
   bharatUpdateGranted: item('a', 1, 2, {
     orsId: ORS_IDS.bharat,
-    type: 'ORS update',
-    status: 'GRANTED',
+    type: 'Update approved ORS',
+    status: 'Granted',
     sent: dayOf(2, 3),
     validFrom: dayOf(3, 2),
     validTo: dayOf(12, 31)
   }),
   dragonNewRefused: item('a', 2, 1, {
     orsId: ORS_IDS.dragon,
-    type: 'Accreditation: new ORS',
-    status: 'REFUSED',
+    type: 'Add registered ORS to accreditation',
+    status: 'Refused',
     sent: dayOf(2, 20)
   }),
   tonnageGranted: item('a', 3, 1, {
     type: 'Tonnage band upgrade',
-    status: 'GRANTED',
+    status: 'Granted',
     band: 'Up to 5,000 tonnes',
     sent: dayOf(3, 10),
     validFrom: dayOf(4, 1),
@@ -119,72 +119,73 @@ export const CHANGE_ITEMS = {
   }),
   dragonNewWithdrawn: item('a', 4, 1, {
     orsId: ORS_IDS.dragon,
-    type: 'Accreditation: new ORS',
-    status: 'WITHDRAWN',
+    type: 'Add registered ORS to accreditation',
+    status: 'Withdrawn',
     sent: dayOf(4, 6),
     validTo: dayOf(6, 15)
   }),
   berlinUpdateRefused: item('a', 5, 1, {
     orsId: ORS_IDS.berlin,
-    type: 'ORS update',
-    status: 'REFUSED',
+    type: 'Update approved ORS',
+    status: 'Refused',
     sent: dayOf(5, 12)
   }),
   rotterdamUpdateWithdrawn: item('a', 6, 1, {
     orsId: ORS_IDS.rotterdam,
-    type: 'ORS update',
-    status: 'WITHDRAWN',
+    type: 'Update approved ORS',
+    status: 'Withdrawn',
     sent: dayOf(6, 2),
     validFrom: dayOf(6, 22),
     validTo: dayOf(7, 10)
   }),
   tonnageRefused: item('a', 7, 1, {
     type: 'Tonnage band upgrade',
-    status: 'REFUSED',
+    status: 'Refused',
     sent: dayOf(6, 25)
   }),
   rotterdamUpdateQueried: item('a', 8, 1, {
     orsId: ORS_IDS.rotterdam,
-    type: 'ORS update',
-    status: 'QUERIED',
+    type: 'Update approved ORS',
+    status: 'Queried',
     sent: dayOf(7, 14)
   }),
   bharatUpdateSubmitted: item('a', 8, 2, {
     orsId: ORS_IDS.bharat,
-    type: 'ORS update',
-    status: 'SUBMITTED',
+    type: 'Update approved ORS',
+    status: 'Submitted',
     sent: dayOf(7, 14)
   }),
   berlinUpdateUpdated: item('a', 9, 1, {
     orsId: ORS_IDS.berlin,
-    type: 'ORS update',
-    status: 'UPDATED',
+    type: 'Update approved ORS',
+    status: 'Updated',
     sent: dayOf(8, 20)
   }),
   tonnageDulyMade: item('a', 10, 1, {
     type: 'Tonnage band upgrade',
-    status: 'DULY MADE',
+    status: 'Duly made',
     band: 'Up to 10,000 tonnes',
     sent: dayOf(9, 8)
   }),
   dragonNewInProgress: item('a', 11, 1, {
     orsId: ORS_IDS.dragon,
-    type: 'Accreditation: new ORS',
-    status: 'IN PROGRESS'
+    type: 'Add registered ORS to accreditation',
+    // RA-659: the list calls an In progress item Ready to submit.
+    status: 'Ready to submit'
   }),
   // Refused, as Dragon's draft is its one active item.
   dragonUpdateRefusedRegistrationOnly: item('a', 12, 1, {
     orsId: ORS_IDS.dragon,
-    type: 'ORS update',
-    status: 'REFUSED',
+    type: 'Update registered ORS',
+    status: 'Refused',
     sent: dayOf(9, 15)
   }),
   // RA-676: refused, so Berlin stays approved. Numbered after the
   // registration-only request, so the ids above don't move.
   berlinWithdrawalRefused: item('a', 13, 1, {
     orsId: ORS_IDS.berlin,
-    type: 'Accreditation: ORS withdraw',
-    status: 'REFUSED',
+    type: 'Withdraw approved ORS',
+    status: 'Refused',
     sent: dayOf(4, 20)
   })
 }
@@ -193,19 +194,19 @@ export const CHANGE_ITEMS = {
 export const REPROCESSOR_CHANGE_ITEMS = {
   tonnageGranted: item('b', 1, 1, {
     type: 'Tonnage band upgrade',
-    status: 'GRANTED',
+    status: 'Granted',
     sent: dayOf(3, 3),
     validFrom: dayOf(4, 1),
     validTo: dayOf(12, 31)
   }),
   tonnageRefused: item('b', 2, 1, {
     type: 'Tonnage band upgrade',
-    status: 'REFUSED',
+    status: 'Refused',
     sent: dayOf(5, 19)
   }),
   tonnageSubmitted: item('b', 3, 1, {
     type: 'Tonnage band upgrade',
-    status: 'SUBMITTED',
+    status: 'Submitted',
     band: 'Up to 10,000 tonnes',
     sent: dayOf(8, 4)
   })

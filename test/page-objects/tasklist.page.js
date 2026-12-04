@@ -54,12 +54,12 @@ class TaskListPage extends Page {
   }
 
   async assertAllTasksCompleted({ isExporter = false } = {}) {
-    await expect(this.PRNTagStatus).toHaveText('COMPLETED')
-    await expect(this.businessPlanStatus).toHaveText('COMPLETED')
-    await expect(this.SIPlanStatus).toHaveText('COMPLETED')
+    await expect(this.PRNTagStatus).toHaveText('Completed')
+    await expect(this.businessPlanStatus).toHaveText('Completed')
+    await expect(this.SIPlanStatus).toHaveText('Completed')
     if (isExporter) {
-      await expect(this.overseasSitesStatus).toHaveText('COMPLETED')
-      await expect(this.besStatus).toHaveText('COMPLETED')
+      await expect(this.overseasSitesStatus).toHaveText('Completed')
+      await expect(this.besStatus).toHaveText('Completed')
     }
   }
 

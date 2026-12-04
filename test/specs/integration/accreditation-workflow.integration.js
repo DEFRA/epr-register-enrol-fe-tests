@@ -338,7 +338,7 @@ describe(`Accreditation workflow ${accreditationYear} on the run's organisation 
     await expect(browser).toHaveUrl(
       expect.stringContaining('/accreditation/task-list/')
     )
-    await expect(TaskListPage.overseasSitesStatus).toHaveText('COMPLETED')
+    await expect(TaskListPage.overseasSitesStatus).toHaveText('Completed')
     // What is left: BES evidence.
     await completeOutstandingTasks({ isExporter: true, checkPage })
 
@@ -433,7 +433,7 @@ describe(`Accreditation workflow ${accreditationYear} on the run's organisation 
           application.registration,
           organisation
         )
-        expect(status).toBe('QUERIED')
+        expect(status).toBe('Queried')
         // The landing page, to come back to once the application is granted,
         // when the registration may no longer offer the hand-off link to it.
         application.landingUrl = await browser.getUrl()
@@ -442,7 +442,7 @@ describe(`Accreditation workflow ${accreditationYear} on the run's organisation 
           expect.stringContaining('/accreditation/query-task-list/')
         )
         for (const task of queriedTasks) {
-          await expect(QueryTaskListPage.taskTag(task)).toHaveText('QUERIED')
+          await expect(QueryTaskListPage.taskTag(task)).toHaveText('Queried')
         }
       }
     )
@@ -453,7 +453,7 @@ describe(`Accreditation workflow ${accreditationYear} on the run's organisation 
     await reportStep('Operator: resubmit the application', async () => {
       await resubmitApplication()
       await expect(OperatorAccreditationPage.applicationStatus).toHaveText(
-        'UPDATED'
+        'Updated'
       )
     })
   }
@@ -516,7 +516,7 @@ describe(`Accreditation workflow ${accreditationYear} on the run's organisation 
    */
   async function expectGrantedForOperator(application) {
     await reportStep(
-      `Operator: the application ${application.applicationReference} reads GRANTED`,
+      `Operator: the application ${application.applicationReference} reads Granted`,
       () => waitUntilGrantedForOperator(application)
     )
   }
@@ -536,16 +536,16 @@ describe(`Accreditation workflow ${accreditationYear} on the run's organisation 
           })
           status = await OperatorAccreditationPage.applicationStatus.getText()
         }
-        return status.includes('GRANTED')
+        return status.includes('Granted')
       },
       {
         timeout: 2 * 60 * 1000,
         interval: 10000,
-        timeoutMsg: `${application.applicationReference} did not read GRANTED for the operator`
+        timeoutMsg: `${application.applicationReference} did not read Granted for the operator`
       }
     )
     await expect(OperatorAccreditationPage.applicationStatus).toHaveText(
-      expect.stringContaining('GRANTED')
+      expect.stringContaining('Granted')
     )
   }
 

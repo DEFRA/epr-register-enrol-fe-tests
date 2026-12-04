@@ -49,12 +49,12 @@ import {
 //                about PERNs and says the ORS stays on the registration;
 //                Cancel goes back
 //   2            withdrawing A puts it in the request ("Accreditation: ORS
-//                withdraw", nothing to pay) and A shows In progress with
+//                withdraw", nothing to pay) and A shows Ready to submit with
 //                View, and no Change or Withdraw
 //   3            withdrawing B too, then taking B's withdrawal out again
 //   4 AC06       submit: no payment page, straight to the confirmation, with
 //                A's reference and the text that a regulator will assess it
-//   5 AC04       A is pending, and still reads Approved until the regulator
+//   5 AC04       A is pending, and reads only Submitted until the regulator
 //                decides; E can still be withdrawn
 //   6            case management raised one free ORS withdrawal work item
 //   7 Q9         a withdrawn ORS (B, put in the state a granted withdrawal
@@ -73,6 +73,7 @@ import {
 // at the same time as the other specs on org 50025.
 
 const IN_YEAR_CHANGE_REFERENCE = /^IYC-ORS-\d{4}-\d{5}$/
+const SUBMISSION_REFERENCE = /^SUB-\d{4}-\d{4,}$/
 
 describe('RA-676: withdraw an accredited ORS from the accreditation @monorepo', () => {
   const progress = {}
@@ -95,8 +96,8 @@ describe('RA-676: withdraw an accredited ORS from the accreditation @monorepo', 
   }
 
   async function openRequests() {
-    await browser.url(`${changeRequestPath(applicationId)}/requests`)
-    await waitForPath('/requests')
+    await browser.url(`${MANAGE_PATH}/change-application`)
+    await waitForPath('/change-application')
   }
 
   async function openWithdraw(site) {
@@ -193,20 +194,20 @@ describe('RA-676: withdraw an accredited ORS from the accreditation @monorepo', 
     requireStage(this, progress, 'confirm')
     await openWithdraw(ORS.a)
     await WithdrawOverseasSitePage.withdraw()
-    await waitForPath('/requests')
+    await waitForPath('/change-application')
 
     await expect(AccreditationRequestsPage.requestRows).toBeElementsArrayOfSize(
       1
     )
     await expect(AccreditationRequestsPage.requestType(ORS.a.orsId)).toHaveText(
-      'Accreditation: ORS withdraw'
+      'Withdraw approved ORS'
     )
     await expect(AccreditationRequestsPage.chargeInset).not.toExist()
 
     await browser.url(OVERSEAS_SITES_PATH)
     await expect(
       ManageOverseasSitesPage.siteStatusTag(ORS.a.siteId)
-    ).toHaveText('In progress')
+    ).toHaveText('Ready to submit')
     await expect(
       ManageOverseasSitesPage.viewRequestLink(ORS.a.siteId)
     ).toBeDisplayed()
@@ -216,10 +217,10 @@ describe('RA-676: withdraw an accredited ORS from the accreditation @monorepo', 
     await expect(
       ManageOverseasSitesPage.withdrawSiteLink(ORS.a.siteId)
     ).not.toExist()
-    // Still approved.
-    await expect(ManageOverseasSitesPage.orsStatusTag(ORS.a.siteId)).toHaveText(
-      'Approved'
-    )
+    // RA-659: one tag per row, so Ready to submit takes Approved's place.
+    await expect(
+      ManageOverseasSitesPage.orsStatusTag(ORS.a.siteId)
+    ).not.toExist()
     progress.a = true
   })
 
@@ -227,13 +228,13 @@ describe('RA-676: withdraw an accredited ORS from the accreditation @monorepo', 
     requireStage(this, progress, 'a')
     await openWithdraw(ORS.b)
     await WithdrawOverseasSitePage.withdraw()
-    await waitForPath('/requests')
+    await waitForPath('/change-application')
     await expect(AccreditationRequestsPage.requestRows).toBeElementsArrayOfSize(
       2
     )
 
     await AccreditationRequestsPage.removeRequest(ORS.b.orsId)
-    await waitForPath('/requests')
+    await waitForPath('/change-application')
     await expect(AccreditationRequestsPage.requestRows).toBeElementsArrayOfSize(
       1
     )
@@ -259,16 +260,14 @@ describe('RA-676: withdraw an accredited ORS from the accreditation @monorepo', 
     await waitForPath('/submitted')
 
     await expect(UpdateOverseasSitePage.submittedPanel).toHaveText(
-      expect.stringContaining('In year change application submitted')
+      expect.stringContaining('In-year change application submitted')
     )
-    await expect(
-      UpdateOverseasSitePage.submittedReferences
-    ).toBeElementsArrayOfSize(1)
+    // RA-659: the submission's one reference.
     await expect(UpdateOverseasSitePage.submittedReference).toHaveText(
-      IN_YEAR_CHANGE_REFERENCE
+      SUBMISSION_REFERENCE
     )
     await expect(UpdateOverseasSitePage.submittedNext).toHaveText(
-      "A regulator will assess your application and email you when they've made their determination."
+      'Your in-year change application will be assessed by your regulator. Your regulator will contact you to confirm their determination or to ask for more information.'
     )
 
     const { requests } = await getAccreditationChanges(
@@ -279,25 +278,26 @@ describe('RA-676: withdraw an accredited ORS from the accreditation @monorepo', 
     expect(requests).toHaveLength(1)
     const [request] = requests
     expect(request.status).toBe('Submitted')
-    expect(request.changeType).toBe(WITHDRAW)
     expect(request.charge.totalPence).toBe(0)
     expect(request.sites).toHaveLength(1)
     expect(request.sites[0].orsId).toBe(ORS.a.orsId)
+    expect(request.sites[0].changeType).toBe(WITHDRAW)
     expect(request.sites[0].caseManagementReference).toMatch(
       IN_YEAR_CHANGE_REFERENCE
     )
     progress.submitted = true
   })
 
-  it('AC04: A is pending and still Approved until the regulator decides; E can still be withdrawn', async function () {
+  it('AC04: A shows only Submitted until the regulator decides; E can still be withdrawn', async function () {
     requireStage(this, progress, 'submitted')
     await browser.url(OVERSEAS_SITES_PATH)
     await expect(
       ManageOverseasSitesPage.siteStatusTag(ORS.a.siteId)
-    ).toHaveText('Pending')
-    await expect(ManageOverseasSitesPage.orsStatusTag(ORS.a.siteId)).toHaveText(
-      'Approved'
-    )
+    ).toHaveText('Submitted')
+    // RA-659: one tag per row, so Submitted takes Approved's place.
+    await expect(
+      ManageOverseasSitesPage.orsStatusTag(ORS.a.siteId)
+    ).not.toExist()
     await expect(
       ManageOverseasSitesPage.withdrawSiteLink(ORS.a.siteId)
     ).not.toExist()
@@ -371,16 +371,16 @@ describe('RA-676: withdraw an accredited ORS from the accreditation @monorepo', 
     }
 
     await AddToAccreditationPage.continue()
-    await waitForPath('/requests')
+    await waitForPath('/change-application')
     await expect(AccreditationRequestsPage.requestType(ORS.b.orsId)).toHaveText(
-      'Accreditation: new ORS'
+      'Add registered ORS to accreditation'
     )
-    // The normal, charged add journey: £328 for the one ORS.
+    // The normal, charged add journey: £328.00 for the one ORS.
     await expect(AccreditationRequestsPage.chargeEach).toHaveText(
-      expect.stringContaining('£328')
+      expect.stringContaining('£328.00')
     )
     await expect(AccreditationRequestsPage.chargeTotal).toHaveText(
-      expect.stringContaining('£328')
+      expect.stringContaining('£328.00')
     )
   })
 

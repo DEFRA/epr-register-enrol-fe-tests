@@ -27,13 +27,9 @@ class UpdateOverseasSitePage extends Page {
   }
 
   // AC06: the confirmation after a request with nothing to pay, at
-  // .../manage-overseas-sites/{applicationId}/submitted.
+  // {managePath}/change-application/submitted (RA-659).
   get submittedPanel() {
     return $('[data-testid="submitted-panel"]')
-  }
-
-  get submittedReferences() {
-    return $$('[data-testid="submitted-reference"]')
   }
 
   get submittedReference() {

@@ -18,7 +18,7 @@ import { accreditationYear } from '../../config.js'
 // Run with `npm run test:integration`; it is excluded from every other wdio
 // config, all of which point at localhost.
 //
-// Note it changes real state: a passing run leaves one more material SUBMITTED
+// Note it changes real state: a passing run leaves one more material Submitted
 // for `accreditationYear` on the target environment, and a material cannot be
 // reused until that application is withdrawn or the seed data is refreshed.
 // findApplicableMaterial() picks a fresh one each run and fails with the list
@@ -83,11 +83,11 @@ describe(`Re-Ex reaccreditation ${accreditationYear} - integration`, () => {
 
     const material = await completeOutstandingTasks({ isExporter: true })
 
-    await expect(TaskListPage.PRNTagStatus).toHaveText('COMPLETED')
-    await expect(TaskListPage.businessPlanStatus).toHaveText('COMPLETED')
-    await expect(TaskListPage.SIPlanStatus).toHaveText('COMPLETED')
-    await expect(TaskListPage.overseasSitesStatus).toHaveText('COMPLETED')
-    await expect(TaskListPage.besStatus).toHaveText('COMPLETED')
+    await expect(TaskListPage.PRNTagStatus).toHaveText('Completed')
+    await expect(TaskListPage.businessPlanStatus).toHaveText('Completed')
+    await expect(TaskListPage.SIPlanStatus).toHaveText('Completed')
+    await expect(TaskListPage.overseasSitesStatus).toHaveText('Completed')
+    await expect(TaskListPage.besStatus).toHaveText('Completed')
 
     await TaskListPage.continueToSubmit()
 

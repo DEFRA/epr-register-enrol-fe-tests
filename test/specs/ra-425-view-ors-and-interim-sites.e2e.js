@@ -38,7 +38,7 @@ import { readSeededYear as readSeededYearFrom } from '../helpers/seeded-year.js'
  *     interim site (Saigon), which must never show
  * RA-697's seed (DevChangeRequestSeedService) also gives the accreditation
  * change requests without touching its sites, so the sites below hold; it
- * shows Dragon as "In progress" with "View change requests", which
+ * shows Dragon as "Ready to submit" with "View this application", which
  * ra-814-manage-overseas-sites-table.e2e.js asserts on. RA-814 put all four
  * ORSs in one table, which that spec covers too.
  * Nothing here writes, but every read is still scoped to these seeded site ids
@@ -112,7 +112,7 @@ describe(`RA-425: view ORSs and interim sites for an existing accreditation ${DO
       'Manage your registration and accreditation'
     )
     await expect(managePage.pageCaption).toHaveText(caption(year))
-    await expect(managePage.applicationStatusTag).toHaveText('GRANTED')
+    await expect(managePage.applicationStatusTag).toHaveText('Granted')
     await expect(managePage.accreditationNumber).toHaveText(
       accreditationNumber(year)
     )
@@ -129,9 +129,9 @@ describe(`RA-425: view ORSs and interim sites for an existing accreditation ${DO
       urlEndingWith(REEX_REGISTRATION_PATH)
     )
 
-    // RA-698: the seed's Queried ORS update means no ORS can be added, so
-    // the link to the overseas sites page is hidden; its page still opens.
-    await expect(managePage.manageOverseasSitesLink).not.toBeExisting()
+    // RA-698 AC09: the seed's Queried ORS update stops only
+    // that ORS being changed, so the link to the overseas sites page shows.
+    await expect(managePage.manageOverseasSitesLink).toBeDisplayed()
     await ManageOverseasSitesPage.open(OVERSEAS_SITES_PATH)
 
     await expect(browser).toHaveUrl(urlEndingWith(OVERSEAS_SITES_PATH))

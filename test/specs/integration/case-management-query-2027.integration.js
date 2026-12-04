@@ -167,7 +167,7 @@ describe(`Case management query and determination ${accreditationYear} - integra
     }
 
     await expect(OperatorAccreditationPage.applicationStatus).toHaveText(
-      'QUERIED'
+      'Queried'
     )
     await OperatorAccreditationPage.clickContinue()
     await expect(browser).toHaveUrl(
@@ -177,7 +177,7 @@ describe(`Case management query and determination ${accreditationYear} - integra
     // RA-698: the two queried sections are unlocked as one task, which appears
     // once, and neither has a task of its own.
     await expect(QueryTaskListPage.taskTag(COMBINED_ORS_BES_TASK)).toHaveText(
-      'QUERIED'
+      'Queried'
     )
     await expect(
       $$(`[data-testid="${COMBINED_ORS_BES_TASK}"]`)
@@ -214,21 +214,21 @@ describe(`Case management query and determination ${accreditationYear} - integra
 
     // ── Operator: the application is now Updated ────────────────────────────
     await expect(OperatorAccreditationPage.applicationStatus).toHaveText(
-      'UPDATED'
+      'Updated'
     )
 
     await OperatorAccreditationPage.clickContinue()
     await expect(browser).toHaveUrl(
       expect.stringContaining('/accreditation/task-list/')
     )
-    await expect(TaskListPage.PRNTagStatus).toHaveText('COMPLETED')
-    await expect(TaskListPage.businessPlanStatus).toHaveText('COMPLETED')
-    await expect(TaskListPage.SIPlanStatus).toHaveText('COMPLETED')
-    await expect(TaskListPage.overseasSitesStatus).toHaveText('COMPLETED')
+    await expect(TaskListPage.PRNTagStatus).toHaveText('Completed')
+    await expect(TaskListPage.businessPlanStatus).toHaveText('Completed')
+    await expect(TaskListPage.SIPlanStatus).toHaveText('Completed')
+    await expect(TaskListPage.overseasSitesStatus).toHaveText('Completed')
 
-    // BES reads NOT STARTED here on the deployed environment, even though every
+    // BES reads Not started here on the deployed environment, even though every
     // site shows "Uploaded" and case management receives the evidence — and the
-    // same application's BES task reads COMPLETED when it is submitted for the
+    // same application's BES task reads Completed when it is submitted for the
     // first time (asserted in reaccreditation-2027.integration.js). So the
     // status is lost by the query-and-resubmit cycle. Checked at the end of the
     // test rather than here, so that this known defect does not stop the
@@ -268,6 +268,6 @@ describe(`Case management query and determination ${accreditationYear} - integra
     await expect(CmWorkItemPage.decisionMetadata).toBeDisplayed()
 
     // Deferred from the operator task list above — see the comment there.
-    expect(besStatusAfterResubmission).toBe('COMPLETED')
+    expect(besStatusAfterResubmission).toBe('Completed')
   })
 })

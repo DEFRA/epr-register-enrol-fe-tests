@@ -63,7 +63,7 @@ describe('RA-102: Operator Accreditation - Full Journey (Plastic)', () => {
       { timeout: 10000, timeoutMsg: 'Did not reach task list' }
     )
 
-    // When the business plan task is already COMPLETED the link testid is not rendered.
+    // When the business plan task is already Completed the link testid is not rendered.
     // In that case extract the appId from the task list URL and navigate directly.
     if (await TaskListPage.businessPlanLink.isExisting()) {
       await TaskListPage.businessPlanLink.click()
@@ -158,11 +158,11 @@ describe('RA-102: Operator Accreditation - Full Journey (Plastic)', () => {
 
   // ── RA-496: task-list save buttons set the correct section status ─────────
 
-  it('Should accept incomplete percentages on save-and-come-later and mark the section IN PROGRESS @docker-only', async () => {
+  it('Should accept incomplete percentages on save-and-come-later and mark the section In progress @docker-only', async () => {
     await goToBusinessPlanForm()
     // Deliberately doesn't sum to 100 — save-and-come-later must skip the
     // sum-to-100 check (unlike save-and-continue, asserted above) and still
-    // succeed, with the section explicitly left IN PROGRESS rather than
+    // succeed, with the section explicitly left In progress rather than
     // whatever data completeness alone would otherwise compute.
     await BusinessPlanPage.fillPercentages([10, 0, 0, 0, 0, 0, 0])
     await BusinessPlanPage.saveAndComeLater()
@@ -170,7 +170,7 @@ describe('RA-102: Operator Accreditation - Full Journey (Plastic)', () => {
     await expect(browser).toHaveUrl(
       expect.stringContaining('/accreditation/task-list/')
     )
-    await expect(TaskListPage.businessPlanStatus).toHaveText('IN PROGRESS')
+    await expect(TaskListPage.businessPlanStatus).toHaveText('In progress')
   })
 
   // ── Business Plan Detail Page Validation ──────────────────────────────────

@@ -157,7 +157,7 @@ describe('RA-739: an add-ORS change request reaches case management @monorepo', 
     await reportStep(`Operator: add ORS ${ORS.lyon.orsId}`, async () => {
       await addSite(ORS.lyon)
       await AddToAccreditationPage.continue()
-      await waitForPath('/requests')
+      await waitForPath('/change-application')
     })
 
     await reportStep(
@@ -177,7 +177,7 @@ describe('RA-739: an add-ORS change request reaches case management @monorepo', 
         await waitForPath(`/add/${ORS.izmir.siteId}`)
 
         await AddToAccreditationPage.continue()
-        await waitForPath('/requests')
+        await waitForPath('/change-application')
         await expect(
           AccreditationRequestsPage.requestRows
         ).toBeElementsArrayOfSize(2)
@@ -190,10 +190,10 @@ describe('RA-739: an add-ORS change request reaches case management @monorepo', 
       await SubmitApplicationPage.submitApplication()
       // Only reached once case management has accepted the submission: a
       // refusal reopens the request and shows the submission error instead.
-      // A charged change asks how to pay (RA-600); bank transfer goes on to /payment.
+      // A charged change asks how to pay (RA-600); bank transfer goes on to /bank-transfer.
       await waitForPath('/pay')
       await PayPage.payByBankTransfer(PAYMENT_OPTIONS.cardOrBankTransfer)
-      await waitForPath('/payment')
+      await waitForPath('/bank-transfer')
     })
 
     const { requests } = await getAccreditationChanges(
@@ -279,7 +279,7 @@ describe('RA-739: an add-ORS change request reaches case management @monorepo', 
           state: WORK_ITEM_STATES.notStarted,
           submissionReference: `${progress.submissionReference} (${SITES.length} requests)`,
           site: `${item.siteName} (${item.orsId})`,
-          requestType: 'Request type: Add registered ORS to accreditation'
+          requestType: 'Application type: Add registered ORS to accreditation'
         })
       )
     }
@@ -413,7 +413,7 @@ describe('RA-739: an add-ORS change request reaches case management @monorepo', 
     await reportStep('Operator: the item shows the query', async () => {
       await browser.url(itemPath)
       await ChangeRequestDetailPage.pageHeading.waitForDisplayed()
-      await expect(ChangeRequestDetailPage.statusTag).toHaveText('QUERIED')
+      await expect(ChangeRequestDetailPage.statusTag).toHaveText('Queried')
       await expect(ChangeRequestDetailPage.queryNote).toHaveText(
         QUERY_RESPONSE.note
       )
@@ -448,13 +448,13 @@ describe('RA-739: an add-ORS change request reaches case management @monorepo', 
       await waitForPath(MANAGE_PATH)
       await expect(
         ManageRegistrationAccreditationPage.successBanner
-      ).toHaveText(expect.stringContaining('Request updated'))
+      ).toHaveText(expect.stringContaining('Application updated'))
     })
 
     await reportStep('Operator: the item is Updated', async () => {
       expect((await backendItem(itemId)).status).toBe('Updated')
       await browser.url(itemPath)
-      await expect(ChangeRequestDetailPage.statusTag).toHaveText('UPDATED')
+      await expect(ChangeRequestDetailPage.statusTag).toHaveText('Updated')
       expect(await ChangeRequestDetailPage.rowIdsWithActions()).toEqual([])
     })
     progress.updated = true
