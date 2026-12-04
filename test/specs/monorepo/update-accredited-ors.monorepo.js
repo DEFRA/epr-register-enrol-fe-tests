@@ -168,7 +168,7 @@ describe('RA-682: change accredited ORSs alongside adding one @monorepo', () => 
       await waitForPath(`/update/${ORS.a.siteId}`)
     })
 
-    await expect(UpdateOverseasSitePage.statusTag).toHaveText('In progress')
+    await expect(UpdateOverseasSitePage.statusTag).toHaveText('Ready to submit')
     await expect(UpdateOverseasSitePage.rowValue('site-name')).toHaveText(
       'Gdansk Recycling'
     )
@@ -353,7 +353,7 @@ describe('RA-682: change accredited ORSs alongside adding one @monorepo', () => 
     await browser.url(
       `${changeRequestPath(applicationId)}/update/${ORS.a.siteId}`
     )
-    await expect(UpdateOverseasSitePage.statusTag).toHaveText('Pending')
+    await expect(UpdateOverseasSitePage.statusTag).toHaveText('Submitted')
     await expect(UpdateOverseasSitePage.pendingInset).toBeDisplayed()
     await expect(UpdateOverseasSitePage.rowAction('site-name')).not.toExist()
   })

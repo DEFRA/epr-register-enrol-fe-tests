@@ -15,9 +15,9 @@ import { MANAGE_PATH as NO_OVERSEAS_SITES_MANAGE_PATH } from '../fixtures/no-ove
  * ORS, Status and Actions - instead of the Accredited and Registered
  * tabs. Rows are ordered by ORS ID, tagged Approved (on the accreditation,
  * green) or Registered (grey), with a "Showing {start}-{end} of {total}" line
- * above them. Approved rows keep RA-682's Change, "Pending", "In progress"
- * and View; registered rows keep RA-492's "Add to accreditation", "Pending",
- * "In progress" and "View change application". The Add buttons, Remove and a
+ * above them. Approved rows keep RA-682's Change, "Submitted", "Ready to submit"
+ * and View; registered rows keep RA-492's "Add to accreditation", "Submitted",
+ * "Ready to submit" and "View this application". The Add buttons, Remove and a
  * registered site's Change in the design are for later tickets, so must not
  * show. RA-676's Withdraw shows only on an approved ORS with no active item
  * (see monorepo/withdraw-accredited-ors.monorepo.js).
@@ -25,7 +25,7 @@ import { MANAGE_PATH as NO_OVERSEAS_SITES_MANAGE_PATH } from '../fixtures/no-ove
  * Read-only, against the backend's dev seed (see ra-425's header):
  *   - org 50018 (test/fixtures/manage-exporter-org.js): ORSs 001-003
  *     approved, each held by a submitted ORS update in RA-697's change
- *     request seed (queried, submitted and updated items), so Pending; 004
+ *     request seed (queried, submitted and updated items), so Submitted; 004
  *     Dragon registered and in the accreditation's in-progress request.
  *     RA-682's update-accredited-ors monorepo spec covers Change;
  *   - org 50022 (test/fixtures/no-overseas-sites-org.js): registered, with
@@ -102,22 +102,22 @@ describe(`RA-814: one table of overseas reprocessing sites ${DOCKER_ONLY_TAG}`, 
     it('offers each row its own actions, and none the page does not support yet', async () => {
       const page = ManageOverseasSitesPage
       // Approved rows: each is in a submitted ORS update, so RA-682 shows
-      // "Pending" and no Change or Withdraw (RA-676: only an ORS with no
+      // "Submitted" and no Change or Withdraw (RA-676: only an ORS with no
       // active item offers it). The status column still says Approved (checked
       // above).
       for (const siteId of APPROVED) {
-        await expect(page.siteStatusTag(siteId)).toHaveText('Pending')
-        await expect(page.siteActionsCell(siteId)).toHaveText('Pending')
+        await expect(page.siteStatusTag(siteId)).toHaveText('Submitted')
+        await expect(page.siteActionsCell(siteId)).toHaveText('Submitted')
         await expect(page.changeSiteLink(siteId)).not.toBeExisting()
         await expect(page.withdrawSiteLink(siteId)).not.toBeExisting()
         await expect(page.addToAccreditationButton(siteId)).not.toBeExisting()
       }
 
       // Dragon is in the accreditation's in-progress request.
-      await expect(page.siteStatusTag(ORS.dragon)).toHaveText('In progress')
+      await expect(page.siteStatusTag(ORS.dragon)).toHaveText('Ready to submit')
       // Its hidden text names the site for screen readers.
       await expect(page.viewRequestLink(ORS.dragon)).toHaveText(
-        expect.stringContaining('View change application')
+        expect.stringContaining('View this application')
       )
       await expect(page.addToAccreditationButton(ORS.dragon)).not.toBeExisting()
       // A registered site's Change is RA-683's.

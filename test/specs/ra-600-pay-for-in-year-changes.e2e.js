@@ -28,7 +28,7 @@ import {
 } from '../fixtures/payment-journeys-org.js'
 
 // RA-600: after the declaration a charged in-year change asks how to pay;
-// the operator can pay later and come back to pay through the Pending rows'
+// the operator can pay later and come back to pay through the Submitted rows'
 // link on the manage ORS page (RA-659); over the
 // card limit only bank transfer is offered; and a free change has no payment
 // step. Card payment itself goes to GOV.UK Pay, which this stack has no key
@@ -116,17 +116,17 @@ describe(`RA-600: pay for an in-year change ${DOCKER_ONLY_TAG}`, () => {
     await expect(PayPage.total).toHaveText('£656.00')
     await PayPage.expectPaymentOptions(PAYMENT_OPTIONS.cardOrBankTransfer)
 
-    // Pay later: nothing is paid, so each of the application's Pending rows
+    // Pay later: nothing is paid, so each of the application's Submitted rows
     // links to it to pay (RA-659).
     await PayPage.payLater()
     await ManageRegistrationAccreditationPage.open(MANAGE_PATH)
     await ManageRegistrationAccreditationPage.openManageOverseasSites()
     for (const siteId of siteIds) {
       await expect(ManageOverseasSitesPage.siteStatusTag(siteId)).toHaveText(
-        'Pending'
+        'Submitted'
       )
       await expect(ManageOverseasSitesPage.payRequestLink(siteId)).toHaveText(
-        expect.stringContaining('Pay for change application')
+        expect.stringContaining('Pay for this application')
       )
       await expect(
         ManageOverseasSitesPage.payRequestLink(siteId)

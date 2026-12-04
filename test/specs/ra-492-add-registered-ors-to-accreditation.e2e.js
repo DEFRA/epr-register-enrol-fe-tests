@@ -211,7 +211,7 @@ describe(`RA-492: add a registered ORS to a granted accreditation ${DOCKER_ONLY_
     await expect(
       AccreditationRequestsPage.requestType(completeSite.orsId)
     ).toHaveText('Add registered ORS to accreditation')
-    await expect(AccreditationRequestsPage.status).toHaveText('In progress')
+    await expect(AccreditationRequestsPage.status).toHaveText('Ready to submit')
     await expect(
       AccreditationRequestsPage.requestCharge(completeSite.orsId)
     ).toHaveText('£328.00')
@@ -254,7 +254,7 @@ describe(`RA-492: add a registered ORS to a granted accreditation ${DOCKER_ONLY_
     // The site already in the request is resumed, not added twice.
     await expect(
       ManageOverseasSitesPage.siteStatusTag(completeSite.siteId)
-    ).toHaveText('In progress')
+    ).toHaveText('Ready to submit')
     await expect(
       ManageOverseasSitesPage.addToAccreditationButton(completeSite.siteId)
     ).not.toExist()
@@ -492,7 +492,7 @@ describe(`RA-492: add a registered ORS to a granted accreditation ${DOCKER_ONLY_
         'Registered'
       )
       await expect(ManageOverseasSitesPage.siteStatusTag(siteId)).toHaveText(
-        'Pending'
+        'Submitted'
       )
       await expect(
         ManageOverseasSitesPage.addToAccreditationButton(siteId)

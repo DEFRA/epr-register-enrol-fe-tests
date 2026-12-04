@@ -38,7 +38,7 @@ import {
 //   2       check your answers, changing the contact email from it
 //   3       the change application lists it as "New registered ORS", charge
 //           "-", and nothing to pay
-//   4       save and come back: the manage ORS page lists it In progress, and
+//   4       save and come back: the manage ORS page lists it Ready to submit, and
 //           its View opens the change application, whose row opens its answers
 //   5       add registered C: C is charged, the new ORS still "-"
 //   6       remove the new ORS: C stays
@@ -192,7 +192,7 @@ describe(`RA-659: add a new registered ORS to the change application ${DOCKER_ON
     progress.listed = true
   })
 
-  it('save and come back: the manage ORS page lists it In progress', async function () {
+  it('save and come back: the manage ORS page lists it Ready to submit', async function () {
     requireStage(this, progress, 'listed')
     await browser.url(OVERSEAS_SITES_PATH)
     const rowId = ManageOverseasSitesPage.newSiteRowId(itemId)
@@ -203,7 +203,7 @@ describe(`RA-659: add a new registered ORS to the change application ${DOCKER_ON
     // RA-659: no ORS status until granted; the tag is in Actions.
     await expect(ManageOverseasSitesPage.orsStatusEmpty(rowId)).toHaveText('-')
     await expect(ManageOverseasSitesPage.siteActionsCell(rowId)).toHaveText(
-      expect.stringContaining('In progress')
+      expect.stringContaining('Ready to submit')
     )
     await ManageOverseasSitesPage.clickAndWaitForNextPage(
       ManageOverseasSitesPage.viewRequestLink(rowId)

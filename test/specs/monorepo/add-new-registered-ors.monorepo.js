@@ -42,7 +42,7 @@ import {
 //
 //   AC04/AC05  submit a new ORS alone: declaration, no payment page, the
 //              submitted page under its submission (SUB) reference
-//   AC06       the manage ORS page shows it Pending with its own new ORS ID,
+//   AC06       the manage ORS page shows it Submitted with its own new ORS ID,
 //              under the pending banner, and case management holds it as a
 //              "New registered ORS" work item
 //
@@ -150,7 +150,7 @@ describe('RA-659: add a new registered ORS to the change application @monorepo',
     progress.submitted = true
   })
 
-  it('AC06: shows it Pending with its new ORS ID, as a "New registered ORS" case', async function () {
+  it('AC06: shows it Submitted with its new ORS ID, as a "New registered ORS" case', async function () {
     requireStage(this, progress, 'submitted')
     await browser.url(OVERSEAS_SITES_PATH)
     const rowId = ManageOverseasSitesPage.newSiteRowId(progress.submittedItemId)
@@ -160,17 +160,17 @@ describe('RA-659: add a new registered ORS to the change application @monorepo',
     )
     await expect(ManageOverseasSitesPage.orsStatusEmpty(rowId)).toHaveText('-')
     await expect(ManageOverseasSitesPage.siteActionsCell(rowId)).toHaveText(
-      'Pending'
+      'Submitted'
     )
     await expect(ManageOverseasSitesPage.siteOrsId(rowId)).toHaveText(ORS_ID)
     const orsId = await ManageOverseasSitesPage.siteOrsId(rowId).getText()
     // AC02: its own ID, not one of the seeded ORSs'.
     expect(Object.values(ORS).map((site) => site.orsId)).not.toContain(orsId)
     // RA-492 AC09: nothing is owed or in a draft, so the pending banner shows,
-    // counting the new ORS.
+    // in the singular, for the new ORS.
     await expect(ManageOverseasSitesPage.pendingChangeBanner).toHaveText(
       expect.stringContaining(
-        'Your regulator is reviewing your application for 1 overseas reprocessing site.'
+        'Your in-year change application is being assessed by your regulator. You will not be able to apply for any other changes to this overseas reprocessing site until they make their determination.'
       )
     )
 

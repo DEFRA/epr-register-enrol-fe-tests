@@ -22,7 +22,7 @@ import AccreditationRequestsPage from 'page-objects/accreditation-requests.page'
 //
 // RA-492 adds the in-year change request to it: an "Add to accreditation"
 // button on each registered site not yet in a request, a status tag (and, for
-// the in-progress request, a "View change application" link) on each site that
+// the in-progress request, a "View this application" link) on each site that
 // is, and banners for the in-progress and submitted requests.
 class ManageOverseasSitesPage extends withInterimSiteDisclosure(Page) {
   get backLink() {
@@ -130,8 +130,8 @@ class ManageOverseasSitesPage extends withInterimSiteDisclosure(Page) {
     return $('[data-testid="pending-change-banner"]')
   }
 
-  // On a registered site: "In progress" while it is in the in-progress
-  // request, "Pending" once that request is submitted.
+  // On a registered site: "Ready to submit" while it is in the in-progress
+  // request, "Submitted" once that request is submitted.
   siteStatusTag(siteId) {
     return $(`[data-testid="site-status-tag-${siteId}"]`)
   }
@@ -148,13 +148,13 @@ class ManageOverseasSitesPage extends withInterimSiteDisclosure(Page) {
     return $('[data-testid^="add-to-accreditation-"]')
   }
 
-  // "View change application": beside the "In progress" tag on a site already
+  // "View this application": beside the "Ready to submit" tag on a site already
   // in the in-progress request, to the change application (RA-659).
   viewRequestLink(siteId) {
     return $(`[data-testid="view-request-${siteId}"]`)
   }
 
-  // RA-659: "Pay for change application": beside the "Pending" tag on a site
+  // RA-659: "Pay for this application": beside the "Submitted" tag on a site
   // whose submitted application still owes its charge, to RA-600's
   // application page.
   payRequestLink(siteId) {
@@ -187,7 +187,7 @@ class ManageOverseasSitesPage extends withInterimSiteDisclosure(Page) {
     await this.clickAndWaitForNextPage(this.withdrawSiteLink(siteId))
   }
 
-  // A site already in the draft shows "In progress" and View instead, which
+  // A site already in the draft shows "Ready to submit" and View instead, which
   // goes to the change application, where its own View opens its details page.
   async changeSite(siteId) {
     const change = this.changeSiteLink(siteId)
