@@ -179,7 +179,7 @@ describe('RA-357: Start a new application after withdrawing one @docker-only', (
 
     // ── The withdrawn landing view ─────────────────────────────────────────
     await expect(OperatorAccreditationPage.applicationStatus).toHaveText(
-      expect.stringContaining('WITHDRAWN')
+      expect.stringContaining('Withdrawn')
     )
     // The withdrawn-view controls below (continue/withdraw hidden, start-new
     // shown) all come from the same server render as the status tag above,
@@ -219,7 +219,7 @@ describe('RA-357: Start a new application after withdrawing one @docker-only', (
     await browser.url(landingUrl())
     await browser.url(landingUrl())
     await expect(OperatorAccreditationPage.applicationStatus).toHaveText(
-      expect.stringContaining('WITHDRAWN')
+      expect.stringContaining('Withdrawn')
     )
     const afterReloads = await applicationsForYear()
     expect(afterReloads).toHaveLength(1)
@@ -255,7 +255,7 @@ describe('RA-357: Start a new application after withdrawing one @docker-only', (
     await expect(OperatorAccreditationPage.applicationPeriod).toHaveText(year)
     const restartedStatus =
       await OperatorAccreditationPage.applicationStatus.getText()
-    expect(restartedStatus).not.toContain('WITHDRAWN')
+    expect(restartedStatus).not.toContain('Withdrawn')
     await expect(OperatorAccreditationPage.firstContinueLink).toBeDisplayed()
 
     // ── The withdrawn record survives, and the new one is a different one ──

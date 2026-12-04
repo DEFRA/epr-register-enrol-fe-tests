@@ -18,7 +18,7 @@ import { disposableYear } from '../helpers/disposable-year.js'
 
 // RA-583: a Case Management query raised against BOTH the overseas
 // reprocessing sites (ORS) and broadly-equivalent-standards (BES) sections
-// used to leave the BES task showing IN PROGRESS/NOT STARTED after resubmit,
+// used to leave the BES task showing In progress/Not started after resubmit,
 // even though the operator had re-confirmed BES evidence — the backend's
 // ComputeCurrentStatus hardcoded BesEvidence to NotStarted rather than
 // checking the real evidence state (see epr-register-enrol-backend#188).
@@ -87,7 +87,7 @@ describe('RA-583: BES status after an ORS+BES query resubmission @docker-only', 
     // RA-698: queried together, they are one task.
     await expect(
       QueryTaskListPage.taskTag('task-overseas-sites-bes-evidence')
-    ).toHaveText('QUERIED')
+    ).toHaveText('Queried')
     await expect(QueryTaskListPage.taskTag('task-bes-evidence')).not.toExist()
 
     // Operator fixes ORS — re-confirms the same accredited sites.
@@ -130,8 +130,8 @@ describe('RA-583: BES status after an ORS+BES query resubmission @docker-only', 
     // RA-583 regression: the task list must show BES as Completed, not
     // NotStarted/InProgress, once the resubmit's status recompute has run.
     await TaskListPage.open(applicationId)
-    await expect(TaskListPage.besStatus).toHaveText('COMPLETED')
-    await expect(TaskListPage.overseasSitesStatus).toHaveText('COMPLETED')
+    await expect(TaskListPage.besStatus).toHaveText('Completed')
+    await expect(TaskListPage.overseasSitesStatus).toHaveText('Completed')
 
     const resubmittedApplication = await getApplication(
       organisationId,

@@ -12,6 +12,7 @@ import AddInterimSiteSiteNamePage from 'page-objects/add-interim-site-site-name.
 import AddInterimSiteSiteLocationPage from 'page-objects/add-interim-site-site-location.page'
 import AddInterimSiteSiteContactPage from 'page-objects/add-interim-site-site-contact.page'
 import SubmitApplicationPage from 'page-objects/submit-application.page'
+import AccreditationRequestsPage from 'page-objects/accreditation-requests.page'
 import { patchQueriedItem } from '../helpers/case-management.js'
 import {
   DOCKER_ONLY_TAG,
@@ -51,14 +52,13 @@ import { seededRegistrationYear } from '../fixtures/year-suffix.js'
  *   - the BES evidence page takes new files only: it lists the files the item
  *     held when it was queried read-only and lets only a file added in response
  *     be removed;
- *   - while the query is open no ORS can be added or managed: the manage page
- *     has no link to the overseas sites page, and the add-to-accreditation
- *     routes go back to the manage page. The link returns once the item is
- *     answered;
+ *   - while the query is open only the queried ORS is held (by the
+ *     one-active-change rule): the manage page still links to the overseas
+ *     sites page, Add a new ORS shows there, and the change application opens;
  *   - the backend refuses a locked field with a 422 (the UI offers no way to
  *     send one, so the API is called directly);
  *   - the declaration (full name and job title) sends the response; the manage
- *     page says "Request updated" and the item becomes Updated, with no Change
+ *     page says "Application updated" and the item becomes Updated, with no Change
  *     links and no way back into the response pages.
  *
  * Answering is one-way, and RA-697's and RA-425's read-only specs expect the
@@ -190,13 +190,13 @@ describe(`RA-698: answer a regulator's query on an in-year change request ${DOCK
 
   it("shows the queried item with the regulator's note and Change links on only the open fields", async () => {
     await ChangeRequestsPage.open(LIST_PATH)
-    await expect(ChangeRequestsPage.status(itemId)).toHaveText('QUERIED')
+    await expect(ChangeRequestsPage.status(itemId)).toHaveText('Queried')
     await ChangeRequestsPage.openItem(itemId)
     await expectStillOn(itemUrlPath)
 
     const detail = ChangeRequestDetailPage
     await expect(detail.pageHeading).toHaveText(SEEDED_NAME)
-    await expect(detail.statusTag).toHaveText('QUERIED')
+    await expect(detail.statusTag).toHaveText('Queried')
     await expect(detail.queryRaisedBanner).toHaveText(
       expect.stringContaining(
         'A query has been raised on this application for change.'
@@ -248,28 +248,32 @@ describe(`RA-698: answer a regulator's query on an in-year change request ${DOCK
     await expect(detail.cancelLink).toBeDisplayed()
   })
 
-  it('hides Add ORS and Manage ORS while the query is open', async () => {
+  // RA-698 AC05, AC09: an open query stops the queried ORS being
+  // changed, not managing ORSs: the manage page still links to the overseas
+  // sites page, Add a new ORS still shows there, and the change application
+  // opens.
+  it('still links to Manage ORS, with Add a new ORS and the change application, while the query is open', async () => {
     await ManageRegistrationAccreditationPage.open(MANAGE_PATH)
     await ManageRegistrationAccreditationPage.pageHeading.waitForDisplayed()
-    // The card stays; its link to the overseas sites page goes.
     await expect(
       ManageRegistrationAccreditationPage.manageOverseasSitesCard
     ).toBeDisplayed()
     await expect(
       ManageRegistrationAccreditationPage.manageOverseasSitesLink
-    ).not.toBeExisting()
+    ).toBeDisplayed()
 
-    // The add-to-accreditation pages send the operator back to the manage
-    // page (the seeded ORSs on this page have no addable one, so its buttons
-    // say nothing about the query). They read the accreditation from the
-    // session, which the overseas sites page puts there; without it the page
-    // sends the operator to Re/Ex, which this environment cannot reach.
+    // The old requests page reads the accreditation from the session, which
+    // the overseas sites page puts there; without it the page sends the
+    // operator to Re/Ex, which this environment cannot reach. It now moves on
+    // to the change application rather than back to the manage page.
     await ManageOverseasSitesPage.open(`${MANAGE_PATH}/overseas-sites`)
     await ManageOverseasSitesPage.pageHeading.waitForDisplayed()
+    await expect(ManageOverseasSitesPage.addNewSiteButton).toBeDisplayed()
     await ManageOverseasSitesPage.open(
       `/accreditation/manage-overseas-sites/${applicationId}/requests`
     )
-    await waitForPath(MANAGE_PATH)
+    await waitForPath(`${MANAGE_PATH}/change-application`)
+    await expect(AccreditationRequestsPage.pageHeading).toBeDisplayed()
   })
 
   it('cancels a change without saving it', async () => {
@@ -597,22 +601,22 @@ describe(`RA-698: answer a regulator's query on an in-year change request ${DOCK
     await SubmitApplicationPage.submitApplication()
     await waitForPath(MANAGE_PATH)
 
-    // The manage page says so, and the overseas sites link is back: nothing is
+    // The manage page says so, with its overseas sites link: nothing is
     // queried any more.
     const managePage = ManageRegistrationAccreditationPage
     await expect(managePage.successBanner).toHaveText(
-      expect.stringContaining('Request updated')
+      expect.stringContaining('Application updated')
     )
     await expect(managePage.manageOverseasSitesLink).toBeDisplayed()
   })
 
   it('shows the item as Updated, with no way to change it', async () => {
     await ChangeRequestsPage.open(LIST_PATH)
-    await expect(ChangeRequestsPage.status(itemId)).toHaveText('UPDATED')
+    await expect(ChangeRequestsPage.status(itemId)).toHaveText('Updated')
     await ChangeRequestsPage.openItem(itemId)
 
     const detail = ChangeRequestDetailPage
-    await expect(detail.statusTag).toHaveText('UPDATED')
+    await expect(detail.statusTag).toHaveText('Updated')
     await expect(detail.queryRaisedBanner).not.toBeExisting()
     // What the operator answered is what the page shows now.
     await expect(detail.rowValue('site-name')).toHaveText(CHANGED.siteName)

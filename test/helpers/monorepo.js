@@ -113,7 +113,7 @@ async function mongosh(script) {
 /**
  * Deletes every accreditation application the organisation has for the
  * registration, and the case management work items raised for it, so the
- * journey starts from NOT STARTED. Visiting the accreditation page afterwards
+ * journey starts from Not started. Visiting the accreditation page afterwards
  * creates a fresh application.
  *
  * @param {{ organisationId: string, registrationId: string }} org
@@ -165,11 +165,14 @@ export const ADD_OVERSEAS_SITE_TYPE_ID = 'add-overseas-site'
 // RA-682: ORS changes are add-ORS or ORS update work items. RA-782: a request
 // holding both is sent as one submission, under the request's own id.
 export const UPDATE_OVERSEAS_SITE_TYPE_ID = 'update-overseas-site'
+// RA-659: a brand-new ORS added to a registration ("New registered ORS").
+export const ADD_NEW_OVERSEAS_SITE_TYPE_ID = 'add-new-overseas-site'
 // RA-676: withdrawing an accredited ORS from the accreditation.
 export const WITHDRAW_OVERSEAS_SITE_TYPE_ID = 'withdraw-overseas-site'
 const ORS_CHANGE_TYPE_IDS = [
   ADD_OVERSEAS_SITE_TYPE_ID,
   UPDATE_OVERSEAS_SITE_TYPE_ID,
+  ADD_NEW_OVERSEAS_SITE_TYPE_ID,
   WITHDRAW_OVERSEAS_SITE_TYPE_ID
 ]
 

@@ -116,7 +116,7 @@ export async function findApplicableMaterial({ isExporter }) {
   throw new Error(
     `No ${isExporter ? 'exporter' : 'reprocessor'} material is available to ` +
       `reapply for ${accreditationYear} — every accredited material has ` +
-      `already been taken past NOT STARTED / IN PROGRESS on this ` +
+      `already been taken past Not started / In progress on this ` +
       `environment:\n  ${skipped.join('\n  ')}`
   )
 }
@@ -179,10 +179,10 @@ async function outstandingTask(link) {
 
 /**
  * Completes every outstanding task on the task list, leaving the browser back
- * on the task list with everything COMPLETED and ready to submit.
+ * on the task list with everything Completed and ready to submit.
  *
  * Each task is skipped when its task-list link is absent, which is how a
- * COMPLETED task renders. That matters here because a run against a shared
+ * Completed task renders. That matters here because a run against a shared
  * environment can legitimately pick up an application an earlier, interrupted
  * run left part-finished.
  *

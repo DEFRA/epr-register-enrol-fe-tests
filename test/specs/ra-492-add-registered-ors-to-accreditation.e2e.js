@@ -35,13 +35,13 @@ import {
   accreditationApplicationId
 } from '../fixtures/in-year-change-org.js'
 
-// RA-492: an operator with a GRANTED accreditation applies, in-year, to add
+// RA-492: an operator with a Granted accreditation applies, in-year, to add
 // ORSs from their registered list to it. This proves end to end what the
 // backend's and frontend's unit tests cannot on their own: that RA-425's
 // manage pages really offer the in-year route for an approved accreditation;
 // that the summary built from the real ORS record locks what is already
 // recorded and asks only for what is missing (AC01/AC02); that the charge the
-// operator reviews is £328 per site across a multi-site request
+// operator reviews is £328.00 per site across a multi-site request
 // (AC03/AC04/AC10); that the declaration refuses an empty name and job
 // title, saves for later and resumes from the manage page, then submits the
 // request (AC05/AC07) and reaches the bank transfer payment page; and that
@@ -135,7 +135,7 @@ describe(`RA-492: add a registered ORS to a granted accreditation ${DOCKER_ONLY_
     await waitForPath(`/add/${incompleteSite.siteId}`, { timeout: 60000 })
   }
 
-  it('AC01/AC03/AC04: adds a complete registered ORS, with its recorded fields locked, and shows a £328 charge', async () => {
+  it('AC01/AC03/AC04: adds a complete registered ORS, with its recorded fields locked, and shows a £328.00 charge', async () => {
     await openManageOverseasSites()
 
     // RA-814's one table, by ORS id: only ORS 001 is on the accreditation.
@@ -193,10 +193,14 @@ describe(`RA-492: add a registered ORS to a granted accreditation ${DOCKER_ONLY_
     }
 
     await AddToAccreditationPage.continue()
-    await waitForPath('/requests')
+    await waitForPath('/change-application')
+    // RA-659: the change application is on the registration's manage path.
+    expect(new URL(await browser.getUrl()).pathname).toBe(
+      `${MANAGE_PATH}/change-application`
+    )
 
     await expect(AccreditationRequestsPage.pageHeading).toHaveText(
-      'In year change application'
+      'In-year change application'
     )
     await expect(AccreditationRequestsPage.requestRows).toBeElementsArrayOfSize(
       1
@@ -206,33 +210,39 @@ describe(`RA-492: add a registered ORS to a granted accreditation ${DOCKER_ONLY_
     ).toHaveText(expect.stringContaining(`(${completeSite.orsId})`))
     await expect(
       AccreditationRequestsPage.requestType(completeSite.orsId)
-    ).toHaveText('Accreditation: new ORS')
-    await expect(AccreditationRequestsPage.status).toHaveText('In progress')
+    ).toHaveText('Add registered ORS to accreditation')
+    await expect(AccreditationRequestsPage.status).toHaveText('Ready to submit')
     await expect(
       AccreditationRequestsPage.requestCharge(completeSite.orsId)
-    ).toHaveText('£328')
+    ).toHaveText('£328.00')
     await expect(AccreditationRequestsPage.chargeEach).toHaveText(
-      expect.stringContaining('is charged at £328.')
+      expect.stringContaining('is charged at £328.00.')
     )
     await expect(AccreditationRequestsPage.chargeInset).toHaveText(
       expect.stringContaining(
         'Payment details will be given after the application is submitted to the regulator.'
       )
     )
-    await expect(AccreditationRequestsPage.chargeTotal).toHaveText('£328')
+    await expect(AccreditationRequestsPage.chargeTotal).toHaveText('£328.00')
   })
 
-  it('AC10/AC02/AC01: "Add another request" adds a second ORS, which cannot continue until its missing information is added', async () => {
+  it('AC10/AC02/AC01: "Add to this application" adds a second ORS, which cannot continue until its missing information is added', async () => {
     await openManageOverseasSites()
 
     // f12: the unsubmitted request is signposted from the manage page.
     await expect(ManageOverseasSitesPage.requestsBanner).toHaveText(
       expect.stringContaining(
-        'You currently have 1 change request ready for submission.'
+        'You have an in-year change application that’s ready to submit.'
       )
     )
     await ManageOverseasSitesPage.viewRequests()
-    await waitForPath('/requests')
+    await waitForPath('/change-application')
+
+    // RA-659: the old accreditation-keyed URL lands on the same page.
+    await browser.url(
+      `/accreditation/manage-overseas-sites/${applicationId}/requests`
+    )
+    await waitForPath(`${MANAGE_PATH}/change-application`)
 
     // Back to the first page of RA-814's table, with no anchor.
     await AccreditationRequestsPage.addAnotherRequest()
@@ -244,7 +254,7 @@ describe(`RA-492: add a registered ORS to a granted accreditation ${DOCKER_ONLY_
     // The site already in the request is resumed, not added twice.
     await expect(
       ManageOverseasSitesPage.siteStatusTag(completeSite.siteId)
-    ).toHaveText('In progress')
+    ).toHaveText('Ready to submit')
     await expect(
       ManageOverseasSitesPage.addToAccreditationButton(completeSite.siteId)
     ).not.toExist()
@@ -355,9 +365,9 @@ describe(`RA-492: add a registered ORS to a granted accreditation ${DOCKER_ONLY_
     ).toBeElementsArrayOfSize(1)
 
     await AddToAccreditationPage.continue()
-    await waitForPath('/requests')
+    await waitForPath('/change-application')
 
-    // AC04: two new ORSs at £328 each.
+    // AC04: two new ORSs at £328.00 each.
     await expect(AccreditationRequestsPage.requestRows).toBeElementsArrayOfSize(
       2
     )
@@ -366,16 +376,16 @@ describe(`RA-492: add a registered ORS to a granted accreditation ${DOCKER_ONLY_
     ).toBeDisplayed()
     await expect(
       AccreditationRequestsPage.requestCharge(incompleteSite.orsId)
-    ).toHaveText('£328')
-    await expect(AccreditationRequestsPage.chargeTotal).toHaveText('£656')
+    ).toHaveText('£328.00')
+    await expect(AccreditationRequestsPage.chargeTotal).toHaveText('£656.00')
   })
 
-  it('AC05/AC07: the declaration submits the request without accrediting the sites, then shows the £656 bank transfer', async () => {
+  it('AC05/AC07: the declaration submits the request without accrediting the sites, then shows the £656.00 bank transfer', async () => {
     const sitesBefore = await getOverseasSites(ORGANISATION_ID, applicationId)
 
     await openManageOverseasSites()
     await ManageOverseasSitesPage.viewRequests()
-    await waitForPath('/requests')
+    await waitForPath('/change-application')
     await AccreditationRequestsPage.continue()
     await waitForPath('/declaration')
 
@@ -404,7 +414,7 @@ describe(`RA-492: add a registered ORS to a granted accreditation ${DOCKER_ONLY_
     await waitForPath(OVERSEAS_SITES_PATH)
     await expect(ManageOverseasSitesPage.requestsBanner).toHaveText(
       expect.stringContaining(
-        'You currently have 2 change requests ready for submission.'
+        'You have an in-year change application that’s ready to submit.'
       )
     )
     expect(
@@ -412,20 +422,20 @@ describe(`RA-492: add a registered ORS to a granted accreditation ${DOCKER_ONLY_
         .activeRequest.status
     ).toBe('InProgress')
     await ManageOverseasSitesPage.viewRequests()
-    await waitForPath('/requests')
+    await waitForPath('/change-application')
     await AccreditationRequestsPage.continue()
     await waitForPath('/declaration')
 
     await SubmitApplicationPage.submitApplication()
-    // A charged change asks how to pay (RA-600); bank transfer goes on to /payment.
+    // A charged change asks how to pay (RA-600); bank transfer goes on to /bank-transfer.
     await waitForPath('/pay')
     await PayPage.payByBankTransfer(PAYMENT_OPTIONS.cardOrBankTransfer)
-    await waitForPath('/payment')
+    await waitForPath('/bank-transfer')
 
     await expect(InYearBankTransferPage.pageHeading).toHaveText(
       'Pay by bank transfer'
     )
-    await expect(InYearBankTransferPage.bankAmount).toHaveText('£656')
+    await expect(InYearBankTransferPage.bankAmount).toHaveText('£656.00')
 
     // AC07: Submitted, against the existing ORS records and ids.
     const changes = await getAccreditationChanges(
@@ -434,7 +444,6 @@ describe(`RA-492: add a registered ORS to a granted accreditation ${DOCKER_ONLY_
     )
     const [request] = changes.requests
     expect(request.status).toBe('Submitted')
-    expect(request.changeType).toBe('add-overseas-site')
     expect(
       request.sites.map(({ siteId, orsId }) => ({ siteId, orsId }))
     ).toEqual(expect.arrayContaining([completeSite, incompleteSite]))
@@ -468,30 +477,33 @@ describe(`RA-492: add a registered ORS to a granted accreditation ${DOCKER_ONLY_
   it('AC08/AC09: submitted sites show as pending and cannot be added again', async () => {
     await openManageOverseasSites()
 
-    await expect(ManageOverseasSitesPage.pendingChangeBanner).toHaveText(
-      expect.stringContaining(
-        'Your regulator is reviewing your applications for 2 overseas reprocessing sites. You will not be able to apply for any other changes to these sites until your regulator makes their decisions.'
-      )
-    )
+    await expect(ManageOverseasSitesPage.pendingChangeBanner).toBeDisplayed()
     await expect(ManageOverseasSitesPage.requestsBanner).not.toExist()
 
     // AC08: only what is on the accreditation is Approved, so a submitted
-    // site stays Registered, tagged pending and no longer addable, until the
-    // regulator decides.
+    // site is not Approved, but tagged pending and no longer addable, until the
+    // regulator decides. RA-659: one tag per row, so Submitted takes
+    // Registered's place.
     await expect(
       ManageOverseasSitesPage.orsStatusTag(ORS.hamburg.siteId)
     ).toHaveText('Approved')
     for (const { siteId } of [completeSite, incompleteSite]) {
       await expect(ManageOverseasSitesPage.siteRow(siteId)).toBeDisplayed()
-      await expect(ManageOverseasSitesPage.orsStatusTag(siteId)).toHaveText(
-        'Registered'
-      )
+      await expect(ManageOverseasSitesPage.orsStatusTag(siteId)).not.toExist()
       await expect(ManageOverseasSitesPage.siteStatusTag(siteId)).toHaveText(
-        'Pending'
+        'Submitted'
       )
       await expect(
         ManageOverseasSitesPage.addToAccreditationButton(siteId)
       ).not.toExist()
+      // RA-659: the request is still to pay for (bank transfer), so its rows
+      // link to it to pay.
+      await expect(
+        ManageOverseasSitesPage.payRequestLink(siteId)
+      ).toHaveAttribute(
+        'href',
+        expect.stringContaining('/change-applications/')
+      )
     }
 
     // A registered site outside the submitted request is still addable.

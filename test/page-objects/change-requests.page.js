@@ -90,6 +90,10 @@ class ChangeRequestsPage extends Page {
     return $(`[data-testid="${ROW_TEST_ID_PREFIX}${itemId}"]`)
   }
 
+  orsId(itemId) {
+    return $(`[data-testid="change-request-orsid-${itemId}"]`)
+  }
+
   siteName(itemId) {
     return $(`[data-testid="change-request-site-name-${itemId}"]`)
   }

@@ -1,9 +1,10 @@
 import { Page } from 'page-objects/page'
 import { withInterimSiteDisclosure } from 'page-objects/interim-site-disclosure.mixin'
+import AccreditationRequestsPage from 'page-objects/accreditation-requests.page'
 
 // RA-425: the "Manage overseas reprocessing sites" page for an exporter's
 // current accreditation (or, since RA-697, its registration only). RA-814:
-// one table of every ORS - Site name, Status and Actions - ordered by ORS ID,
+// one table of every ORS - ORS, Status and Actions - ordered by ORS ID,
 // ten to a page. Each row is tagged Approved (on the accreditation) or
 // Registered, and carries the shared, read-only "Interim sites (n)"
 // disclosure when the ORS has interim sites.
@@ -21,7 +22,7 @@ import { withInterimSiteDisclosure } from 'page-objects/interim-site-disclosure.
 //
 // RA-492 adds the in-year change request to it: an "Add to accreditation"
 // button on each registered site not yet in a request, a status tag (and, for
-// the in-progress request, a "View change requests" link) on each site that
+// the in-progress request, a "View this application" link) on each site that
 // is, and banners for the in-progress and submitted requests.
 class ManageOverseasSitesPage extends withInterimSiteDisclosure(Page) {
   get backLink() {
@@ -89,9 +90,23 @@ class ManageOverseasSitesPage extends withInterimSiteDisclosure(Page) {
     return $(`[data-testid="site-address-${siteId}"]`)
   }
 
-  // "Approved" (green) or "Registered" (grey).
+  // "Approved" (green) or "Registered" (grey). RA-659: shown only when the
+  // ORS has no change tag (siteStatusTag).
   orsStatusTag(siteId) {
     return $(`[data-testid="ors-status-tag-${siteId}"]`)
+  }
+
+  // "-", shown only when the Status cell has no tag at all. A new ORS is
+  // neither Approved nor Registered until granted, so its Status holds only
+  // its Ready to submit or Submitted tag.
+  orsStatusEmpty(siteId) {
+    return $(`[data-testid="ors-status-empty-${siteId}"]`)
+  }
+
+  // RA-659: one tag, its change's (siteStatusTag) or else the ORS's own
+  // (orsStatusTag), or "-" (orsStatusEmpty).
+  siteStatusCell(siteId) {
+    return $(`[data-testid="site-status-${siteId}"]`)
   }
 
   siteActionsCell(siteId) {
@@ -124,8 +139,8 @@ class ManageOverseasSitesPage extends withInterimSiteDisclosure(Page) {
     return $('[data-testid="pending-change-banner"]')
   }
 
-  // On a registered site: "In progress" while it is in the in-progress
-  // request, "Pending" once that request is submitted.
+  // In the Status cell: "Ready to submit" while the ORS is in the in-progress
+  // request, "Submitted" once that request is submitted.
   siteStatusTag(siteId) {
     return $(`[data-testid="site-status-tag-${siteId}"]`)
   }
@@ -142,10 +157,28 @@ class ManageOverseasSitesPage extends withInterimSiteDisclosure(Page) {
     return $('[data-testid^="add-to-accreditation-"]')
   }
 
-  // "View change requests": beside the "In progress" tag on a registered site
-  // already in the in-progress request, in place of the add button.
+  // "View this application": beside the "Ready to submit" tag on a site already
+  // in the in-progress request, to the change application (RA-659).
   viewRequestLink(siteId) {
     return $(`[data-testid="view-request-${siteId}"]`)
+  }
+
+  // RA-659: "Pay for this application": beside the "Submitted" tag on a site
+  // whose submitted application still owes its charge, to RA-600's
+  // application page.
+  payRequestLink(siteId) {
+    return $(`[data-testid="pay-request-${siteId}"]`)
+  }
+
+  // RA-659: "Add a new overseas reprocessing site", above the table.
+  get addNewSiteButton() {
+    return $('[data-testid="add-new-site-top"]')
+  }
+
+  // RA-659: a new ORS's row is keyed by its change request item, as it has no
+  // site id (nor an ORS ID until it is submitted).
+  newSiteRowId(itemId) {
+    return `new-${itemId}`
   }
 
   // RA-682: an approved ORS's Change link, to its details page.
@@ -163,8 +196,8 @@ class ManageOverseasSitesPage extends withInterimSiteDisclosure(Page) {
     await this.clickAndWaitForNextPage(this.withdrawSiteLink(siteId))
   }
 
-  // A site already in the draft shows "In progress" and View instead; both
-  // open its details page.
+  // A site already in the draft shows "Ready to submit" and View instead, which
+  // goes to the change application, where its own View opens its details page.
   async changeSite(siteId) {
     const change = this.changeSiteLink(siteId)
     const view = $(`[data-testid="view-request-${siteId}"]`)
@@ -172,8 +205,14 @@ class ManageOverseasSitesPage extends withInterimSiteDisclosure(Page) {
       async () => (await change.isExisting()) || (await view.isExisting()),
       { timeoutMsg: `Approved site ${siteId} has neither Change nor View` }
     )
-    await this.clickAndWaitForNextPage(
-      (await change.isExisting()) ? change : view
+    if (await change.isExisting()) {
+      await this.clickAndWaitForNextPage(change)
+      return
+    }
+    const orsId = (await this.siteOrsId(siteId).getText()).trim()
+    await this.clickAndWaitForNextPage(view)
+    await AccreditationRequestsPage.clickAndWaitForNextPage(
+      AccreditationRequestsPage.requestViewLink(orsId)
     )
   }
 

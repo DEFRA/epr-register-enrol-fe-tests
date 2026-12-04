@@ -65,7 +65,7 @@ const orsUpdate = (request, orsId, status, fields) => {
     siteAddress: ors.address,
     // The detail page shows the whole address, town included.
     detailAddress: ors.detailAddress ?? ors.address,
-    type: 'ORS update',
+    type: 'Update registered ORS',
     status,
     ...fields
   }
@@ -73,13 +73,13 @@ const orsUpdate = (request, orsId, status, fields) => {
 
 // In the order the list shows them: most urgent status first.
 export const CHANGE_ITEMS = [
-  orsUpdate(4, '002', 'QUERIED', { sent: dayOf(6, 18) }),
-  orsUpdate(5, '001', 'SUBMITTED', { sent: dayOf(8, 25) }),
-  orsUpdate(3, '003', 'DULY MADE', { sent: dayOf(5, 6) }),
-  orsUpdate(2, '004', 'GRANTED', {
+  orsUpdate(4, '002', 'Queried', { sent: dayOf(6, 18) }),
+  orsUpdate(5, '001', 'Submitted', { sent: dayOf(8, 25) }),
+  orsUpdate(3, '003', 'Duly made', { sent: dayOf(5, 6) }),
+  orsUpdate(2, '004', 'Granted', {
     sent: dayOf(3, 15),
     validFrom: dayOf(4, 20),
     validTo: dayOf(12, 31)
   }),
-  orsUpdate(1, '001', 'REFUSED', { sent: dayOf(2, 10) })
+  orsUpdate(1, '001', 'Refused', { sent: dayOf(2, 10) })
 ]

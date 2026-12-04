@@ -139,7 +139,7 @@ describe(`Exporter accreditation ${accreditationYear} with overseas sites - test
     await expect(browser).toHaveUrl(
       expect.stringContaining('/accreditation/task-list/')
     )
-    await expect(TaskListPage.overseasSitesStatus).toHaveText('COMPLETED')
+    await expect(TaskListPage.overseasSitesStatus).toHaveText('Completed')
 
     // Required for every site outside the EU and OECD: the seeded ones in
     // India, and the new one.

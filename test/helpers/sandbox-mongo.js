@@ -248,6 +248,25 @@ export async function resetQueriedChangeItem({ requestId, siteId, queryNote }) {
   `)
 }
 
+/**
+ * RA-659: deletes every in-year change request the organisation has, so a
+ * spec that leaves its change application in progress starts afresh on a
+ * re-run. The sandbox runs no case management, so there is nothing else to
+ * clear. Only for an organisation no other spec in the sandbox drives.
+ *
+ * @param {string} organisationId
+ * @returns {Promise<{ changeRequests: number }>} how many were deleted
+ */
+export async function clearSandboxChangeRequests(organisationId) {
+  if (!/^\d+$/.test(organisationId)) {
+    throw new Error(`${organisationId} is not an organisation id`)
+  }
+  const filter = JSON.stringify({ organisationId })
+  return sandboxMongosh(
+    `print(JSON.stringify({ changeRequests: db.getSiblingDB('${OPERATOR_DATABASE}').accreditationChangeRequests.deleteMany(${filter}).deletedCount }))`
+  )
+}
+
 const APPLICATIONS = `db.getSiblingDB('${OPERATOR_DATABASE}').accreditationApplications`
 const GUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 

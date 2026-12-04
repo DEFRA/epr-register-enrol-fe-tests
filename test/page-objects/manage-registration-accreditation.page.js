@@ -42,19 +42,13 @@ class ManageRegistrationAccreditationPage extends Page {
     return $('[data-testid="manage-overseas-sites-link"]')
   }
 
-  // RA-698: "Request updated", shown once after the operator answers a query.
+  // RA-698: "Application updated", shown once after the operator answers a query.
   get successBanner() {
     return $('[data-testid="success-banner"]')
   }
 
   get backLink() {
     return $('[data-testid="back-link"]')
-  }
-
-  // RA-600 (RA-777 AC01): "You still need to pay", while an in-year change
-  // application owes a charge. The table below is the way back to it.
-  get outstandingPaymentBanner() {
-    return $('[data-testid="outstanding-payment-banner"]')
   }
 
   // RA-765: the "Important" notification banner offering the accreditation
@@ -85,9 +79,8 @@ class ManageRegistrationAccreditationPage extends Page {
     await this.clickAndWaitForNextPage(this.applyBannerLink)
   }
 
-  // RA-697, RA-600 (Figma: Returning to pay later): the "In year change
-  // applications" section, one row per application with active items, keyed
-  // by its request id.
+  // RA-697: the "In-year change applications" section, one row per kind of
+  // change with active items (RA-659).
   get changeRequestsHeading() {
     return $('[data-testid="change-requests-heading"]')
   }
@@ -96,34 +89,17 @@ class ManageRegistrationAccreditationPage extends Page {
     return $('[data-testid="change-requests-summary-table"]')
   }
 
-  changeRequestsSummaryRow(requestId) {
-    return $(
-      `[data-testid="change-requests-summary-row"][data-request-id="${requestId}"]`
-    )
+  // RA-659: the row's label for its kind, e.g. "Update approved ORS".
+  changeRequestsSummaryType(changeType) {
+    return $(`[data-testid="change-requests-summary-type-${changeType}"]`)
   }
 
-  changeRequestsSummaryType(requestId) {
-    return this.changeRequestsSummaryRow(requestId).$(
-      '[data-testid="change-requests-summary-type"]'
-    )
+  changeRequestsSummaryStatus(changeType) {
+    return $(`[data-testid="change-requests-summary-status-${changeType}"]`)
   }
 
-  changeRequestsSummaryCharge(requestId) {
-    return this.changeRequestsSummaryRow(requestId).$(
-      '[data-testid="change-requests-summary-charge"]'
-    )
-  }
-
-  changeRequestsSummaryStatus(requestId) {
-    return this.changeRequestsSummaryRow(requestId).$(
-      '[data-testid="change-requests-summary-status"]'
-    )
-  }
-
-  changeRequestsSummaryViewLink(requestId) {
-    return this.changeRequestsSummaryRow(requestId).$(
-      '[data-testid="change-requests-summary-view"]'
-    )
+  changeRequestsSummaryViewLink(changeType) {
+    return $(`[data-testid="change-requests-summary-view-${changeType}"]`)
   }
 
   get noActiveChangeRequests() {
@@ -134,14 +110,15 @@ class ManageRegistrationAccreditationPage extends Page {
     return $('[data-testid="view-change-requests-link"]')
   }
 
-  async changeRequestsSummaryRequestIds() {
-    const ids = []
+  async changeRequestsSummaryTypes() {
+    const types = []
     for (const row of [
-      ...(await $$('[data-testid="change-requests-summary-row"]'))
+      ...(await $$('[data-testid^="change-requests-summary-row-"]'))
     ]) {
-      ids.push(await row.getAttribute('data-request-id'))
+      const testId = await row.getAttribute('data-testid')
+      types.push(testId.slice('change-requests-summary-row-'.length))
     }
-    return ids
+    return types
   }
 
   async openManageOverseasSites() {

@@ -12,12 +12,12 @@ import { MANAGE_PATH as NO_OVERSEAS_SITES_MANAGE_PATH } from '../fixtures/no-ove
 
 /**
  * RA-814: "Manage overseas reprocessing sites" shows every ORS in one table -
- * Site name, Status and Actions - instead of the Accredited and Registered
+ * ORS, Status and Actions - instead of the Accredited and Registered
  * tabs. Rows are ordered by ORS ID, tagged Approved (on the accreditation,
  * green) or Registered (grey), with a "Showing {start}-{end} of {total}" line
- * above them. Approved rows keep RA-682's Change, "Pending", "In progress"
- * and View; registered rows keep RA-492's "Add to accreditation", "Pending",
- * "In progress" and "View change requests". The Add buttons, Remove and a
+ * above them. Approved rows keep RA-682's Change, "Submitted", "Ready to submit"
+ * and View; registered rows keep RA-492's "Add to accreditation", "Submitted",
+ * "Ready to submit" and "View this application". The Add buttons, Remove and a
  * registered site's Change in the design are for later tickets, so must not
  * show. RA-676's Withdraw shows only on an approved ORS with no active item
  * (see monorepo/withdraw-accredited-ors.monorepo.js).
@@ -25,7 +25,7 @@ import { MANAGE_PATH as NO_OVERSEAS_SITES_MANAGE_PATH } from '../fixtures/no-ove
  * Read-only, against the backend's dev seed (see ra-425's header):
  *   - org 50018 (test/fixtures/manage-exporter-org.js): ORSs 001-003
  *     approved, each held by a submitted ORS update in RA-697's change
- *     request seed (queried, submitted and updated items), so Pending; 004
+ *     request seed (queried, submitted and updated items), so Submitted; 004
  *     Dragon registered and in the accreditation's in-progress request.
  *     RA-682's update-accredited-ors monorepo spec covers Change;
  *   - org 50022 (test/fixtures/no-overseas-sites-org.js): registered, with
@@ -75,63 +75,63 @@ describe(`RA-814: one table of overseas reprocessing sites ${DOCKER_ONLY_TAG}`, 
     it('lists every site in one table, by ORS ID, with no tabs', async () => {
       const page = ManageOverseasSitesPage
       await expect(page.intro).toHaveText(
-        'You can add new overseas reprocessing sites, change existing site details or withdraw sites from your accreditation.'
+        'Add new overseas reprocessing sites, change site details, withdraw sites from your accreditation and view or pay for your applications.'
       )
       await expect(page.anyTabs).not.toBeExisting()
       await expect(page.table).toBeDisplayed()
-      expect(await page.columnHeadings()).toEqual([
-        'Site name',
-        'Status',
-        'Actions'
-      ])
+      expect(await page.columnHeadings()).toEqual(['ORS', 'Status', 'Actions'])
       await expect(page.countLine).toHaveText('Showing 1-4 of 4')
       await expect(page.pagination).not.toBeExisting()
       expect(await page.rowOrsIds()).toEqual(['001', '002', '003', '004'])
     })
 
-    it('tags each site Approved or Registered', async () => {
+    // RA-659: one tag per row. Every site here is in a change, so its change
+    // tag takes the place of Approved or Registered.
+    it('tags each site with its change, in place of Approved or Registered', async () => {
       const page = ManageOverseasSitesPage
       for (const siteId of APPROVED) {
-        await expect(page.orsStatusTag(siteId)).toHaveText('Approved')
-        await expect(page.orsStatusTag(siteId)).toHaveElementClass(
-          'govuk-tag--green'
+        await expect(page.siteStatusTag(siteId)).toHaveText('Submitted')
+        await expect(page.siteStatusTag(siteId)).toHaveElementClass(
+          'govuk-tag--yellow'
         )
+        await expect(page.orsStatusTag(siteId)).not.toBeExisting()
       }
-      await expect(page.orsStatusTag(ORS.dragon)).toHaveText('Registered')
-      await expect(page.orsStatusTag(ORS.dragon)).toHaveElementClass(
-        'govuk-tag--grey'
+      await expect(page.siteStatusTag(ORS.dragon)).toHaveText('Ready to submit')
+      await expect(page.siteStatusTag(ORS.dragon)).toHaveElementClass(
+        'govuk-tag--blue'
       )
+      await expect(page.orsStatusTag(ORS.dragon)).not.toBeExisting()
     })
 
     it('offers each row its own actions, and none the page does not support yet', async () => {
       const page = ManageOverseasSitesPage
       // Approved rows: each is in a submitted ORS update, so RA-682 shows
-      // "Pending" and no Change or Withdraw (RA-676: only an ORS with no
-      // active item offers it). The status column still says Approved (checked
-      // above).
+      // "Submitted" and no Change or Withdraw (RA-676: only an ORS with no
+      // active item offers it). RA-659: the tag alone fills the Status
+      // column, leaving Actions empty.
       for (const siteId of APPROVED) {
-        await expect(page.siteStatusTag(siteId)).toHaveText('Pending')
-        await expect(page.siteActionsCell(siteId)).toHaveText('Pending')
+        await expect(page.siteStatusTag(siteId)).toHaveText('Submitted')
+        await expect(page.siteStatusCell(siteId)).toHaveText('Submitted')
+        await expect(page.siteActionsCell(siteId)).toHaveText('')
         await expect(page.changeSiteLink(siteId)).not.toBeExisting()
         await expect(page.withdrawSiteLink(siteId)).not.toBeExisting()
         await expect(page.addToAccreditationButton(siteId)).not.toBeExisting()
       }
 
       // Dragon is in the accreditation's in-progress request.
-      await expect(page.siteStatusTag(ORS.dragon)).toHaveText('In progress')
+      await expect(page.siteStatusTag(ORS.dragon)).toHaveText('Ready to submit')
       // Its hidden text names the site for screen readers.
       await expect(page.viewRequestLink(ORS.dragon)).toHaveText(
-        expect.stringContaining('View change requests')
+        expect.stringContaining('View this application')
       )
       await expect(page.addToAccreditationButton(ORS.dragon)).not.toBeExisting()
       // A registered site's Change is RA-683's.
       await expect(page.changeSiteLink(ORS.dragon)).not.toBeExisting()
 
-      // The design's Add buttons and Remove are for later tickets.
+      // Remove is for a later ticket. RA-659: Add a new overseas reprocessing
+      // site shows.
       for (const text of await page.controlTexts()) {
-        expect(text).not.toMatch(
-          /^(Add a new overseas reprocessing site|Withdraw|Remove)\b/
-        )
+        expect(text).not.toMatch(/^(Withdraw|Remove)\b/)
       }
     })
 
@@ -161,7 +161,7 @@ describe(`RA-814: one table of overseas reprocessing sites ${DOCKER_ONLY_TAG}`, 
         'Manage overseas reprocessing sites'
       )
       await expect(page.intro).toHaveText(
-        'You can add new overseas reprocessing sites or change existing site details.'
+        'Add new overseas reprocessing sites, change site details and view your applications.'
       )
       await expect(page.emptyMessage).toHaveText(
         'You have no overseas reprocessing sites.'

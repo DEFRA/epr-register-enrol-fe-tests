@@ -23,9 +23,9 @@ import { signInAsSeededOperator } from './sign-in.js'
 // through its overseas reprocessing sites.
 
 // The application statuses a journey can still be driven to submission from.
-// SUBMITTED, UPDATED and QUERIED all mean somebody (a previous run, or a
+// Submitted, Updated and Queried all mean somebody (a previous run, or a
 // regulator) has moved the application past the point a journey starts from.
-export const APPLICABLE_STATUSES = ['NOT STARTED', 'IN PROGRESS']
+export const APPLICABLE_STATUSES = ['Not started', 'In progress']
 
 const noCheck = async () => {}
 
