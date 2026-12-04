@@ -32,9 +32,7 @@ import { readSeededYear as readSeededYearFrom } from '../helpers/seeded-year.js'
  * accreditation for the calendar year the stack started in:
  *   - ORS 001 Rotterdam: Calais (current), Antwerp (also used by 002) and
  *     Old Depot (removed - must never show)
- *   - ORS 002 Bharat: withdrawn from the accreditation (RA-812), so
- *     registered only; it still lists its own copy of Antwerp, the interim
- *     site it lost with the withdrawal (RA-676)
+ *   - ORS 002 Bharat: its own copy of Antwerp
  *   - ORS 003 Berlin: no interim sites, so no disclosure
  *   - ORS 004 Dragon: registered, not accredited; its registration lists an
  *     interim site (Saigon), which must never show
@@ -203,9 +201,7 @@ describe(`RA-425: view ORSs and interim sites for an existing accreditation ${DO
         ManageOverseasSitesPage.interimSiteRow(INTERIM.oldDepot)
       ).not.toBeExisting()
 
-      // ORS 002: withdrawn by RA-812's seed, so registered, and RA-676 lists
-      // the interim site it lost with it: its own copy of the site ORS 001
-      // also uses.
+      // ORS 002: its own copy of the site ORS 001 also uses.
       await expect(
         ManageOverseasSitesPage.interimSiteDisclosureSummary(ORS.bharat)
       ).toHaveText('Interim sites (1)')

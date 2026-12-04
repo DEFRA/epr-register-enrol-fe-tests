@@ -23,11 +23,10 @@ import { MANAGE_PATH as NO_OVERSEAS_SITES_MANAGE_PATH } from '../fixtures/no-ove
  * (see monorepo/withdraw-accredited-ors.monorepo.js).
  *
  * Read-only, against the backend's dev seed (see ra-425's header):
- *   - org 50018 (test/fixtures/manage-exporter-org.js): ORSs 001 and 003
- *     approved, and 002 Bharat registered since RA-812's seeded withdrawal,
- *     each held by a submitted ORS update in RA-697's change request seed
- *     (queried, submitted and updated items), so Pending; 004 Dragon
- *     registered and in the accreditation's in-progress request.
+ *   - org 50018 (test/fixtures/manage-exporter-org.js): ORSs 001-003
+ *     approved, each held by a submitted ORS update in RA-697's change
+ *     request seed (queried, submitted and updated items), so Pending; 004
+ *     Dragon registered and in the accreditation's in-progress request.
  *     RA-682's update-accredited-ors monorepo spec covers Change;
  *   - org 50022 (test/fixtures/no-overseas-sites-org.js): registered, with
  *     no ORSs at all.
@@ -40,7 +39,7 @@ import { MANAGE_PATH as NO_OVERSEAS_SITES_MANAGE_PATH } from '../fixtures/no-ove
  */
 
 const OVERSEAS_SITES_PATH = `${MANAGE_PATH}/overseas-sites`
-const APPROVED = [ORS.rotterdam, ORS.berlin]
+const APPROVED = [ORS.rotterdam, ORS.bharat, ORS.berlin]
 
 const urlEndingWith = (path) =>
   expect.stringMatching(new RegExp(`${path.replaceAll('/', '\\/')}(\\?.*)?$`))
@@ -98,13 +97,10 @@ describe(`RA-814: one table of overseas reprocessing sites ${DOCKER_ONLY_TAG}`, 
           'govuk-tag--green'
         )
       }
-      // RA-812: Bharat was withdrawn from the accreditation.
-      for (const siteId of [ORS.bharat, ORS.dragon]) {
-        await expect(page.orsStatusTag(siteId)).toHaveText('Registered')
-        await expect(page.orsStatusTag(siteId)).toHaveElementClass(
-          'govuk-tag--grey'
-        )
-      }
+      await expect(page.orsStatusTag(ORS.dragon)).toHaveText('Registered')
+      await expect(page.orsStatusTag(ORS.dragon)).toHaveElementClass(
+        'govuk-tag--grey'
+      )
     })
 
     it('offers each row its own actions, and none the page does not support yet', async () => {
@@ -120,13 +116,6 @@ describe(`RA-814: one table of overseas reprocessing sites ${DOCKER_ONLY_TAG}`, 
         await expect(page.withdrawSiteLink(siteId)).not.toBeExisting()
         await expect(page.addToAccreditationButton(siteId)).not.toBeExisting()
       }
-
-      // RA-812: Bharat, registered since its withdrawal, is still held by
-      // its submitted ORS update, so it can't be added back yet.
-      await expect(page.siteStatusTag(ORS.bharat)).toHaveText('Pending')
-      await expect(page.changeSiteLink(ORS.bharat)).not.toBeExisting()
-      await expect(page.withdrawSiteLink(ORS.bharat)).not.toBeExisting()
-      await expect(page.addToAccreditationButton(ORS.bharat)).not.toBeExisting()
 
       // Dragon is in the accreditation's in-progress request.
       await expect(page.siteStatusTag(ORS.dragon)).toHaveText('In progress')

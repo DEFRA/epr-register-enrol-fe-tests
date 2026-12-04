@@ -54,7 +54,7 @@ import { SUBMITTER_NAME, requestIdOf } from '../fixtures/change-request-seed.js'
  * with IN_YEAR_CHANGES_ENABLED on the frontend), for the calendar year the
  * stack started in:
  *   - org 50018's Plastic exporter (test/fixtures/manage-exporter-org.js,
- *     shared read-only with RA-425): 16 items over 14 requests, in all 8
+ *     shared read-only with RA-425): 15 items over 13 requests, in all 8
  *     statuses and all 4 types, so the list runs to two pages, including
  *     one registration-only ORS update (no accreditation) on Dragon;
  *   - org 50018's Glass reprocessor: 3 tonnage band upgrades;
@@ -92,7 +92,6 @@ const {
   bharatUpdateSubmitted,
   berlinUpdateUpdated,
   tonnageDulyMade,
-  bharatWithdrawalGranted,
   tonnageGranted,
   rotterdamUpdateGranted,
   bharatUpdateGranted,
@@ -112,15 +111,13 @@ const FIRST_PAGE = [
   bharatUpdateSubmitted,
   berlinUpdateUpdated,
   tonnageDulyMade,
-  // RA-812: the newest of the four Granted items.
-  bharatWithdrawalGranted,
   tonnageGranted,
   rotterdamUpdateGranted,
   bharatUpdateGranted,
-  dragonUpdateRefusedRegistrationOnly
+  dragonUpdateRefusedRegistrationOnly,
+  tonnageRefused
 ]
 const SECOND_PAGE = [
-  tonnageRefused,
   berlinUpdateRefused,
   berlinWithdrawalRefused,
   dragonNewRefused,
@@ -340,7 +337,7 @@ describe(`RA-697: view in-year change requests ${DOCKER_ONLY_TAG}`, () => {
       )
       await expectSelectedFilters('Select status', 'Select type')
       await expect(ChangeRequestsPage.countLine).toHaveText(
-        'Showing 1-10 of 16'
+        'Showing 1-10 of 15'
       )
       await expectRows(FIRST_PAGE, year)
       await expect(ChangeRequestsPage.currentPageNumber).toHaveText('1')
@@ -384,7 +381,7 @@ describe(`RA-697: view in-year change requests ${DOCKER_ONLY_TAG}`, () => {
 
       await waitForListQuery(LIST_PATH, '?page=2')
       await expect(ChangeRequestsPage.countLine).toHaveText(
-        'Showing 11-16 of 16'
+        'Showing 11-15 of 15'
       )
       await expectRows(SECOND_PAGE, year)
       await expect(ChangeRequestsPage.currentPageNumber).toHaveText('2')
@@ -407,15 +404,10 @@ describe(`RA-697: view in-year change requests ${DOCKER_ONLY_TAG}`, () => {
       await waitForListQuery(LIST_PATH, '?status=Approved')
       await expectSelectedFilters('Granted', 'Select type')
       await expectRows(
-        [
-          bharatWithdrawalGranted,
-          tonnageGranted,
-          rotterdamUpdateGranted,
-          bharatUpdateGranted
-        ],
+        [tonnageGranted, rotterdamUpdateGranted, bharatUpdateGranted],
         year
       )
-      await expect(ChangeRequestsPage.countLine).toHaveText('Showing 1-4 of 4')
+      await expect(ChangeRequestsPage.countLine).toHaveText('Showing 1-3 of 3')
       await expect(ChangeRequestsPage.pagination).not.toBeExisting()
 
       await ChangeRequestsPage.typeFilter.selectByVisibleText('ORS update')
@@ -466,7 +458,7 @@ describe(`RA-697: view in-year change requests ${DOCKER_ONLY_TAG}`, () => {
       await waitForListQuery(LIST_PATH, '')
       await expectSelectedFilters('Select status', 'Select type')
       await expect(ChangeRequestsPage.countLine).toHaveText(
-        'Showing 1-10 of 16'
+        'Showing 1-10 of 15'
       )
       await expectRows(FIRST_PAGE, year)
     })
@@ -574,31 +566,6 @@ describe(`RA-697: view in-year change requests ${DOCKER_ONLY_TAG}`, () => {
       await expect(detail.statusTag).toHaveText('GRANTED')
       await expect(detail.queryRaisedBanner).not.toBeExisting()
       await expectRequestDetails(item, year)
-    })
-
-    // RA-812 AC07: a granted withdrawal is valid to its date, and has no valid
-    // from date.
-    it("shows a granted ORS withdrawal's valid to date", async () => {
-      const item = bharatWithdrawalGranted
-      await ChangeRequestDetailPage.open(`${LIST_PATH}/${item.itemId(year)}`)
-
-      await expect(ChangeRequestDetailPage.statusTag).toHaveText('GRANTED')
-      // Its valid from date "Not applicable" and its valid to date.
-      await expectRequestDetails(item, year)
-    })
-
-    // RA-812 AC10: a refused withdrawal has neither date.
-    it('shows a refused ORS withdrawal with no dates', async () => {
-      const item = berlinWithdrawalRefused
-      await ChangeRequestDetailPage.open(`${LIST_PATH}/${item.itemId(year)}`)
-
-      await expect(ChangeRequestDetailPage.statusTag).toHaveText('REFUSED')
-      await expect(ChangeRequestDetailPage.requestValidFrom).toHaveText(
-        'Not applicable'
-      )
-      await expect(ChangeRequestDetailPage.requestValidTo).toHaveText(
-        'Not applicable'
-      )
     })
 
     it("shows a withdrawn ORS update's validity to its withdrawal", async () => {

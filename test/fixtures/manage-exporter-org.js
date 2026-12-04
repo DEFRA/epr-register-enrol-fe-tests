@@ -77,13 +77,12 @@ const ORS_IDS = {
   dragon: '004'
 }
 
-// The Plastic exporter's 16 items over 14 requests: each ORS has at most one
+// The Plastic exporter's 15 items over 13 requests: each ORS has at most one
 // active item, Dragon's New ORS accreditation is the only draft
 // (In progress), and every other request was submitted. RA-697 task 014: the
 // registration also has one registration-only ORS update (no accreditation),
 // on Dragon, which the accreditation's pages list too. RA-676: and one refused
-// ORS withdrawal, on Berlin. RA-812: and one approved ORS withdrawal, on
-// Bharat, valid to 30 September and with no valid from date. `sent` is the
+// ORS withdrawal, on Berlin. `sent` is the
 // request's submitted date (In progress has none), `validFrom`/`validTo` are
 // set only on granted items and Rotterdam's withdrawn update (Dragon's
 // withdrawn New ORS accreditation was never granted).
@@ -187,15 +186,6 @@ export const CHANGE_ITEMS = {
     type: 'Accreditation: ORS withdraw',
     status: 'REFUSED',
     sent: dayOf(4, 20)
-  }),
-  // RA-812: granted, so Bharat is withdrawn from the accreditation (registered
-  // only) from 30 September. Numbered after Berlin's withdrawal.
-  bharatWithdrawalGranted: item('a', 14, 1, {
-    orsId: ORS_IDS.bharat,
-    type: 'Accreditation: ORS withdraw',
-    status: 'GRANTED',
-    sent: dayOf(9, 1),
-    validTo: dayOf(9, 30)
   })
 }
 
