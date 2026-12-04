@@ -232,7 +232,7 @@ describe(`RA-492: add a registered ORS to a granted accreditation ${DOCKER_ONLY_
     // f12: the unsubmitted request is signposted from the manage page.
     await expect(ManageOverseasSitesPage.requestsBanner).toHaveText(
       expect.stringContaining(
-        'There’s currently a change application ready to submit.'
+        'You have an in-year change application that’s ready to submit.'
       )
     )
     await ManageOverseasSitesPage.viewRequests()
@@ -414,7 +414,7 @@ describe(`RA-492: add a registered ORS to a granted accreditation ${DOCKER_ONLY_
     await waitForPath(OVERSEAS_SITES_PATH)
     await expect(ManageOverseasSitesPage.requestsBanner).toHaveText(
       expect.stringContaining(
-        'There’s currently a change application ready to submit.'
+        'You have an in-year change application that’s ready to submit.'
       )
     )
     expect(

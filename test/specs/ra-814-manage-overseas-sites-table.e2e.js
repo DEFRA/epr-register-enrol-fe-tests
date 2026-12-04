@@ -75,7 +75,7 @@ describe(`RA-814: one table of overseas reprocessing sites ${DOCKER_ONLY_TAG}`, 
     it('lists every site in one table, by ORS ID, with no tabs', async () => {
       const page = ManageOverseasSitesPage
       await expect(page.intro).toHaveText(
-        'You can add new overseas reprocessing sites, change existing site details or withdraw sites from your accreditation.'
+        'Add new overseas reprocessing sites, change site details, withdraw sites from your accreditation and view or pay for your applications.'
       )
       await expect(page.anyTabs).not.toBeExisting()
       await expect(page.table).toBeDisplayed()
