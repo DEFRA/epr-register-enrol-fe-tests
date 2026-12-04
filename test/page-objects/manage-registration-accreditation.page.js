@@ -51,16 +51,6 @@ class ManageRegistrationAccreditationPage extends Page {
     return $('[data-testid="back-link"]')
   }
 
-  // RA-600 (RA-777 AC01): "You still need to pay", while an in-year change
-  // application owes a charge. The table below is the way back to it.
-  get outstandingPaymentBanner() {
-    return $('[data-testid="outstanding-payment-banner"]')
-  }
-
-  get payLink() {
-    return this.outstandingPaymentBanner.$('[data-testid="pay-link"]')
-  }
-
   // RA-765: the "Important" notification banner offering the accreditation
   // year the operator can apply for. Absent when there is no year to offer.
   get applyBanner() {

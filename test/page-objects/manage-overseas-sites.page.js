@@ -125,16 +125,6 @@ class ManageOverseasSitesPage extends withInterimSiteDisclosure(Page) {
     return $('[data-testid="view-requests-link"]')
   }
 
-  // RA-659: an application still to pay for is returned to from here, beside
-  // the requests banner (RA-600's application page).
-  get payBanner() {
-    return $('[data-testid="pay-banner"]')
-  }
-
-  get payLink() {
-    return $('[data-testid="pay-link"]')
-  }
-
   // RA-492 AC09: shown once a request is Submitted and awaiting the regulator.
   get pendingChangeBanner() {
     return $('[data-testid="pending-change-banner"]')
@@ -162,6 +152,13 @@ class ManageOverseasSitesPage extends withInterimSiteDisclosure(Page) {
   // in the in-progress request, to the change application (RA-659).
   viewRequestLink(siteId) {
     return $(`[data-testid="view-request-${siteId}"]`)
+  }
+
+  // RA-659: "Pay for change application": beside the "Pending" tag on a site
+  // whose submitted application still owes its charge, to RA-600's
+  // application page.
+  payRequestLink(siteId) {
+    return $(`[data-testid="pay-request-${siteId}"]`)
   }
 
   // RA-659: "Add a new overseas reprocessing site", above the table.

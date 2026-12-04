@@ -28,8 +28,8 @@ import {
 } from '../fixtures/payment-journeys-org.js'
 
 // RA-600: after the declaration a charged in-year change asks how to pay;
-// the operator can pay later and come back to pay through the banner on the
-// dashboard or on the manage ORS page (RA-659: both link to it); over the
+// the operator can pay later and come back to pay through the Pending rows'
+// link on the manage ORS page (RA-659); over the
 // card limit only bank transfer is offered; and a free change has no payment
 // step. Card payment itself goes to GOV.UK Pay, which this stack has no key
 // for, so it is left to the backend's and frontend's own tests and to manual
@@ -97,8 +97,9 @@ describe(`RA-600: pay for an in-year change ${DOCKER_ONLY_TAG}`, () => {
     await SubmitApplicationPage.submitApplication()
   }
 
-  it('asks how to pay, and an application paid later is returned to from the pay banner on the manage ORS page (RA-718, RA-777)', async () => {
-    await addSites(registeredSiteIds(2, 2))
+  it('asks how to pay, and an application paid later is returned to from its rows on the manage ORS page (RA-718, RA-659)', async () => {
+    const siteIds = registeredSiteIds(2, 2)
+    await addSites(siteIds)
     const requestId = await currentRequestId()
     await submitThroughDeclaration()
 
@@ -115,33 +116,27 @@ describe(`RA-600: pay for an in-year change ${DOCKER_ONLY_TAG}`, () => {
     await expect(PayPage.total).toHaveText('£656.00')
     await PayPage.expectPaymentOptions(PAYMENT_OPTIONS.cardOrBankTransfer)
 
-    // Pay later: nothing is paid and the dashboard says so.
+    // Pay later: nothing is paid, so each of the application's Pending rows
+    // links to it to pay (RA-659).
     await PayPage.payLater()
     await ManageRegistrationAccreditationPage.open(MANAGE_PATH)
-    await expect(
-      ManageRegistrationAccreditationPage.outstandingPaymentBanner
-    ).toHaveText(
-      expect.stringContaining(
-        'You still need to pay for the in-year change application that you submitted.'
-      )
-    )
-    // RA-659: both pages' banners link to this run's application.
-    await expect(ManageRegistrationAccreditationPage.payLink).toHaveAttribute(
-      'href',
-      expect.stringContaining(`/change-applications/${requestId}`)
-    )
     await ManageRegistrationAccreditationPage.openManageOverseasSites()
-    await expect(ManageOverseasSitesPage.payBanner).toHaveText(
-      expect.stringContaining(
-        'You still need to pay for the in-year change application that you submitted.'
+    for (const siteId of siteIds) {
+      await expect(ManageOverseasSitesPage.siteStatusTag(siteId)).toHaveText(
+        'Pending'
       )
-    )
-    await expect(ManageOverseasSitesPage.payLink).toHaveAttribute(
-      'href',
-      expect.stringContaining(`/change-applications/${requestId}`)
-    )
+      await expect(ManageOverseasSitesPage.payRequestLink(siteId)).toHaveText(
+        expect.stringContaining('Pay for change application')
+      )
+      await expect(
+        ManageOverseasSitesPage.payRequestLink(siteId)
+      ).toHaveAttribute(
+        'href',
+        expect.stringContaining(`/change-applications/${requestId}`)
+      )
+    }
     await ManageOverseasSitesPage.clickAndWaitForNextPage(
-      ManageOverseasSitesPage.payLink
+      ManageOverseasSitesPage.payRequestLink(siteIds[0])
     )
     await waitForPath(`/change-applications/${requestId}`)
     await expect(InYearChangeApplicationPage.pageHeading).toHaveText(

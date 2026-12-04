@@ -477,14 +477,7 @@ describe(`RA-492: add a registered ORS to a granted accreditation ${DOCKER_ONLY_
   it('AC08/AC09: submitted sites show as pending and cannot be added again', async () => {
     await openManageOverseasSites()
 
-    // RA-659: the request is still to pay for (bank transfer), so the pay
-    // banner shows in place of the pending banner.
-    await expect(ManageOverseasSitesPage.payBanner).toHaveText(
-      expect.stringContaining(
-        'You still need to pay for the in-year change application that you submitted.'
-      )
-    )
-    await expect(ManageOverseasSitesPage.pendingChangeBanner).not.toExist()
+    await expect(ManageOverseasSitesPage.pendingChangeBanner).toBeDisplayed()
     await expect(ManageOverseasSitesPage.requestsBanner).not.toExist()
 
     // AC08: only what is on the accreditation is Approved, so a submitted
@@ -504,6 +497,14 @@ describe(`RA-492: add a registered ORS to a granted accreditation ${DOCKER_ONLY_
       await expect(
         ManageOverseasSitesPage.addToAccreditationButton(siteId)
       ).not.toExist()
+      // RA-659: the request is still to pay for (bank transfer), so its rows
+      // link to it to pay.
+      await expect(
+        ManageOverseasSitesPage.payRequestLink(siteId)
+      ).toHaveAttribute(
+        'href',
+        expect.stringContaining('/change-applications/')
+      )
     }
 
     // A registered site outside the submitted request is still addable.
@@ -514,7 +515,7 @@ describe(`RA-492: add a registered ORS to a granted accreditation ${DOCKER_ONLY_
     // AC09: the summary for a pending site is not reachable by URL...
     await browser.url(`${changePath}/add/${completeSite.siteId}`)
     await waitForPath(OVERSEAS_SITES_PATH)
-    await expect(ManageOverseasSitesPage.payBanner).toBeDisplayed()
+    await expect(ManageOverseasSitesPage.pendingChangeBanner).toBeDisplayed()
 
     // ...and the backend refuses to add it to a new request.
     expect(
