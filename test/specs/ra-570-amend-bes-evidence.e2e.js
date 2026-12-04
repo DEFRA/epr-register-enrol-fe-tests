@@ -223,7 +223,7 @@ describe('RA-570: Amend BES evidence @docker-only', () => {
 
     await QueryTaskListPage.open(applicationId)
     await expect(QueryTaskListPage.taskTag('task-bes-evidence')).toHaveText(
-      'QUERIED'
+      'Queried'
     )
 
     // AC01: Amend is now available. From the query task list the BES task

@@ -128,8 +128,8 @@ const SECOND_PAGE = [
 // Org 50021 has one item in each status.
 const registrationOnlyItem = (status) =>
   REGISTRATION_ONLY_CHANGE_ITEMS.find((item) => item.status === status)
-const registrationOnlyPortoSubmitted = registrationOnlyItem('SUBMITTED')
-const registrationOnlyJakartaGranted = registrationOnlyItem('GRANTED')
+const registrationOnlyPortoSubmitted = registrationOnlyItem('Submitted')
+const registrationOnlyJakartaGranted = registrationOnlyItem('Granted')
 
 // The query string a filter change or pagination link should land on, in
 // the order the page writes it, and then the page fully loaded.
@@ -268,13 +268,13 @@ describe(`RA-697: view in-year change requests ${DOCKER_ONLY_TAG}`, () => {
       ).toHaveText('Tonnage band upgrade')
       await expect(
         managePage.changeRequestsSummaryStatus('add-overseas-site')
-      ).toHaveText('IN PROGRESS')
+      ).toHaveText('In progress')
       await expect(
         managePage.changeRequestsSummaryStatus('update-approved-ors')
-      ).toHaveText('QUERIED')
+      ).toHaveText('Queried')
       await expect(
         managePage.changeRequestsSummaryStatus('upgrade-tonnage-band')
-      ).toHaveText('DULY MADE')
+      ).toHaveText('Duly made')
       for (const type of ['add-overseas-site', 'upgrade-tonnage-band']) {
         await expect(
           managePage.changeRequestsSummaryViewLink(type)
@@ -531,7 +531,7 @@ describe(`RA-697: view in-year change requests ${DOCKER_ONLY_TAG}`, () => {
         'Industrieweg 44, Port, Netherlands'
       )
       await expect(detail.headerSiteId).toHaveText(item.orsId)
-      await expect(detail.statusTag).toHaveText('QUERIED')
+      await expect(detail.statusTag).toHaveText('Queried')
       // The date the request was started.
       await expect(detail.headerDateAdded).toHaveText(item.sent(year))
       await expect(detail.headerBesExpiry).toHaveText('Not applicable')
@@ -573,7 +573,7 @@ describe(`RA-697: view in-year change requests ${DOCKER_ONLY_TAG}`, () => {
       await expect(detail.pageHeading).toHaveText(
         `Rotterdam Recycling BV (${item.orsId})`
       )
-      await expect(detail.statusTag).toHaveText('GRANTED')
+      await expect(detail.statusTag).toHaveText('Granted')
       await expect(detail.queryRaisedBanner).not.toBeExisting()
       await expectRequestDetails(item, year)
     })
@@ -582,7 +582,7 @@ describe(`RA-697: view in-year change requests ${DOCKER_ONLY_TAG}`, () => {
       const item = rotterdamUpdateWithdrawn
       await ChangeRequestDetailPage.open(`${LIST_PATH}/${item.itemId(year)}`)
 
-      await expect(ChangeRequestDetailPage.statusTag).toHaveText('WITHDRAWN')
+      await expect(ChangeRequestDetailPage.statusTag).toHaveText('Withdrawn')
       await expectRequestDetails(item, year)
     })
 
@@ -598,7 +598,7 @@ describe(`RA-697: view in-year change requests ${DOCKER_ONLY_TAG}`, () => {
       await expect(detail.headerLocation).toHaveText(
         '8 Harbour Avenue, Port, Vietnam'
       )
-      await expect(detail.statusTag).toHaveText('IN PROGRESS')
+      await expect(detail.statusTag).toHaveText('In progress')
       await expectRequestDetails(item, year, { submitted: false })
     })
 
@@ -626,7 +626,7 @@ describe(`RA-697: view in-year change requests ${DOCKER_ONLY_TAG}`, () => {
       await expect(detail.headerLocation).toHaveText(
         '8 Harbour Avenue, Port, Vietnam'
       )
-      await expect(detail.statusTag).toHaveText('REFUSED')
+      await expect(detail.statusTag).toHaveText('Refused')
       await expectRequestDetails(item, year)
     })
 
@@ -640,7 +640,7 @@ describe(`RA-697: view in-year change requests ${DOCKER_ONLY_TAG}`, () => {
 
       const detail = ChangeRequestDetailPage
       await expect(detail.pageHeading).toHaveText('Tonnage band upgrade')
-      await expect(detail.statusTag).toHaveText('DULY MADE')
+      await expect(detail.statusTag).toHaveText('Duly made')
       await expect(detail.requestedBandLabel).toHaveText('Tonnage band')
       await expect(detail.requestedBand).toHaveText(item.band)
       // No site: no site header, site details or interim sites.
@@ -659,7 +659,7 @@ describe(`RA-697: view in-year change requests ${DOCKER_ONLY_TAG}`, () => {
       const item = tonnageGranted
       await ChangeRequestDetailPage.open(`${LIST_PATH}/${item.itemId(year)}`)
 
-      await expect(ChangeRequestDetailPage.statusTag).toHaveText('GRANTED')
+      await expect(ChangeRequestDetailPage.statusTag).toHaveText('Granted')
       await expect(ChangeRequestDetailPage.requestedBand).toHaveText(item.band)
       await expectRequestDetails(item, year)
     })
@@ -681,7 +681,7 @@ describe(`RA-697: view in-year change requests ${DOCKER_ONLY_TAG}`, () => {
       await expect(managePage.pageCaption).toHaveText(
         `${ORGANISATION_NAME} (${year}, ${REPROCESSOR_CAPTION_MATERIAL})`
       )
-      await expect(managePage.applicationStatusTag).toHaveText('GRANTED')
+      await expect(managePage.applicationStatusTag).toHaveText('Granted')
       await expect(managePage.accreditationNumber).toHaveText(
         reprocessorAccreditationNumber(year)
       )
@@ -700,7 +700,7 @@ describe(`RA-697: view in-year change requests ${DOCKER_ONLY_TAG}`, () => {
       ).toHaveText('Tonnage band upgrade')
       await expect(
         managePage.changeRequestsSummaryStatus('upgrade-tonnage-band')
-      ).toHaveText('SUBMITTED')
+      ).toHaveText('Submitted')
     })
 
     it('lists only tonnage band upgrades, and opens one read-only', async () => {
@@ -729,7 +729,7 @@ describe(`RA-697: view in-year change requests ${DOCKER_ONLY_TAG}`, () => {
         `${REPROCESSOR_LIST_PATH}/${tonnageSubmitted.itemId(year)}`
       )
       await expect(detail.pageHeading).toHaveText('Tonnage band upgrade')
-      await expect(detail.statusTag).toHaveText('SUBMITTED')
+      await expect(detail.statusTag).toHaveText('Submitted')
       await expect(detail.requestedBandLabel).toHaveText('Tonnage band')
       await expect(detail.requestedBand).toHaveText(tonnageSubmitted.band)
       await expect(detail.queryRaisedBanner).not.toBeExisting()
@@ -751,7 +751,7 @@ describe(`RA-697: view in-year change requests ${DOCKER_ONLY_TAG}`, () => {
       await expect(managePage.pageCaption).toHaveText(
         `${EMPTY_ORGANISATION_NAME} (${year}, ${EMPTY_MATERIAL})`
       )
-      await expect(managePage.applicationStatusTag).toHaveText('GRANTED')
+      await expect(managePage.applicationStatusTag).toHaveText('Granted')
       await expect(managePage.accreditationNumber).toHaveText(
         emptyAccreditationNumber(year)
       )
@@ -805,7 +805,7 @@ describe(`RA-697: view in-year change requests ${DOCKER_ONLY_TAG}`, () => {
       await expect(managePage.pageCaption).toHaveText(
         `${REGISTRATION_ONLY_ORGANISATION_NAME} (${year}, ${REGISTRATION_ONLY_MATERIAL})`
       )
-      await expect(managePage.registrationStatusTag).toHaveText('GRANTED')
+      await expect(managePage.registrationStatusTag).toHaveText('Granted')
       await expect(managePage.registrationNumber).toHaveText(
         registrationOnlyRegistrationNumber(year)
       )
@@ -829,7 +829,7 @@ describe(`RA-697: view in-year change requests ${DOCKER_ONLY_TAG}`, () => {
       ).toHaveText('Update registered ORS')
       await expect(
         managePage.changeRequestsSummaryStatus('update-registered-ors')
-      ).toHaveText('QUERIED')
+      ).toHaveText('Queried')
 
       // Overseas sites: none accredited, all four registered, and no
       // accreditation to add one to.
@@ -860,7 +860,7 @@ describe(`RA-697: view in-year change requests ${DOCKER_ONLY_TAG}`, () => {
       )
       const heldOrsIds = new Set(
         REGISTRATION_ONLY_CHANGE_ITEMS.filter((item) =>
-          ['SUBMITTED', 'QUERIED', 'DULY MADE'].includes(item.status)
+          ['Submitted', 'Queried', 'Duly made'].includes(item.status)
         ).map((item) => item.orsId)
       )
       for (const site of REGISTRATION_ONLY_ORS) {
@@ -963,7 +963,7 @@ describe(`RA-697: view in-year change requests ${DOCKER_ONLY_TAG}`, () => {
 
       await expect(detail.headerLocation).toHaveText(item.detailAddress)
       await expect(detail.headerSiteId).toHaveText(item.orsId)
-      await expect(detail.statusTag).toHaveText('SUBMITTED')
+      await expect(detail.statusTag).toHaveText('Submitted')
       await expect(detail.headerDateAdded).toHaveText(item.sent(year))
       await expect(detail.headerBesExpiry).toHaveText('Not applicable')
 
@@ -1001,7 +1001,7 @@ describe(`RA-697: view in-year change requests ${DOCKER_ONLY_TAG}`, () => {
       await expect(detail.pageHeading).toHaveText(
         `${item.siteName} (${item.orsId})`
       )
-      await expect(detail.statusTag).toHaveText('GRANTED')
+      await expect(detail.statusTag).toHaveText('Granted')
       await expect(detail.interimSitesHeading).toHaveText('Interim sites')
       await expect(detail.noInterimSites).toHaveText(
         'No interim sites have been added.'

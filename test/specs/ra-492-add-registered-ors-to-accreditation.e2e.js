@@ -35,7 +35,7 @@ import {
   accreditationApplicationId
 } from '../fixtures/in-year-change-org.js'
 
-// RA-492: an operator with a GRANTED accreditation applies, in-year, to add
+// RA-492: an operator with a Granted accreditation applies, in-year, to add
 // ORSs from their registered list to it. This proves end to end what the
 // backend's and frontend's unit tests cannot on their own: that RA-425's
 // manage pages really offer the in-year route for an approved accreditation;

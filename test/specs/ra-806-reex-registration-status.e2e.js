@@ -56,7 +56,7 @@ describe('RA-806: a registration takes its status from ReEx when its application
     // the registration only.
     const year = await readSeededYear(org)
     const managePage = ManageRegistrationAccreditationPage
-    await expect(managePage.registrationStatusTag).toHaveText('GRANTED')
+    await expect(managePage.registrationStatusTag).toHaveText('Granted')
     await expect(managePage.registrationNumber).toHaveText(
       org.registrationNumber
     )

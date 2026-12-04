@@ -90,7 +90,7 @@ export const CHANGE_ITEMS = {
   rotterdamUpdateGranted: item('a', 1, 1, {
     orsId: ORS_IDS.rotterdam,
     type: 'Update approved ORS',
-    status: 'GRANTED',
+    status: 'Granted',
     sent: dayOf(2, 3),
     validFrom: dayOf(3, 2),
     validTo: dayOf(12, 31)
@@ -98,7 +98,7 @@ export const CHANGE_ITEMS = {
   bharatUpdateGranted: item('a', 1, 2, {
     orsId: ORS_IDS.bharat,
     type: 'Update approved ORS',
-    status: 'GRANTED',
+    status: 'Granted',
     sent: dayOf(2, 3),
     validFrom: dayOf(3, 2),
     validTo: dayOf(12, 31)
@@ -106,12 +106,12 @@ export const CHANGE_ITEMS = {
   dragonNewRefused: item('a', 2, 1, {
     orsId: ORS_IDS.dragon,
     type: 'Add registered ORS to accreditation',
-    status: 'REFUSED',
+    status: 'Refused',
     sent: dayOf(2, 20)
   }),
   tonnageGranted: item('a', 3, 1, {
     type: 'Tonnage band upgrade',
-    status: 'GRANTED',
+    status: 'Granted',
     band: 'Up to 5,000 tonnes',
     sent: dayOf(3, 10),
     validFrom: dayOf(4, 1),
@@ -120,50 +120,50 @@ export const CHANGE_ITEMS = {
   dragonNewWithdrawn: item('a', 4, 1, {
     orsId: ORS_IDS.dragon,
     type: 'Add registered ORS to accreditation',
-    status: 'WITHDRAWN',
+    status: 'Withdrawn',
     sent: dayOf(4, 6),
     validTo: dayOf(6, 15)
   }),
   berlinUpdateRefused: item('a', 5, 1, {
     orsId: ORS_IDS.berlin,
     type: 'Update approved ORS',
-    status: 'REFUSED',
+    status: 'Refused',
     sent: dayOf(5, 12)
   }),
   rotterdamUpdateWithdrawn: item('a', 6, 1, {
     orsId: ORS_IDS.rotterdam,
     type: 'Update approved ORS',
-    status: 'WITHDRAWN',
+    status: 'Withdrawn',
     sent: dayOf(6, 2),
     validFrom: dayOf(6, 22),
     validTo: dayOf(7, 10)
   }),
   tonnageRefused: item('a', 7, 1, {
     type: 'Tonnage band upgrade',
-    status: 'REFUSED',
+    status: 'Refused',
     sent: dayOf(6, 25)
   }),
   rotterdamUpdateQueried: item('a', 8, 1, {
     orsId: ORS_IDS.rotterdam,
     type: 'Update approved ORS',
-    status: 'QUERIED',
+    status: 'Queried',
     sent: dayOf(7, 14)
   }),
   bharatUpdateSubmitted: item('a', 8, 2, {
     orsId: ORS_IDS.bharat,
     type: 'Update approved ORS',
-    status: 'SUBMITTED',
+    status: 'Submitted',
     sent: dayOf(7, 14)
   }),
   berlinUpdateUpdated: item('a', 9, 1, {
     orsId: ORS_IDS.berlin,
     type: 'Update approved ORS',
-    status: 'UPDATED',
+    status: 'Updated',
     sent: dayOf(8, 20)
   }),
   tonnageDulyMade: item('a', 10, 1, {
     type: 'Tonnage band upgrade',
-    status: 'DULY MADE',
+    status: 'Duly made',
     band: 'Up to 10,000 tonnes',
     sent: dayOf(9, 8)
   }),
@@ -171,13 +171,13 @@ export const CHANGE_ITEMS = {
     orsId: ORS_IDS.dragon,
     type: 'Add registered ORS to accreditation',
     // RA-659: the list calls an In progress item Ready to submit.
-    status: 'READY TO SUBMIT'
+    status: 'Ready to submit'
   }),
   // Refused, as Dragon's draft is its one active item.
   dragonUpdateRefusedRegistrationOnly: item('a', 12, 1, {
     orsId: ORS_IDS.dragon,
     type: 'Update registered ORS',
-    status: 'REFUSED',
+    status: 'Refused',
     sent: dayOf(9, 15)
   }),
   // RA-676: refused, so Berlin stays approved. Numbered after the
@@ -185,7 +185,7 @@ export const CHANGE_ITEMS = {
   berlinWithdrawalRefused: item('a', 13, 1, {
     orsId: ORS_IDS.berlin,
     type: 'Withdraw approved ORS',
-    status: 'REFUSED',
+    status: 'Refused',
     sent: dayOf(4, 20)
   })
 }
@@ -194,19 +194,19 @@ export const CHANGE_ITEMS = {
 export const REPROCESSOR_CHANGE_ITEMS = {
   tonnageGranted: item('b', 1, 1, {
     type: 'Tonnage band upgrade',
-    status: 'GRANTED',
+    status: 'Granted',
     sent: dayOf(3, 3),
     validFrom: dayOf(4, 1),
     validTo: dayOf(12, 31)
   }),
   tonnageRefused: item('b', 2, 1, {
     type: 'Tonnage band upgrade',
-    status: 'REFUSED',
+    status: 'Refused',
     sent: dayOf(5, 19)
   }),
   tonnageSubmitted: item('b', 3, 1, {
     type: 'Tonnage band upgrade',
-    status: 'SUBMITTED',
+    status: 'Submitted',
     band: 'Up to 10,000 tonnes',
     sent: dayOf(8, 4)
   })

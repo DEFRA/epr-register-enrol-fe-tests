@@ -64,11 +64,11 @@ import {
 //   3 regulator   assigns it to themselves, duly makes it (no payment date to
 //                 enter), approves it (no valid from date) and confirms
 //                 contact: Granted
-//   4 operator    the request reads GRANTED, and A carries its new name and
+//   4 operator    the request reads Granted, and A carries its new name and
 //                 interim site on its details page and on Manage ORS
 //   5 operator    changes B's town and submits; nothing to pay
 //   6 regulator   duly makes and refuses it, and confirms contact: Refused
-//   7 operator    the request reads REFUSED, B is unchanged and can be
+//   7 operator    the request reads Refused, B is unchanged and can be
 //                 changed again
 //
 // Approving changes A on the accreditation for good, so the hooks clear
@@ -533,13 +533,13 @@ describe('RA-782: an ORS update reviewed, approved and refused in case managemen
     progress.granted = true
   })
 
-  it('Operator: the request reads GRANTED, and A has its new name and interim site', async function () {
+  it('Operator: the request reads Granted, and A has its new name and interim site', async function () {
     requireStage(this, progress, 'granted')
     await signInAsOperator()
 
     // Confirming contact pushes the decision in the background.
     const item = await waitForItemStatus(ORS.a, 'Approved')
-    await expectOperatorStatus(item.itemId, 'GRANTED')
+    await expectOperatorStatus(item.itemId, 'Granted')
 
     await reportStep("Operator: A's details page", async () => {
       await openDetails(ORS.a)
@@ -620,12 +620,12 @@ describe('RA-782: an ORS update reviewed, approved and refused in case managemen
     progress.refused = true
   })
 
-  it('Operator: the request reads REFUSED, and B is unchanged and can be changed again', async function () {
+  it('Operator: the request reads Refused, and B is unchanged and can be changed again', async function () {
     requireStage(this, progress, 'refused')
     await signInAsOperator()
 
     const item = await waitForItemStatus(ORS.b, 'Rejected')
-    await expectOperatorStatus(item.itemId, 'REFUSED')
+    await expectOperatorStatus(item.itemId, 'Refused')
 
     await openDetails(ORS.b)
     await expect(UpdateOverseasSitePage.statusTag).toHaveText('Approved')

@@ -190,13 +190,13 @@ describe(`RA-698: answer a regulator's query on an in-year change request ${DOCK
 
   it("shows the queried item with the regulator's note and Change links on only the open fields", async () => {
     await ChangeRequestsPage.open(LIST_PATH)
-    await expect(ChangeRequestsPage.status(itemId)).toHaveText('QUERIED')
+    await expect(ChangeRequestsPage.status(itemId)).toHaveText('Queried')
     await ChangeRequestsPage.openItem(itemId)
     await expectStillOn(itemUrlPath)
 
     const detail = ChangeRequestDetailPage
     await expect(detail.pageHeading).toHaveText(SEEDED_NAME)
-    await expect(detail.statusTag).toHaveText('QUERIED')
+    await expect(detail.statusTag).toHaveText('Queried')
     await expect(detail.queryRaisedBanner).toHaveText(
       expect.stringContaining(
         'A query has been raised on this application for change.'
@@ -612,11 +612,11 @@ describe(`RA-698: answer a regulator's query on an in-year change request ${DOCK
 
   it('shows the item as Updated, with no way to change it', async () => {
     await ChangeRequestsPage.open(LIST_PATH)
-    await expect(ChangeRequestsPage.status(itemId)).toHaveText('UPDATED')
+    await expect(ChangeRequestsPage.status(itemId)).toHaveText('Updated')
     await ChangeRequestsPage.openItem(itemId)
 
     const detail = ChangeRequestDetailPage
-    await expect(detail.statusTag).toHaveText('UPDATED')
+    await expect(detail.statusTag).toHaveText('Updated')
     await expect(detail.queryRaisedBanner).not.toBeExisting()
     // What the operator answered is what the page shows now.
     await expect(detail.rowValue('site-name')).toHaveText(CHANGED.siteName)

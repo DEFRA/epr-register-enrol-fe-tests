@@ -112,7 +112,7 @@ describe(`RA-425: view ORSs and interim sites for an existing accreditation ${DO
       'Manage your registration and accreditation'
     )
     await expect(managePage.pageCaption).toHaveText(caption(year))
-    await expect(managePage.applicationStatusTag).toHaveText('GRANTED')
+    await expect(managePage.applicationStatusTag).toHaveText('Granted')
     await expect(managePage.accreditationNumber).toHaveText(
       accreditationNumber(year)
     )

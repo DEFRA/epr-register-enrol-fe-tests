@@ -235,14 +235,14 @@ describe('RA-252: Withdraw an accreditation application @docker-only', () => {
     // Happy path: a valid reason withdraws the application
     await WithdrawApplicationPage.withdrawWithReason('No longer required')
 
-    // AC08: redirected to the landing page with a success banner, WITHDRAWN
+    // AC08: redirected to the landing page with a success banner, Withdrawn
     // status, no more Continue/Withdraw links, and a Start new link instead
     await expect(browser).toHaveUrl(expect.stringContaining(landingUrl()))
     await expect($('.govuk-notification-banner')).toHaveText(
       expect.stringContaining('Application withdrawn')
     )
     await expect(OperatorAccreditationPage.applicationStatus).toHaveText(
-      expect.stringContaining('WITHDRAWN')
+      expect.stringContaining('Withdrawn')
     )
     await expect(
       await OperatorAccreditationPage.firstContinueLink.isExisting()

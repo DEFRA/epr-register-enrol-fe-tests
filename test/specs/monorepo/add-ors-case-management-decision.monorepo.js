@@ -54,9 +54,9 @@ import {
 //
 //   1 operator    adds Lyon to org 50019's accreditation and submits
 //   2 regulator   duly makes Lyon's work item: the operator's request shows
-//                 DULY MADE, and Lyon stays locked (no "Add to accreditation")
+//                 Duly made, and Lyon stays locked (no "Add to accreditation")
 //   3 regulator   refuses it, and confirms the applicant has been contacted:
-//                 the case closes as Refused, the request shows REFUSED, Lyon
+//                 the case closes as Refused, the request shows Refused, Lyon
 //                 stays registered and can be requested again
 //   4 operator    requests Lyon again and submits
 //   5 regulator   duly makes and approves it, entering a valid from date
@@ -66,7 +66,7 @@ import {
 //   5b regulator  corrects the valid from date, with a reason, while the
 //                 approval awaits contact (RA-800): the link goes once the
 //                 applicant has been contacted
-//   6 operator    the request shows GRANTED, valid from the corrected date
+//   6 operator    the request shows Granted, valid from the corrected date
 //                 (AC6, RA-800), and Lyon is tagged Approved
 //
 // The tests share the requests and run in order; each skips when the one
@@ -272,7 +272,7 @@ describe('RA-495: an add-ORS change request decided in case management @monorepo
     })
 
     await waitForItemStatus('DulyMade')
-    await expectOperatorStatus('DULY MADE')
+    await expectOperatorStatus('Duly made')
     await expectSiteLocked()
     progress.dulyMade = true
   })
@@ -295,7 +295,7 @@ describe('RA-495: an add-ORS change request decided in case management @monorepo
     progress.refusalPending = true
   })
 
-  it('Regulator: confirms contact, closing the case; the operator sees REFUSED and can request Lyon again', async function () {
+  it('Regulator: confirms contact, closing the case; the operator sees Refused and can request Lyon again', async function () {
     requireStage(this, progress, 'refusalPending')
 
     await reportStep(
@@ -319,7 +319,7 @@ describe('RA-495: an add-ORS change request decided in case management @monorepo
     expect(item.status).toBe('Rejected')
     expect(site.accreditationStatus).toBe('Registered')
     expect(site.pendingRequestId).toBeNull()
-    await expectOperatorStatus('REFUSED')
+    await expectOperatorStatus('Refused')
 
     await browser.url(OVERSEAS_SITES_PATH)
     await expect(
@@ -399,7 +399,7 @@ describe('RA-495: an add-ORS change request decided in case management @monorepo
     progress.corrected = true
   })
 
-  it('Regulator: confirms contact, granting it; the operator sees GRANTED, valid from the corrected date, and Lyon is accredited', async function () {
+  it('Regulator: confirms contact, granting it; the operator sees Granted, valid from the corrected date, and Lyon is accredited', async function () {
     requireStage(this, progress, 'corrected')
 
     await reportStep(
@@ -428,7 +428,7 @@ describe('RA-495: an add-ORS change request decided in case management @monorepo
     expect(site.accreditationStatus).toBe('Accredited')
     expect(site.pendingRequestId).toBeNull()
 
-    await expectOperatorStatus('GRANTED')
+    await expectOperatorStatus('Granted')
     await expect(ChangeRequestDetailPage.requestValidFrom).toHaveText(
       shownAsOperatorDate(CORRECTED_DATE)
     )

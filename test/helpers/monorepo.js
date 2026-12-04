@@ -113,7 +113,7 @@ async function mongosh(script) {
 /**
  * Deletes every accreditation application the organisation has for the
  * registration, and the case management work items raised for it, so the
- * journey starts from NOT STARTED. Visiting the accreditation page afterwards
+ * journey starts from Not started. Visiting the accreditation page afterwards
  * creates a fresh application.
  *
  * @param {{ organisationId: string, registrationId: string }} org

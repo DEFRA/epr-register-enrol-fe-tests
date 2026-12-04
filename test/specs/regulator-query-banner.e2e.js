@@ -130,7 +130,7 @@ describe('RA-439: REGULATOR_QUERY_TEXT_DISABLED kill switch for the regulator-qu
 
   // RA-590 removed the officer's free-text note from the banner, and removed
   // the banner from the query task list entirely (that page marks each
-  // queried section with a QUERIED tag instead). So this regression is now
+  // queried section with a Queried tag instead). So this regression is now
   // asserted on business-plan, which is the section under query here and
   // still renders the banner with its summary sentence and Change links.
   it('shows the regulator query banner, without the officer note, when REGULATOR_QUERY_TEXT_DISABLED is unset (regression)', async () => {

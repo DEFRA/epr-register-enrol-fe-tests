@@ -210,7 +210,7 @@ describe('RA-311: Respond to a regulator query and resubmit (FET-5) @docker-only
     // button now leads to the query task list, not the classic one
     await browser.url(landingUrl())
     await expect(OperatorAccreditationPage.applicationStatus).toHaveText(
-      expect.stringContaining('QUERIED')
+      expect.stringContaining('Queried')
     )
     await assertApplicationHeader(
       OperatorAccreditationPage,
@@ -374,7 +374,7 @@ describe('RA-311: Respond to a regulator query and resubmit (FET-5) @docker-only
       )
     )
     await expect(OperatorAccreditationPage.applicationStatus).toHaveText(
-      expect.stringContaining('UPDATED')
+      expect.stringContaining('Updated')
     )
     await assertApplicationHeader(
       OperatorAccreditationPage,

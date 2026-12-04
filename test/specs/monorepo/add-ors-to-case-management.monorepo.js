@@ -413,7 +413,7 @@ describe('RA-739: an add-ORS change request reaches case management @monorepo', 
     await reportStep('Operator: the item shows the query', async () => {
       await browser.url(itemPath)
       await ChangeRequestDetailPage.pageHeading.waitForDisplayed()
-      await expect(ChangeRequestDetailPage.statusTag).toHaveText('QUERIED')
+      await expect(ChangeRequestDetailPage.statusTag).toHaveText('Queried')
       await expect(ChangeRequestDetailPage.queryNote).toHaveText(
         QUERY_RESPONSE.note
       )
@@ -454,7 +454,7 @@ describe('RA-739: an add-ORS change request reaches case management @monorepo', 
     await reportStep('Operator: the item is Updated', async () => {
       expect((await backendItem(itemId)).status).toBe('Updated')
       await browser.url(itemPath)
-      await expect(ChangeRequestDetailPage.statusTag).toHaveText('UPDATED')
+      await expect(ChangeRequestDetailPage.statusTag).toHaveText('Updated')
       expect(await ChangeRequestDetailPage.rowIdsWithActions()).toEqual([])
     })
     progress.updated = true

@@ -8,7 +8,7 @@ import { randomInt } from 'node:crypto'
 // applications for the same org (50006, Glass exporter) in parallel workers,
 // and with ten or so picks from 1000 years, two landing on the same year
 // happened in a few percent of runs. They then shared one application, and
-// one spec's regulator query showed up in another's task list as QUERIED.
+// one spec's regulator query showed up in another's task list as Queried.
 //
 // wdio runs each spec file in its own worker and gives it an id ("0-15"). The
 // number after the dash is the spec's index in the run, and each index gets
