@@ -31,22 +31,24 @@ import {
  * - accreditation-applications: registrationId, reExOrganisationId,
  *   caseManagementWorkItemId
  * - registrations: organisationId
- * - overseas-sites: registrationId
+ * - overseas-sites: registrationId, proposedByApplicationId
  * - organisations: reExOrganisationId
  *
  * Each is repeatable (its values ORed) and ANDed with q and the other
- * filters. An id filter takes exactly 24 hex characters, else 400
- * invalid_<name>; caseManagementWorkItemId takes a GUID in 8-4-4-4-12 form,
- * else 400 invalid_case_management_work_item_id; reExOrganisationId takes 1 to 100 characters with no
- * control characters, matched exactly and case-sensitively, else 400
+ * filters. An id filter takes exactly 24 hex characters in either case and
+ * no padding, else 400 invalid_<name>; caseManagementWorkItemId takes a GUID
+ * in 8-4-4-4-12 form, else 400 invalid_case_management_work_item_id;
+ * reExOrganisationId takes 1 to 100 characters with no control characters,
+ * matched exactly and case-sensitively, else 400
  * invalid_re_ex_organisation_id. No match is a 200 empty page. The Admin UI
  * page itself has no e2e suite; its own tests cover the panel, so this spec
  * covers the HTTP contract.
  *
  * What this proves end to end that the backend's unit tests do not: that the
  * ids an operator's real journey writes through the frontend (an exporter
- * application with overseas reprocessing sites, submitted and then approved
- * by case management's status push, all dual-written:
+ * application with the overseas reprocessing sites ReEx seeds and one new
+ * one it proposes, submitted and then approved by case management's status
+ * push, all dual-written:
  * docker/config/operator-be.env) are the ones each filter finds, so that
  * every link in the chain organisation, registration, application,
  * accreditation and overseas site can be followed back from the other end;
@@ -76,17 +78,45 @@ describe('RA-755: Operator journey links on the admin API @docker-only', () => {
   let accreditation
   // The overseas reprocessing sites the accreditation holds.
   let overseasSiteIds
+  // The new overseas site the application proposed, by its run-unique name.
+  const proposedSiteName = `RA-755 ORS ${randomUUID()}`
 
   const ids = (response) => response.body.items.map((item) => item.id)
-  // Every row of one type, by a filter on a record other specs share.
+  // Every row of one type, by a filter on a record other specs share, read
+  // a page of the largest size at a time to the total. Other specs write to
+  // those records in parallel, and a write between two pages can add a row or
+  // move one across them (the search lists the most recently changed first),
+  // so a read whose pages disagree with each other's total, or whose distinct
+  // rows do not add up to it, is read again.
+  const PAGE_SIZE = 100
   async function searchAll(type, params) {
-    const response = await searchOperatorJourney(type, {
-      ...params,
-      limit: 100
-    })
-    expect(response.status).toBe(200)
-    expect(response.body.totalItems).toBe(response.body.items.length)
-    return response.body.items
+    const reads = []
+    for (let attempt = 1; attempt <= 3; attempt++) {
+      const rows = new Map()
+      const totals = new Set()
+      for (let pageNumber = 1; ; pageNumber++) {
+        const response = await searchOperatorJourney(type, {
+          ...params,
+          pageNumber,
+          limit: PAGE_SIZE
+        })
+        expect(response.status).toBe(200)
+        totals.add(response.body.totalItems)
+        for (const row of response.body.items) {
+          rows.set(row.id, row)
+        }
+        if (pageNumber * PAGE_SIZE >= response.body.totalItems) {
+          break
+        }
+      }
+      if (totals.size === 1 && totals.has(rows.size)) {
+        return [...rows.values()]
+      }
+      reads.push({ totals: [...totals], rows: rows.size })
+    }
+    throw new Error(
+      `${type} ${JSON.stringify(params)}: no consistent read in 3 attempts: ${JSON.stringify(reads)}`
+    )
   }
 
   before(async function () {
@@ -98,12 +128,28 @@ describe('RA-755: Operator journey links on the admin API @docker-only', () => {
     await LoginPage.loginAsOperator()
 
     // Glass exporter (organisation 50006): the application keeps the overseas
-    // sites ReEx seeds its registration with, and the approval copies the
-    // selected ones into the accreditation it creates.
+    // sites ReEx seeds its registration with and proposes one new one, and
+    // the approval copies the selected ones into the accreditation it
+    // creates.
     await OperatorPage.open()
     await OperatorPage.navigateToExporterAccreditationGlass()
     const { organisationId, applicationId } =
-      await submitExporterApplicationForYear(year, 'Glass')
+      await submitExporterApplicationForYear(year, 'Glass', {
+        proposedSite: {
+          siteName: proposedSiteName,
+          addressLine1: 'Verknuepfungsweg 7',
+          townOrCity: 'Munich',
+          country: 'Germany',
+          coordinates: '48.1351, 11.5820',
+          contactName: 'Test Contact',
+          contactEmail: 'test@ra755.example.com',
+          contactPhone: '+49 89 7654321',
+          // Glass's recycling operation.
+          operationCode: 'R5',
+          repatriatedLoadsDescription:
+            'Rejected loads are returned within 30 days at our expense.'
+        }
+      })
     reExOrganisationId = organisationId
     workItemId = await waitForWorkItemId(
       organisationId,
@@ -342,6 +388,47 @@ describe('RA-755: Operator journey links on the admin API @docker-only', () => {
         expect(row.registrationId).toBe(application.registrationId)
       }
     })
+
+    it('finds the one site the application proposed by the application’s id, and no seeded site (AC01)', async () => {
+      const response = await searchOperatorJourney('overseas-sites', {
+        proposedByApplicationId: application.id
+      })
+
+      expect(response.status).toBe(200)
+      expect(response.body.totalItems).toBe(1)
+      const [proposed] = response.body.items
+      expect(proposed.siteName).toBe(proposedSiteName)
+      expect(proposed.registrationId).toBe(application.registrationId)
+
+      // Repeated values are ORed, and the case of the hex makes no difference.
+      expect(
+        ids(
+          await searchOperatorJourney('overseas-sites', {
+            proposedByApplicationId: [
+              unknownObjectId(),
+              application.id.toUpperCase()
+            ]
+          })
+        )
+      ).toEqual([proposed.id])
+      // ANDed with the registration filter, and with q.
+      expect(
+        ids(
+          await searchOperatorJourney('overseas-sites', {
+            proposedByApplicationId: application.id,
+            registrationId: application.registrationId
+          })
+        )
+      ).toEqual([proposed.id])
+      expect(
+        (
+          await searchOperatorJourney('overseas-sites', {
+            proposedByApplicationId: application.id,
+            q: `ra-755-no-such-record-${randomUUID()}`
+          })
+        ).body
+      ).toEqual(EMPTY_PAGE)
+    })
   })
 
   describe('organisations', () => {
@@ -388,7 +475,12 @@ describe('RA-755: Operator journey links on the admin API @docker-only', () => {
     ['accreditations', 'overseasSiteId', 'invalid_overseas_site_id'],
     ['accreditation-applications', 'registrationId', 'invalid_registration_id'],
     ['registrations', 'organisationId', 'invalid_organisation_id'],
-    ['overseas-sites', 'registrationId', 'invalid_registration_id']
+    ['overseas-sites', 'registrationId', 'invalid_registration_id'],
+    [
+      'overseas-sites',
+      'proposedByApplicationId',
+      'invalid_proposed_by_application_id'
+    ]
   ]
   const RE_EX_ORGANISATION_FILTERS = [
     'accreditation-applications',
@@ -445,6 +537,8 @@ describe('RA-755: Operator journey links on the admin API @docker-only', () => {
         for (const id of [
           'not-an-id',
           unknownObjectId().slice(1),
+          ` ${unknownObjectId()}`,
+          `${unknownObjectId()} `,
           `${unknownObjectId()}0`,
           'g'.repeat(24)
         ]) {
@@ -507,6 +601,13 @@ describe('RA-755: Operator journey links on the admin API @docker-only', () => {
       expectProblem(
         await searchOperatorJourney('accreditations', {
           caseManagementWorkItemId: workItemId
+        }),
+        400,
+        'unknown_parameter'
+      )
+      expectProblem(
+        await searchOperatorJourney('accreditation-applications', {
+          proposedByApplicationId: application.id
         }),
         400,
         'unknown_parameter'
