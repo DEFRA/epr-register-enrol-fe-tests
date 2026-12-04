@@ -84,8 +84,8 @@ import {
 // The run first deletes 50025's change requests and the case management work
 // items and submissions they raised, so it can be run again and again.
 // RA-812 grants A's withdrawal and the Q9 tests change B; `after` puts both
-// back. The decision itself is covered by
-// mgmt-tests' ra-676 spec. The tests share one request and run in order:
+// back. The decision is made and confirmed here (RA-812); mgmt-tests' ra-676
+// and ra-812 specs cover its pages in depth. The tests share one request and run in order:
 // each skips when the one before did not get as far as it needs. Never run it
 // at the same time as the other specs on org 50025.
 
@@ -393,7 +393,7 @@ describe('RA-676: withdraw an accredited ORS from the accreditation @monorepo', 
       .find((s) => s.itemId === progress.itemId)
   }
 
-  it('RA-812 AC01-AC04: the regulator approves it with a valid to date and goes straight on to Confirm applicant contact', async function () {
+  it('RA-812 AC04: the regulator approves it with a valid to date and goes straight on to Confirm applicant contact', async function () {
     requireStage(this, progress, 'submitted')
     expect(progress.workItemId).toBeTruthy()
     await signInToCaseManagement()
@@ -402,11 +402,11 @@ describe('RA-676: withdraw an accredited ORS from the accreditation @monorepo', 
     await expect(CmWorkItemPage.stateTag).toHaveText(WORK_ITEM_STATES.dulyMade)
 
     await openWorkItem()
-    const landed = await approveWorkItem({
+    await approveWorkItem({
       note: 'RA-812 e2e: the withdrawal is in order.',
-      effectiveDate: validTo()
+      effectiveDate: validTo(),
+      expectLanding: 'confirm-contact'
     })
-    expect(landed).toBe('confirm-contact')
 
     // Cancel goes back to the work item, still awaiting contact.
     await CmConfirmContactPage.cancel()
@@ -426,8 +426,12 @@ describe('RA-676: withdraw an accredited ORS from the accreditation @monorepo', 
       validFrom: localDate(changedValidTo()),
       reason: 'RA-812 e2e: the operator asked for a later date.'
     })
+    const [y, m, d] = changedValidTo().split('-')
     await expect(CmWorkItemPage.flashBanner).toHaveText(
       expect.stringContaining('Updated')
+    )
+    await expect(CmWorkItemPage.flashBanner).toHaveText(
+      expect.stringContaining(`Valid to date updated to ${d}/${m}/${y}`)
     )
     await expect(CmWorkItemPage.stateTag).toHaveText(WORK_ITEM_STATES.approved)
     progress.changed = true

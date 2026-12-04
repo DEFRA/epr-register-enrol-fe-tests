@@ -583,10 +583,8 @@ describe(`RA-697: view in-year change requests ${DOCKER_ONLY_TAG}`, () => {
       await ChangeRequestDetailPage.open(`${LIST_PATH}/${item.itemId(year)}`)
 
       await expect(ChangeRequestDetailPage.statusTag).toHaveText('GRANTED')
+      // Its valid from date "Not applicable" and its valid to date.
       await expectRequestDetails(item, year)
-      await expect(ChangeRequestDetailPage.requestValidFrom).toHaveText(
-        'Not applicable'
-      )
     })
 
     // RA-812 AC10: a refused withdrawal has neither date.
