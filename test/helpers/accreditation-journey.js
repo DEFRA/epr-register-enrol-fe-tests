@@ -11,6 +11,10 @@ import BusinessPlanCheckAnswersPage from 'page-objects/business-plan-check-answe
 import SamplingPlanPage from 'page-objects/sampling-plan.page'
 import SubmitApplicationPage from 'page-objects/submit-application.page'
 import ApplicationSubmittedPage from 'page-objects/application-submitted.page'
+import OverseasReprocessingSitesPage from 'page-objects/overseas-reprocessing-sites.page'
+import ConfirmOverseasSitesPage from 'page-objects/confirm-overseas-sites.page'
+import BesEvidencePage from 'page-objects/bes-evidence.page'
+import { completeOverseasSites } from './case-management.js'
 import { disposableYear } from './disposable-year.js'
 
 const TASK_LIST_PATH = '/accreditation/task-list/'
@@ -87,6 +91,65 @@ export async function submitApplicationForYear(year) {
   // the backend and find caseManagementWorkItemId still unset. Generous
   // timeout: this is the tail of a long multi-section journey and the submit
   // to confirmation render is the slowest hop under a loaded parallel grid.
+  await ApplicationSubmittedPage.panelTitle.waitForDisplayed({
+    timeout: 30000,
+    timeoutMsg: 'Application submitted confirmation panel did not appear'
+  })
+
+  return application
+}
+
+/**
+ * The exporter counterpart of submitApplicationForYear: from an exporter
+ * material's landing page, opens its application for `year`, completes the
+ * PRN tonnage, business plan and sampling plan, keeps the overseas
+ * reprocessing sites ReEx seeded it with (each filled in through the backend
+ * by completeOverseasSites), uploads BES evidence for every one of them, and
+ * submits it.
+ *
+ * Pass a year no other spec uses on the same organisation, registration and
+ * material (a disposableYear()), or the specs share one application.
+ *
+ * @param {string} year
+ * @param {string} material the material, as the sampling plan asks for it
+ *   (e.g. 'Glass')
+ * @returns {Promise<{organisationId: string, registrationId: string, materialType: string, applicationId: string}>}
+ */
+export async function submitExporterApplicationForYear(year, material) {
+  if (!material) {
+    throw new Error('submitExporterApplicationForYear needs the material')
+  }
+  const application = await openApplicationForYear(year)
+
+  await completePrnBusinessPlanSamplingPlan({ material })
+
+  await TaskListPage.overseasSitesLink.click()
+  await expect(browser).toHaveUrl(
+    expect.stringContaining('/accreditation/select-overseas-sites')
+  )
+  await completeOverseasSites(
+    application.organisationId,
+    application.applicationId
+  )
+  await OverseasReprocessingSitesPage.continue()
+  await expect(browser).toHaveUrl(
+    expect.stringContaining('/confirm-overseas-sites')
+  )
+  await ConfirmOverseasSitesPage.confirmAndContinue()
+  await expect(browser).toHaveUrl(expect.stringContaining(TASK_LIST_PATH))
+
+  await TaskListPage.besLink.click()
+  await expect(browser).toHaveUrl(
+    expect.stringContaining('/accreditation/upload-evidence-for-overseas-site/')
+  )
+  await BesEvidencePage.uploadAllEvidence('business-plan.pdf')
+
+  await TaskListPage.assertAllTasksCompleted({ isExporter: true })
+  await TaskListPage.continueToSubmit()
+  await SubmitApplicationPage.submitApplication()
+
+  // As submitApplicationForYear: the submit has landed, and with it the case
+  // management work item, before this returns.
   await ApplicationSubmittedPage.panelTitle.waitForDisplayed({
     timeout: 30000,
     timeoutMsg: 'Application submitted confirmation panel did not appear'

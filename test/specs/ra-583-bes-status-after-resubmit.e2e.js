@@ -1,12 +1,10 @@
 import { browser, expect } from '@wdio/globals'
 import LoginPage from 'page-objects/login.page'
 import OperatorPage from 'page-objects/operator.page'
-import OperatorAccreditationPage from 'page-objects/operator-accreditation.page'
 import TaskListPage from 'page-objects/tasklist.page'
 import OverseasReprocessingSitesPage from 'page-objects/overseas-reprocessing-sites.page'
 import ConfirmOverseasSitesPage from 'page-objects/confirm-overseas-sites.page'
 import BesEvidencePage from 'page-objects/bes-evidence.page'
-import SubmitApplicationPage from 'page-objects/submit-application.page'
 import QueryTaskListPage from 'page-objects/query-task-list.page'
 import QueryDeclarationPage from 'page-objects/query-declaration.page'
 import {
@@ -14,7 +12,7 @@ import {
   raiseQuery,
   completeOverseasSites
 } from '../helpers/case-management.js'
-import { completePrnBusinessPlanSamplingPlan } from '../helpers/accreditation-journey.js'
+import { submitExporterApplicationForYear } from '../helpers/accreditation-journey.js'
 import { skipDockerOnlyOnDeployedEnvironment } from '../helpers/docker-only.js'
 import { disposableYear } from '../helpers/disposable-year.js'
 
@@ -66,59 +64,9 @@ describe('RA-583: BES status after an ORS+BES query resubmission @docker-only', 
 
   async function reachSubmittedExporterApplication() {
     await OperatorPage.navigateToExporterAccreditationGlass()
-    const landing = await browser.getUrl()
-    ;[, organisationId, registrationId, materialType] = new URL(
-      landing
-    ).pathname
-      .split('/')
-      .filter(Boolean)
     year = disposableYear()
-    await browser.url(landingUrl())
-
-    await OperatorAccreditationPage.clickContinue()
-    await browser.waitUntil(
-      async () =>
-        (await browser.getUrl()).includes('/accreditation/task-list/'),
-      { timeout: 10000, timeoutMsg: 'Did not reach task list' }
-    )
-    applicationId = (await browser.getUrl())
-      .split('/accreditation/task-list/')[1]
-      .split('?')[0]
-
-    await completePrnBusinessPlanSamplingPlan({ material: 'Glass' })
-
-    await expect(browser).toHaveUrl(
-      expect.stringContaining('/accreditation/task-list/')
-    )
-    await TaskListPage.overseasSitesLink.click()
-    await expect(browser).toHaveUrl(
-      expect.stringContaining('/accreditation/select-overseas-sites')
-    )
-    // RA-597: ReEx seeds this application with sites that have no contact
-    // details, recycling operations or codes, and the site list will not
-    // continue while any site in the application is missing them. This journey
-    // is about something else, so fill them in rather than walk each by hand.
-    await completeOverseasSites(organisationId, applicationId)
-    await OverseasReprocessingSitesPage.continue()
-    await expect(browser).toHaveUrl(
-      expect.stringContaining('/confirm-overseas-sites')
-    )
-    await ConfirmOverseasSitesPage.confirmAndContinue()
-
-    await expect(browser).toHaveUrl(
-      expect.stringContaining('/accreditation/task-list/')
-    )
-    await TaskListPage.besLink.click()
-    await expect(browser).toHaveUrl(
-      expect.stringContaining(
-        '/accreditation/upload-evidence-for-overseas-site/'
-      )
-    )
-    await BesEvidencePage.uploadAllEvidence('business-plan.pdf')
-
-    await TaskListPage.assertAllTasksCompleted({ isExporter: true })
-    await TaskListPage.continueToSubmit()
-    await SubmitApplicationPage.submitApplication()
+    ;({ organisationId, registrationId, materialType, applicationId } =
+      await submitExporterApplicationForYear(year, 'Glass'))
   }
 
   it('shows BES as Completed after resubmit when a query was raised on both ORS and BES', async () => {
