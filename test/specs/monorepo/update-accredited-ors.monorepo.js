@@ -67,6 +67,7 @@ import {
 // as it needs.
 
 const IN_YEAR_CHANGE_REFERENCE = /^IYC-ORS-\d{4}-\d{5}$/
+const SUBMISSION_REFERENCE = /^SUB-\d{4}-\d{4,}$/
 
 describe('RA-682: change accredited ORSs alongside adding one @monorepo', () => {
   const progress = {}
@@ -79,8 +80,8 @@ describe('RA-682: change accredited ORSs alongside adding one @monorepo', () => 
   }
 
   async function openRequests() {
-    await browser.url(`${changeRequestPath(applicationId)}/requests`)
-    await waitForPath('/requests')
+    await browser.url(`${MANAGE_PATH}/change-application`)
+    await waitForPath('/change-application')
   }
 
   before(function () {
@@ -167,7 +168,7 @@ describe('RA-682: change accredited ORSs alongside adding one @monorepo', () => 
       await waitForPath(`/update/${ORS.a.siteId}`)
     })
 
-    await expect(UpdateOverseasSitePage.statusTag).toHaveText('In progress')
+    await expect(UpdateOverseasSitePage.statusTag).toHaveText('Ready to submit')
     await expect(UpdateOverseasSitePage.rowValue('site-name')).toHaveText(
       'Gdansk Recycling'
     )
@@ -180,7 +181,7 @@ describe('RA-682: change accredited ORSs alongside adding one @monorepo', () => 
       1
     )
     await expect(AccreditationRequestsPage.requestType(ORS.a.orsId)).toHaveText(
-      'ORS update'
+      'Update approved ORS'
     )
     progress.a = true
   })
@@ -193,13 +194,13 @@ describe('RA-682: change accredited ORSs alongside adding one @monorepo', () => 
     await UpdateOverseasSitePage.continue()
     await waitForPath(`/update/${ORS.b.siteId}`)
     await UpdateOverseasSitePage.saveAndContinue()
-    await waitForPath('/requests')
+    await waitForPath('/change-application')
 
     await expect(AccreditationRequestsPage.requestRows).toBeElementsArrayOfSize(
       2
     )
     await expect(AccreditationRequestsPage.requestType(ORS.b.orsId)).toHaveText(
-      'ORS update'
+      'Update approved ORS'
     )
     await expect(AccreditationRequestsPage.chargeInset).not.toExist()
     progress.b = true
@@ -211,24 +212,24 @@ describe('RA-682: change accredited ORSs alongside adding one @monorepo', () => 
     await ManageOverseasSitesPage.addToAccreditation(ORS.c.siteId)
     await waitForPath(`/add/${ORS.c.siteId}`)
     await AddToAccreditationPage.continue()
-    await waitForPath('/requests')
+    await waitForPath('/change-application')
 
     await expect(AccreditationRequestsPage.requestRows).toBeElementsArrayOfSize(
       3
     )
     await expect(AccreditationRequestsPage.requestType(ORS.c.orsId)).toHaveText(
-      'Accreditation: new ORS'
+      'Add registered ORS to accreditation'
     )
     // Only the new ORS is charged; the updates show "-".
     await expect(
       AccreditationRequestsPage.requestCharge(ORS.c.orsId)
-    ).toHaveText('£328')
+    ).toHaveText('£328.00')
     for (const update of [ORS.a, ORS.b]) {
       await expect(
         AccreditationRequestsPage.requestCharge(update.orsId)
       ).toHaveText('-')
     }
-    await expect(AccreditationRequestsPage.chargeTotal).toHaveText('£328')
+    await expect(AccreditationRequestsPage.chargeTotal).toHaveText('£328.00')
     progress.c = true
   })
 
@@ -278,11 +279,11 @@ describe('RA-682: change accredited ORSs alongside adding one @monorepo', () => 
     requireStage(this, progress, 'interim')
     await openRequests()
     await AccreditationRequestsPage.removeRequest(ORS.b.orsId)
-    await waitForPath('/requests')
+    await waitForPath('/change-application')
     await expect(AccreditationRequestsPage.requestRows).toBeElementsArrayOfSize(
       2
     )
-    await expect(AccreditationRequestsPage.chargeTotal).toHaveText('£328')
+    await expect(AccreditationRequestsPage.chargeTotal).toHaveText('£328.00')
 
     await openDetails(ORS.b)
     await expect(UpdateOverseasSitePage.statusTag).toHaveText('Approved')
@@ -304,10 +305,10 @@ describe('RA-682: change accredited ORSs alongside adding one @monorepo', () => 
     await waitForPath('/declaration')
     await SubmitApplicationPage.submitApplication()
     // Reached only once case management has accepted both submissions.
-    // A charged change asks how to pay (RA-600); bank transfer goes on to /payment.
+    // A charged change asks how to pay (RA-600); bank transfer goes on to /bank-transfer.
     await waitForPath('/pay')
     await PayPage.payByBankTransfer(PAYMENT_OPTIONS.cardOrBankTransfer)
-    await waitForPath('/payment')
+    await waitForPath('/bank-transfer')
 
     const { requests } = await getAccreditationChanges(
       ORGANISATION_ID,
@@ -352,7 +353,7 @@ describe('RA-682: change accredited ORSs alongside adding one @monorepo', () => 
     await browser.url(
       `${changeRequestPath(applicationId)}/update/${ORS.a.siteId}`
     )
-    await expect(UpdateOverseasSitePage.statusTag).toHaveText('Pending')
+    await expect(UpdateOverseasSitePage.statusTag).toHaveText('Submitted')
     await expect(UpdateOverseasSitePage.pendingInset).toBeDisplayed()
     await expect(UpdateOverseasSitePage.rowAction('site-name')).not.toExist()
   })
@@ -407,7 +408,7 @@ describe('RA-682: change accredited ORSs alongside adding one @monorepo', () => 
     })
     await waitForPath(`/update/${ORS.e.siteId}`)
     await UpdateOverseasSitePage.saveAndContinue()
-    await waitForPath('/requests')
+    await waitForPath('/change-application')
     await expect(AccreditationRequestsPage.chargeInset).not.toExist()
     await AccreditationRequestsPage.continue()
     await waitForPath('/declaration')
@@ -415,18 +416,17 @@ describe('RA-682: change accredited ORSs alongside adding one @monorepo', () => 
     await SubmitApplicationPage.submitApplication()
     await waitForPath('/submitted')
 
-    // AC06: informed the submission succeeded, under E's reference.
+    // AC06: informed the submission succeeded, under its submission reference.
     await expect(UpdateOverseasSitePage.submittedPanel).toHaveText(
-      expect.stringContaining('In year change application submitted')
+      expect.stringContaining('In-year change application submitted')
     )
-    await expect(
-      UpdateOverseasSitePage.submittedReferences
-    ).toBeElementsArrayOfSize(1)
     await expect(UpdateOverseasSitePage.submittedReference).toHaveText(
-      IN_YEAR_CHANGE_REFERENCE
+      SUBMISSION_REFERENCE
     )
     await expect(UpdateOverseasSitePage.submittedNext).toHaveText(
-      expect.stringContaining('There is no charge')
+      expect.stringContaining(
+        'Your in-year change application will be assessed by your regulator.'
+      )
     )
 
     // Case management may record the submission after the operator's page

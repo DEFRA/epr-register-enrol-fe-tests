@@ -174,7 +174,7 @@ describe(`RA-765: the manage page offers the accreditation year to apply for ${D
       String(year)
     )
     await expect(OperatorAccreditationPage.applicationStatus).toHaveText(
-      expect.stringContaining('REFUSED')
+      expect.stringContaining('Refused')
     )
     // Starting anew posts to the Re/Ex ids the natural-number URL resolved to.
     expect(await OperatorAccreditationPage.startNewFormAction()).toBe(

@@ -14,9 +14,9 @@ export const registrationNumber = (year) => `R${yearSuffix(year)}EX0500250001PL`
 export const MANAGE_PATH = `/manage/${ORGANISATION_ID}/${registrationNumber(seededRegistrationYear())}/${MATERIAL}`
 export const OVERSEAS_SITES_PATH = `${MANAGE_PATH}/overseas-sites`
 
-// The change request pages under the accreditation application: the
-// request's sites (/requests) and each accredited site's details
-// (/update/{siteId}).
+// The change request pages under the accreditation application: each
+// accredited site's details (/update/{siteId}). RA-659: the change
+// application, declaration and submitted pages are on the manage path.
 export const changeRequestPath = (applicationId) =>
   `/accreditation/manage-overseas-sites/${applicationId}`
 

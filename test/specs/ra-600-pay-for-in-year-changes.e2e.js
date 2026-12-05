@@ -1,6 +1,7 @@
 import { browser, expect } from '@wdio/globals'
 import LoginPage from 'page-objects/login.page'
 import ManageRegistrationAccreditationPage from 'page-objects/manage-registration-accreditation.page'
+import ManageOverseasSitesPage from 'page-objects/manage-overseas-sites.page'
 import SubmitApplicationPage from 'page-objects/submit-application.page'
 import PayPage, { PAYMENT_OPTIONS } from 'page-objects/pay.page'
 import InYearChangeApplicationPage from 'page-objects/in-year-change-application.page'
@@ -27,11 +28,12 @@ import {
 } from '../fixtures/payment-journeys-org.js'
 
 // RA-600: after the declaration a charged in-year change asks how to pay;
-// the operator can pay later, find the application again from the dashboard
-// and come back to pay; over the card limit only bank transfer is offered;
-// and a free change has no payment step. Card payment itself goes to GOV.UK
-// Pay, which this stack has no key for, so it is left to the backend's and
-// frontend's own tests and to manual testing against the sandbox.
+// the operator can pay later and come back to pay through the Submitted rows'
+// link on the manage ORS page (RA-659); over the
+// card limit only bank transfer is offered; and a free change has no payment
+// step. Card payment itself goes to GOV.UK Pay, which this stack has no key
+// for, so it is left to the backend's and frontend's own tests and to manual
+// testing against the sandbox.
 //
 // Owns org 50044 (test/fixtures/payment-journeys-org.js). Each `it()` builds
 // its own request through the backend's API, then submits it through the
@@ -95,8 +97,9 @@ describe(`RA-600: pay for an in-year change ${DOCKER_ONLY_TAG}`, () => {
     await SubmitApplicationPage.submitApplication()
   }
 
-  it('asks how to pay, and an application paid later can be found from the dashboard and returned to the pay page (RA-718, RA-777)', async () => {
-    await addSites(registeredSiteIds(2, 2))
+  it('asks how to pay, and an application paid later is returned to from its rows on the manage ORS page (RA-718, RA-659)', async () => {
+    const siteIds = registeredSiteIds(2, 2)
+    await addSites(siteIds)
     const requestId = await currentRequestId()
     await submitThroughDeclaration()
 
@@ -110,39 +113,38 @@ describe(`RA-600: pay for an in-year change ${DOCKER_ONLY_TAG}`, () => {
     if (references.length > 0) {
       expect(references).toEqual([expect.stringMatching(/^SUB-\d{4}-\d+$/)])
     }
-    await expect(PayPage.total).toHaveText('£656')
+    await expect(PayPage.total).toHaveText('£656.00')
     await PayPage.expectPaymentOptions(PAYMENT_OPTIONS.cardOrBankTransfer)
 
-    // Pay later: nothing is paid and the dashboard says so.
+    // Pay later: nothing is paid, so each of the application's Submitted rows
+    // links to it to pay (RA-659).
     await PayPage.payLater()
     await ManageRegistrationAccreditationPage.open(MANAGE_PATH)
-    await expect(
-      ManageRegistrationAccreditationPage.outstandingPaymentBanner
-    ).toHaveText(
-      expect.stringContaining(
-        'You still need to pay for the in year change application that you submitted.'
+    await ManageRegistrationAccreditationPage.openManageOverseasSites()
+    for (const siteId of siteIds) {
+      await expect(ManageOverseasSitesPage.siteStatusTag(siteId)).toHaveText(
+        'Submitted'
       )
-    )
-    // The applications table: this run's application, by its request id
-    // (an earlier run's may be there too), with what it owes; View opens it.
-    await expect(
-      ManageRegistrationAccreditationPage.changeRequestsSummaryCharge(requestId)
-    ).toHaveText('£656')
-    await expect(
-      ManageRegistrationAccreditationPage.changeRequestsSummaryStatus(requestId)
-    ).toHaveText('SUBMITTED')
-    await ManageRegistrationAccreditationPage.clickAndWaitForNextPage(
-      ManageRegistrationAccreditationPage.changeRequestsSummaryViewLink(
-        requestId
+      await expect(ManageOverseasSitesPage.payRequestLink(siteId)).toHaveText(
+        expect.stringContaining('Pay for this application')
       )
+      await expect(
+        ManageOverseasSitesPage.payRequestLink(siteId)
+      ).toHaveAttribute(
+        'href',
+        expect.stringContaining(`/change-applications/${requestId}`)
+      )
+    }
+    await ManageOverseasSitesPage.clickAndWaitForNextPage(
+      ManageOverseasSitesPage.payRequestLink(siteIds[0])
     )
-    await waitForPath('/application')
+    await waitForPath(`/change-applications/${requestId}`)
     await expect(InYearChangeApplicationPage.pageHeading).toHaveText(
-      'In year change application'
+      'In-year change application'
     )
     await expect(InYearChangeApplicationPage.sites).toBeElementsArrayOfSize(2)
     await expect(InYearChangeApplicationPage.outstandingTotal).toHaveText(
-      '£656'
+      '£656.00'
     )
     await InYearChangeApplicationPage.payApplicationCharge()
 
@@ -152,8 +154,8 @@ describe(`RA-600: pay for an in-year change ${DOCKER_ONLY_TAG}`, () => {
     expect(new URL(await browser.getUrl()).searchParams.get('resume')).toBe('1')
     await expect(PayPage.submittedPanel).not.toBeExisting()
     await PayPage.payByBankTransfer(PAYMENT_OPTIONS.cardOrBankTransfer)
-    await waitForPath('/payment')
-    await expect(InYearBankTransferPage.bankAmount).toHaveText('£656')
+    await waitForPath('/bank-transfer')
+    await expect(InYearBankTransferPage.bankAmount).toHaveText('£656.00')
     // The reference to quote (RA-722): an England exporter's, by org number.
     await expect(InYearBankTransferPage.paymentReference).toHaveText(
       `PR/PK/EXP/${ORGANISATION_ID}`
@@ -161,20 +163,20 @@ describe(`RA-600: pay for an in-year change ${DOCKER_ONLY_TAG}`, () => {
   })
 
   it('offers only bank transfer over the £5,000 card limit (RA-718 AC04)', async () => {
-    // 16 sites at £328 is £5,248.
+    // 16 sites at £328.00 is £5,248.00.
     await addSites(registeredSiteIds(4, 16))
     await submitThroughDeclaration()
 
     await waitForPath('/pay')
-    await expect(PayPage.total).toHaveText('£5,248')
+    await expect(PayPage.total).toHaveText('£5,248.00')
     await expect(PayPage.cardNotAvailable).toHaveText(
       expect.stringContaining(
         'is more than the card payment limit of £5,000, so you’ll need to pay by bank transfer.'
       )
     )
     await PayPage.payByBankTransfer(PAYMENT_OPTIONS.bankTransferOnly)
-    await waitForPath('/payment')
-    await expect(InYearBankTransferPage.bankAmount).toHaveText('£5,248')
+    await waitForPath('/bank-transfer')
+    await expect(InYearBankTransferPage.bankAmount).toHaveText('£5,248.00')
   })
 
   it('has no payment step for a change with no charge (RA-682 AC05)', async () => {

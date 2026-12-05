@@ -68,15 +68,15 @@ describe('RA-368: Push CM status changes to OJ @docker-only', () => {
     })
     await browser.url(landingUrl(year))
     await expect(OperatorAccreditationPage.applicationStatus).toHaveText(
-      expect.stringContaining('DULY MADE')
+      expect.stringContaining('Duly made')
     )
 
     // RA-527 follow-up: CM's "Assessment started" action (`start-assessment`)
     // now lands on its internal `assessment-started` state, which CM still
     // shows as "Duly made" and never pushes, so the operator keeps seeing
-    // DULY MADE after a start. Should that state ever be pushed (a
-    // misconfiguration or a replay), OJ maps it to DULY MADE too, never
-    // UPDATED.
+    // Duly made after a start. Should that state ever be pushed (a
+    // misconfiguration or a replay), OJ maps it to Duly made too, never
+    // Updated.
     await pushStatusChanged(organisationId, applicationId, {
       toStateId: 'assessment-started',
       toStateDisplayName: 'Duly made',
@@ -86,7 +86,7 @@ describe('RA-368: Push CM status changes to OJ @docker-only', () => {
     })
     await browser.url(landingUrl(year))
     await expect(OperatorAccreditationPage.applicationStatus).toHaveText(
-      expect.stringContaining('DULY MADE')
+      expect.stringContaining('Duly made')
     )
 
     // RA-368 / RA-527 follow-up: CM reaches assessment-in-progress from a
@@ -103,7 +103,7 @@ describe('RA-368: Push CM status changes to OJ @docker-only', () => {
     })
     await browser.url(landingUrl(year))
     await expect(OperatorAccreditationPage.applicationStatus).toHaveText(
-      expect.stringContaining('UPDATED')
+      expect.stringContaining('Updated')
     )
 
     // RA-368: awaiting-decision is CM's "submit for decision" action, and
@@ -118,7 +118,7 @@ describe('RA-368: Push CM status changes to OJ @docker-only', () => {
     })
     await browser.url(landingUrl(year))
     await expect(OperatorAccreditationPage.applicationStatus).toHaveText(
-      expect.stringContaining('AWAITING DECISION')
+      expect.stringContaining('Awaiting decision')
     )
 
     // Case management issues the accreditation number before it approves
@@ -139,7 +139,7 @@ describe('RA-368: Push CM status changes to OJ @docker-only', () => {
     // RA-415: CM renamed its "Approved" label to "Granted" - OJ's own status
     // tag now mirrors that instead of still showing "APPROVED".
     await expect(OperatorAccreditationPage.applicationStatus).toHaveText(
-      expect.stringContaining('GRANTED')
+      expect.stringContaining('Granted')
     )
     // RA-415: Approved joins Withdrawn as a terminal status the landing page
     // must not offer a Continue link for.
@@ -184,10 +184,10 @@ describe('RA-368: Push CM status changes to OJ @docker-only', () => {
       occurredAt: new Date().toISOString()
     })
     await browser.url(landingUrl(year))
-    // RA-423: OJ's own label for CM's rejected state must read REFUSED, not
+    // RA-423: OJ's own label for CM's rejected state must read Refused, not
     // REJECTED - CM already displays this outcome as "Refused".
     await expect(OperatorAccreditationPage.applicationStatus).toHaveText(
-      expect.stringContaining('REFUSED')
+      expect.stringContaining('Refused')
     )
     await expect(
       await OperatorAccreditationPage.firstContinueLink.isExisting()
@@ -239,7 +239,7 @@ describe('RA-368: Push CM status changes to OJ @docker-only', () => {
 
     await browser.url(landingUrl(year))
     await expect(OperatorAccreditationPage.applicationStatus).toHaveText(
-      expect.stringContaining('WITHDRAWN')
+      expect.stringContaining('Withdrawn')
     )
     // RA-423: Withdrawn is terminal too, reached here via the withdraw
     // endpoint rather than a CM push - due date still shows COMPLETED.

@@ -1,3 +1,4 @@
+import { enterAutocompleteValue } from 'page-objects/accessible-autocomplete'
 import { Page } from 'page-objects/page'
 
 class AddOrsSiteLocationPage extends Page {
@@ -65,7 +66,9 @@ class AddOrsSiteLocationPage extends Page {
       await this.addressLine2Input.setValue(addressLine2)
     }
     await this.townOrCityInput.setValue(townOrCity)
-    await this.countryInput.setValue(country)
+    // Blurred, so the autocomplete writes it back to its <select> even when
+    // no other field is filled after it.
+    await enterAutocompleteValue(this.countryInput, country)
     if (coordinates) {
       await this.coordinatesInput.setValue(coordinates)
     }

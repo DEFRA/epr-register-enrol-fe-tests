@@ -54,9 +54,9 @@ import {
 //
 //   1 operator    adds Lyon to org 50019's accreditation and submits
 //   2 regulator   duly makes Lyon's work item: the operator's request shows
-//                 DULY MADE, and Lyon stays locked (no "Add to accreditation")
+//                 Duly made, and Lyon stays locked (no "Add to accreditation")
 //   3 regulator   refuses it, and confirms the applicant has been contacted:
-//                 the case closes as Refused, the request shows REFUSED, Lyon
+//                 the case closes as Refused, the request shows Refused, Lyon
 //                 stays registered and can be requested again
 //   4 operator    requests Lyon again and submits
 //   5 regulator   duly makes and approves it, entering a valid from date
@@ -66,7 +66,7 @@ import {
 //   5b regulator  corrects the valid from date, with a reason, while the
 //                 approval awaits contact (RA-800): the link goes once the
 //                 applicant has been contacted
-//   6 operator    the request shows GRANTED, valid from the corrected date
+//   6 operator    the request shows Granted, valid from the corrected date
 //                 (AC6, RA-800), and Lyon is tagged Approved
 //
 // The tests share the requests and run in order; each skips when the one
@@ -173,11 +173,16 @@ describe('RA-495: an add-ORS change request decided in case management @monorepo
     await expect(ChangeRequestDetailPage.statusTag).toHaveText(text)
   }
 
+  // RA-659: one tag per row, so while the request is assessed Submitted takes
+  // Registered's place.
   async function expectSiteLocked() {
     await browser.url(OVERSEAS_SITES_PATH)
-    await expect(ManageOverseasSitesPage.orsStatusTag(SITE.siteId)).toHaveText(
-      'Registered'
+    await expect(ManageOverseasSitesPage.siteStatusTag(SITE.siteId)).toHaveText(
+      'Submitted'
     )
+    await expect(
+      ManageOverseasSitesPage.orsStatusTag(SITE.siteId)
+    ).not.toBeExisting()
     await expect(
       ManageOverseasSitesPage.addToAccreditationButton(SITE.siteId)
     ).not.toBeExisting()
@@ -190,14 +195,14 @@ describe('RA-495: an add-ORS change request decided in case management @monorepo
     await ManageOverseasSitesPage.addToAccreditation(SITE.siteId)
     await waitForPath(`/add/${SITE.siteId}`)
     await AddToAccreditationPage.continue()
-    await waitForPath('/requests')
+    await waitForPath('/change-application')
     await AccreditationRequestsPage.continue()
     await waitForPath('/declaration')
     await SubmitApplicationPage.submitApplication()
-    // A charged change asks how to pay (RA-600); bank transfer goes on to /payment.
+    // A charged change asks how to pay (RA-600); bank transfer goes on to /bank-transfer.
     await waitForPath('/pay')
     await PayPage.payByBankTransfer(PAYMENT_OPTIONS.cardOrBankTransfer)
-    await waitForPath('/payment')
+    await waitForPath('/bank-transfer')
 
     const { requests } = await getAccreditationChanges(
       ORGANISATION_ID,
@@ -267,7 +272,7 @@ describe('RA-495: an add-ORS change request decided in case management @monorepo
     })
 
     await waitForItemStatus('DulyMade')
-    await expectOperatorStatus('DULY MADE')
+    await expectOperatorStatus('Duly made')
     await expectSiteLocked()
     progress.dulyMade = true
   })
@@ -290,7 +295,7 @@ describe('RA-495: an add-ORS change request decided in case management @monorepo
     progress.refusalPending = true
   })
 
-  it('Regulator: confirms contact, closing the case; the operator sees REFUSED and can request Lyon again', async function () {
+  it('Regulator: confirms contact, closing the case; the operator sees Refused and can request Lyon again', async function () {
     requireStage(this, progress, 'refusalPending')
 
     await reportStep(
@@ -314,7 +319,7 @@ describe('RA-495: an add-ORS change request decided in case management @monorepo
     expect(item.status).toBe('Rejected')
     expect(site.accreditationStatus).toBe('Registered')
     expect(site.pendingRequestId).toBeNull()
-    await expectOperatorStatus('REFUSED')
+    await expectOperatorStatus('Refused')
 
     await browser.url(OVERSEAS_SITES_PATH)
     await expect(
@@ -394,7 +399,7 @@ describe('RA-495: an add-ORS change request decided in case management @monorepo
     progress.corrected = true
   })
 
-  it('Regulator: confirms contact, granting it; the operator sees GRANTED, valid from the corrected date, and Lyon is accredited', async function () {
+  it('Regulator: confirms contact, granting it; the operator sees Granted, valid from the corrected date, and Lyon is accredited', async function () {
     requireStage(this, progress, 'corrected')
 
     await reportStep(
@@ -423,7 +428,7 @@ describe('RA-495: an add-ORS change request decided in case management @monorepo
     expect(site.accreditationStatus).toBe('Accredited')
     expect(site.pendingRequestId).toBeNull()
 
-    await expectOperatorStatus('GRANTED')
+    await expectOperatorStatus('Granted')
     await expect(ChangeRequestDetailPage.requestValidFrom).toHaveText(
       shownAsOperatorDate(CORRECTED_DATE)
     )
@@ -545,14 +550,14 @@ describe("RA-495: a granted add-ORS request writes the operator's supplied answe
         await waitForPath(`/add/${IZMIR.siteId}`)
 
         await AddToAccreditationPage.continue()
-        await waitForPath('/requests')
+        await waitForPath('/change-application')
         await AccreditationRequestsPage.continue()
         await waitForPath('/declaration')
         await SubmitApplicationPage.submitApplication()
-        // A charged change asks how to pay (RA-600); bank transfer goes on to /payment.
+        // A charged change asks how to pay (RA-600); bank transfer goes on to /bank-transfer.
         await waitForPath('/pay')
         await PayPage.payByBankTransfer(PAYMENT_OPTIONS.cardOrBankTransfer)
-        await waitForPath('/payment')
+        await waitForPath('/bank-transfer')
       }
     )
 

@@ -53,7 +53,7 @@ import { accreditationYear } from '../../config.js'
 //                 business plan and sampling plan, the exporter's overseas
 //                 sites and BES evidence
 //   3 operator    answers both queries - for the exporter, a new overseas site
-//                 with an interim site - and resubmits, so both read UPDATED
+//                 with an interim site - and resubmits, so both read Updated
 //   4 regulator   sees what each query response changed, continues the
 //                 review, approves both and confirms the applicant has been
 //                 contacted, so both are Granted, which the operator then sees
@@ -252,13 +252,13 @@ describe(`Accreditation case management workflow ${accreditationYear} @monorepo`
    * queried tasks are the ones open to update.
    */
   async function openQueriedApplication(application) {
-    expect(await openAccreditation(application.org)).toBe('QUERIED')
+    expect(await openAccreditation(application.org)).toBe('Queried')
     await OperatorAccreditationPage.clickContinue()
     await expect(browser).toHaveUrl(
       expect.stringContaining('/accreditation/query-task-list/')
     )
     for (const task of application.queriedTasks) {
-      await expect(QueryTaskListPage.taskTag(task)).toHaveText('QUERIED')
+      await expect(QueryTaskListPage.taskTag(task)).toHaveText('Queried')
     }
   }
 
@@ -266,7 +266,7 @@ describe(`Accreditation case management workflow ${accreditationYear} @monorepo`
     await reportStep(`Operator: resubmit the ${type} application`, async () => {
       await resubmitApplication()
       await expect(OperatorAccreditationPage.applicationStatus).toHaveText(
-        'UPDATED'
+        'Updated'
       )
     })
     progress[type].updated = true
@@ -390,20 +390,20 @@ describe(`Accreditation case management workflow ${accreditationYear} @monorepo`
     await approveAndGrant('exporter')
   })
 
-  it('Operator: both applications read GRANTED', async function () {
+  it('Operator: both applications read Granted', async function () {
     requireStage(this, 'granted')
     await signInAsOperator()
 
     for (const [type, application] of Object.entries(APPLICATIONS)) {
-      await reportStep(`Operator: the ${type} application reads GRANTED`, () =>
+      await reportStep(`Operator: the ${type} application reads Granted`, () =>
         // Case management pushes the status to the operator side.
         browser.waitUntil(
           async () =>
-            (await openAccreditation(application.org)).includes('GRANTED'),
+            (await openAccreditation(application.org)).includes('Granted'),
           {
             timeout: 60000,
             interval: 5000,
-            timeoutMsg: `The ${type} application did not read GRANTED`
+            timeoutMsg: `The ${type} application did not read Granted`
           }
         )
       )

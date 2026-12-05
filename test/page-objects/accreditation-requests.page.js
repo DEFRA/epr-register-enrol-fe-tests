@@ -1,9 +1,8 @@
 import { Page } from 'page-objects/page'
 
-// RA-492 (f05), RA-717 (Figma "Request"): "In year change application" — the
-// in-progress changes to a granted accreditation, with each row's charge and
-// the total (AC03/AC04), at
-// .../manage-overseas-sites/{applicationId}/requests.
+// RA-492 (f05), RA-717 (Figma "Request"): "In-year change application" — the
+// in-progress changes to the registration, with each row's charge and the
+// total (AC03/AC04), at {managePath}/change-application (RA-659).
 class AccreditationRequestsPage extends Page {
   get pageHeading() {
     return $('[data-testid="page-heading"]')
@@ -25,7 +24,7 @@ class AccreditationRequestsPage extends Page {
     return $('[data-testid="charge-inset"]')
   }
 
-  // "Each new overseas reprocessing site … is charged at £328."
+  // "Each new overseas reprocessing site … is charged at £328.00."
   get chargeEach() {
     return $('[data-testid="charge-each"]')
   }
@@ -53,31 +52,33 @@ class AccreditationRequestsPage extends Page {
 
   // The error summary's entry for a site, linking to its summary: incomplete
   // with no reason, or 3bb.49 refused at submit for its BES files with the
-  // refusal's reason (maxFiles or duplicateFilename).
-  errorRequest(orsId, reason) {
+  // refusal's reason (maxFiles or duplicateFilename). Rows here and below are
+  // keyed by ORS ID, or (RA-659) a new ORS's by its item id.
+  errorRequest(rowId, reason) {
     const suffix = reason ? `-${reason}` : ''
-    return $(`[data-testid="error-request-${orsId}${suffix}"]`)
+    return $(`[data-testid="error-request-${rowId}${suffix}"]`)
   }
 
-  requestRow(orsId) {
-    return $(`[data-testid="request-row-${orsId}"]`)
+  requestRow(rowId) {
+    return $(`[data-testid="request-row-${rowId}"]`)
   }
 
-  requestSiteName(orsId) {
-    return $(`[data-testid="request-site-name-${orsId}"]`)
+  requestSiteName(rowId) {
+    return $(`[data-testid="request-site-name-${rowId}"]`)
   }
 
-  requestType(orsId) {
-    return $(`[data-testid="request-type-${orsId}"]`)
+  requestType(rowId) {
+    return $(`[data-testid="request-type-${rowId}"]`)
   }
 
-  // A new ORS's charge, or "-" for an update.
-  requestCharge(orsId) {
-    return $(`[data-testid="request-charge-${orsId}"]`)
+  // RA-659: each row's own charge: "-" for one that costs nothing. A new ORS's
+  // row is keyed by its item id, as it has no ORS ID yet.
+  requestCharge(rowId) {
+    return $(`[data-testid="request-charge-${rowId}"]`)
   }
 
-  requestViewLink(orsId) {
-    return $(`[data-testid="request-view-${orsId}"]`)
+  requestViewLink(rowId) {
+    return $(`[data-testid="request-view-${rowId}"]`)
   }
 
   async addAnotherRequest() {
@@ -89,9 +90,9 @@ class AccreditationRequestsPage extends Page {
   }
 
   // RA-682: an ORS update's Remove, which takes it out of the request.
-  async removeRequest(orsId) {
+  async removeRequest(rowId) {
     await this.clickAndWaitForNextPage(
-      $(`[data-testid="request-remove-${orsId}"]`)
+      $(`[data-testid="request-remove-${rowId}"]`)
     )
   }
 }
