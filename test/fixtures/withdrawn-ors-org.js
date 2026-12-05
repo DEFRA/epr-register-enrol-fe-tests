@@ -40,13 +40,13 @@ const item = (request, fields) => ({
 export const CHANGE_ITEMS = {
   bilbaoWithdrawalRefused: item(1, {
     orsId: '002',
-    type: 'Accreditation: ORS withdraw',
+    type: 'Withdraw approved ORS',
     status: 'Refused',
     sent: dayOf(4, 20)
   }),
   corkWithdrawalGranted: item(2, {
     orsId: '001',
-    type: 'Accreditation: ORS withdraw',
+    type: 'Withdraw approved ORS',
     status: 'Granted',
     sent: dayOf(9, 1),
     validTo: dayOf(9, 30)
