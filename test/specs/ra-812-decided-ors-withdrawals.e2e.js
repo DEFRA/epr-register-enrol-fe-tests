@@ -95,7 +95,7 @@ describe(`RA-812: decided ORS withdrawals ${DOCKER_ONLY_TAG}`, () => {
     const item = corkWithdrawalGranted
     await ChangeRequestDetailPage.open(`${LIST_PATH}/${item.itemId(year)}`)
 
-    await expect(ChangeRequestDetailPage.statusTag).toHaveText('GRANTED')
+    await expect(ChangeRequestDetailPage.statusTag).toHaveText('Granted')
     await expectSubmittedDetails(item, year)
     await expect(ChangeRequestDetailPage.requestValidFrom).toHaveText(
       'Not applicable'
@@ -109,7 +109,7 @@ describe(`RA-812: decided ORS withdrawals ${DOCKER_ONLY_TAG}`, () => {
     const item = bilbaoWithdrawalRefused
     await ChangeRequestDetailPage.open(`${LIST_PATH}/${item.itemId(year)}`)
 
-    await expect(ChangeRequestDetailPage.statusTag).toHaveText('REFUSED')
+    await expect(ChangeRequestDetailPage.statusTag).toHaveText('Refused')
     await expectSubmittedDetails(item, year)
     await expect(ChangeRequestDetailPage.requestValidFrom).toHaveText(
       'Not applicable'
