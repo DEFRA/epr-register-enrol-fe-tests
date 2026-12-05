@@ -2,12 +2,24 @@ import { browser, expect } from '@wdio/globals'
 import AccreditationRequestsPage from 'page-objects/accreditation-requests.page'
 import AddOrsSiteLocationPage from 'page-objects/add-ors-site-location.page'
 import AddToAccreditationPage from 'page-objects/add-to-accreditation.page'
+import ChangeRequestDetailPage from 'page-objects/change-request-detail.page'
+import CmChangeValidFromPage from 'page-objects/cm-change-valid-from.page'
+import CmConfirmContactPage from 'page-objects/cm-confirm-contact.page'
+import CmWorkItemPage from 'page-objects/cm-work-item.page'
 import ManageOverseasSitesPage from 'page-objects/manage-overseas-sites.page'
 import SubmitApplicationPage from 'page-objects/submit-application.page'
 import UpdateOverseasSitePage from 'page-objects/update-overseas-site.page'
 import WithdrawOverseasSitePage from 'page-objects/withdraw-overseas-site.page'
 
+import {
+  WORK_ITEM_STATES,
+  approveWorkItem,
+  confirmApplicantContact,
+  dulyMakeWorkItem,
+  signInToCaseManagement
+} from '../../helpers/case-management-journey.js'
 import { getAccreditationChanges } from '../../helpers/case-management.js'
+import { changeValidFromDate } from '../../helpers/monorepo-case-management.js'
 import { assertDeclarationContent } from '../../helpers/declaration.js'
 import {
   WITHDRAW_OVERSEAS_SITE_TYPE_ID as WITHDRAW,
@@ -57,6 +69,11 @@ import {
 //   5 AC04       A is pending, and reads only Submitted until the regulator
 //                decides; E can still be withdrawn
 //   6            case management raised one free ORS withdrawal work item
+//   6a RA-812    the regulator duly makes and approves it with a valid to
+//                date, which goes straight on to Confirm applicant contact;
+//                changes the date before contacting the applicant, then
+//                confirms contact: the operator's request shows GRANTED,
+//                valid to the changed date, with no valid from date (AC07)
 //   7 Q9         a withdrawn ORS (B, put in the state a granted withdrawal
 //                leaves it in) is Registered, and is added again through the
 //                normal journey: its old answers are filled in and editable,
@@ -66,14 +83,31 @@ import {
 //
 // The run first deletes 50025's change requests and the case management work
 // items and submissions they raised, so it can be run again and again.
-// Nothing here is approved, so the seeded ORSs never change, except B in the
-// last test, which `after` puts back. The decision itself is covered by
-// mgmt-tests' ra-676 spec. The tests share one request and run in order:
+// RA-812 grants A's withdrawal and the Q9 tests change B; `after` puts both
+// back. The decision is made and confirmed here (RA-812); mgmt-tests' ra-676
+// and ra-812 specs cover its pages in depth. The tests share one request and run in order:
 // each skips when the one before did not get as far as it needs. Never run it
 // at the same time as the other specs on org 50025.
 
 const IN_YEAR_CHANGE_REFERENCE = /^IYC-ORS-\d{4}-\d{5}$/
 const SUBMISSION_REFERENCE = /^SUB-\d{4}-\d{4,}$/
+
+// As the operator's request page shows it (date-fns 'd MMM yyyy').
+function shownAsOperatorDate(isoDate) {
+  const [year, month, day] = isoDate.split('-').map(Number)
+  const months = 'Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split(' ')
+  return `${day} ${months[month - 1]} ${year}`
+}
+
+// A yyyy-MM-dd date as a Date on the runner's calendar, for the date inputs.
+function localDate(isoDate) {
+  const [year, month, day] = isoDate.split('-').map(Number)
+  return new Date(year, month - 1, day)
+}
+
+// Case management pushes a status change in the background once it has
+// recorded it, so the operator side catches up shortly afterwards.
+const PUSH_TIMEOUT = 30000
 
 describe('RA-676: withdraw an accredited ORS from the accreditation @monorepo', () => {
   const progress = {}
@@ -285,6 +319,7 @@ describe('RA-676: withdraw an accredited ORS from the accreditation @monorepo', 
     expect(request.sites[0].caseManagementReference).toMatch(
       IN_YEAR_CHANGE_REFERENCE
     )
+    progress.itemId = request.sites[0].itemId
     progress.submitted = true
   })
 
@@ -335,6 +370,105 @@ describe('RA-676: withdraw an accredited ORS from the accreditation @monorepo', 
     expect(Number(workItem.siteId)).toBe(ORS.a.siteId)
     expect(workItem.chargePence).toBe(0)
     expect(workItem.applicationReference).toMatch(IN_YEAR_CHANGE_REFERENCE)
+    progress.workItemId = workItem.id
+  })
+
+  // RA-812. Fixed days of the accreditation year: the regulator may date a
+  // withdrawal anywhere in it.
+  const validTo = () => `${year}-09-15`
+  const changedValidTo = () => `${year}-09-30`
+
+  async function openWorkItem() {
+    await CmWorkItemPage.open(progress.workItemId)
+    await CmWorkItemPage.waitUntilLoaded()
+  }
+
+  async function currentItem() {
+    const { requests } = await getAccreditationChanges(
+      ORGANISATION_ID,
+      applicationId
+    )
+    return requests
+      .flatMap((r) => r.sites)
+      .find((s) => s.itemId === progress.itemId)
+  }
+
+  it('RA-812 AC04: the regulator approves it with a valid to date and goes straight on to Confirm applicant contact', async function () {
+    requireStage(this, progress, 'submitted')
+    expect(progress.workItemId).toBeTruthy()
+    await signInToCaseManagement()
+    await openWorkItem()
+    await dulyMakeWorkItem()
+    await expect(CmWorkItemPage.stateTag).toHaveText(WORK_ITEM_STATES.dulyMade)
+
+    await openWorkItem()
+    await approveWorkItem({
+      note: 'RA-812 e2e: the withdrawal is in order.',
+      effectiveDate: validTo(),
+      expectLanding: 'confirm-contact'
+    })
+
+    // Cancel goes back to the work item, still awaiting contact.
+    await CmConfirmContactPage.cancel()
+    await CmWorkItemPage.waitUntilLoaded()
+    await expect(CmWorkItemPage.stateTag).toHaveText(WORK_ITEM_STATES.approved)
+    await expect(CmWorkItemPage.pendingContactBanner).toBeDisplayed()
+    progress.approvalPending = true
+  })
+
+  it('RA-812 AC11: the regulator changes the valid to date before contacting the applicant', async function () {
+    requireStage(this, progress, 'approvalPending')
+    await openWorkItem()
+    await expect(CmChangeValidFromPage.link).toHaveText(
+      expect.stringContaining('Change valid to date')
+    )
+    await changeValidFromDate({
+      validFrom: localDate(changedValidTo()),
+      reason: 'RA-812 e2e: the operator asked for a later date.'
+    })
+    const [y, m, d] = changedValidTo().split('-')
+    await expect(CmWorkItemPage.flashBanner).toHaveText(
+      expect.stringContaining('Updated')
+    )
+    await expect(CmWorkItemPage.flashBanner).toHaveText(
+      expect.stringContaining(`Valid to date updated to ${d}/${m}/${y}`)
+    )
+    await expect(CmWorkItemPage.stateTag).toHaveText(WORK_ITEM_STATES.approved)
+    progress.changed = true
+  })
+
+  it('RA-812 AC07: once contact is confirmed the operator sees it GRANTED, valid to the changed date', async function () {
+    requireStage(this, progress, 'changed')
+    await openWorkItem()
+    await confirmApplicantContact()
+    await expect(CmWorkItemPage.stateTag).toHaveText(WORK_ITEM_STATES.granted)
+    await expect(CmChangeValidFromPage.link).not.toBeExisting()
+
+    let item
+    await browser.waitUntil(
+      async () => {
+        item = await currentItem()
+        return item?.status === 'Approved'
+      },
+      {
+        timeout: PUSH_TIMEOUT,
+        interval: 500,
+        timeoutMsg: "A's withdrawal never reached Approved"
+      }
+    )
+    reportDetails('Operator backend: item Approved', item)
+    expect(String(item.validTo).slice(0, 10)).toBe(changedValidTo())
+    expect(item.validFrom ?? null).toBeNull()
+
+    await browser.url(`${MANAGE_PATH}/change-requests/${progress.itemId}`)
+    await waitForPath(`/change-requests/${progress.itemId}`)
+    await expect(ChangeRequestDetailPage.statusTag).toHaveText('GRANTED')
+    await expect(ChangeRequestDetailPage.requestValidTo).toHaveText(
+      shownAsOperatorDate(changedValidTo())
+    )
+    await expect(ChangeRequestDetailPage.requestValidFrom).toHaveText(
+      'Not applicable'
+    )
   })
 
   it('Q9: a withdrawn ORS is Registered, and is added again with its answers editable and a fee to pay', async function () {
