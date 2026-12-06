@@ -34,6 +34,8 @@ import {
 //           your answers, and no Change link (AC02)
 //   5       Remove takes it out and the Change link comes back
 //
+// Serial: org 50025 is also RA-659's, and each run clears its change requests.
+//
 // Submitting it and approval by case management need the real services:
 // test/specs/monorepo/update-registered-ors.monorepo.js. The run first
 // deletes 50025's change requests from the sandbox's MongoDB.

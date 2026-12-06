@@ -32,7 +32,7 @@ import {
 //
 // RA-683: an operator changes a registered ORS's details and submits. The
 // steps up to the change application run in CI in
-// test/specs/ra-683-update-registered-ors.e2e.js. This spec keeps what needs
+// test/serial-specs/ra-683-update-registered-ors.e2e.js. This spec keeps what needs
 // the real case management services:
 //
 //   AC03/AC05  submit it: declaration, no payment page, the submitted page
