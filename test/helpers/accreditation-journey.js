@@ -16,6 +16,7 @@ import ConfirmOverseasSitesPage from 'page-objects/confirm-overseas-sites.page'
 import BesEvidencePage from 'page-objects/bes-evidence.page'
 import { completeOverseasSites } from './case-management.js'
 import { addOverseasSiteViaWizard } from './overseas-site-wizard.js'
+import { addInterimSite } from './interim-site-journey.js'
 import { disposableYear } from './disposable-year.js'
 
 const TASK_LIST_PATH = '/accreditation/task-list/'
@@ -106,7 +107,8 @@ export async function submitApplicationForYear(year) {
  * PRN tonnage, business plan and sampling plan, keeps the overseas
  * reprocessing sites ReEx seeded it with (each filled in through the backend
  * by completeOverseasSites), optionally proposes a new one through the add
- * site wizard, uploads BES evidence for every site, and submits it.
+ * site wizard (and an interim site for it), uploads BES evidence for every
+ * site, and submits it.
  *
  * Pass a year no other spec uses on the same organisation, registration and
  * material (a disposableYear()), or the specs share one application.
@@ -118,13 +120,20 @@ export async function submitApplicationForYear(year) {
  * @param {Parameters<typeof addOverseasSiteViaWizard>[0]} [options.proposedSite]
  *   a new overseas site to add to the application, as addOverseasSiteViaWizard
  *   takes it; left out, the application keeps only the seeded sites
+ * @param {Parameters<typeof addInterimSite>[0]} [options.proposedInterimSite]
+ *   an interim site to add to the proposed site, as addInterimSite takes it
  * @returns {Promise<{organisationId: string, registrationId: string, materialType: string, applicationId: string}>}
  */
 export async function submitExporterApplicationForYear(
   year,
   material,
-  { proposedSite } = {}
+  { proposedSite, proposedInterimSite } = {}
 ) {
+  if (proposedInterimSite && !proposedSite) {
+    throw new Error(
+      'A proposed interim site needs a proposed site to add it to'
+    )
+  }
   if (!material) {
     throw new Error('submitExporterApplicationForYear needs the material')
   }
@@ -141,7 +150,13 @@ export async function submitExporterApplicationForYear(
     application.applicationId
   )
   if (proposedSite) {
-    await addOverseasSiteViaWizard(proposedSite)
+    await addOverseasSiteViaWizard({
+      ...proposedSite,
+      submitViaAddInterimSite: Boolean(proposedInterimSite)
+    })
+  }
+  if (proposedInterimSite) {
+    await addInterimSite(proposedInterimSite)
   }
   await OverseasReprocessingSitesPage.continue()
   await expect(browser).toHaveUrl(

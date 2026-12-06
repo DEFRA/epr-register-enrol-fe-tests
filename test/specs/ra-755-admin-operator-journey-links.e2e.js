@@ -31,7 +31,8 @@ import {
  * - accreditation-applications: registrationId, reExOrganisationId,
  *   caseManagementWorkItemId
  * - registrations: organisationId
- * - overseas-sites: registrationId, proposedByApplicationId
+ * - overseas-sites: registrationId, proposedByApplicationId,
+ *   interimSiteProposedByApplicationId
  * - organisations: reExOrganisationId
  *
  * Each is repeatable (its values ORed) and ANDed with q and the other
@@ -47,7 +48,7 @@ import {
  * What this proves end to end that the backend's unit tests do not: that the
  * ids an operator's real journey writes through the frontend (an exporter
  * application with the overseas reprocessing sites ReEx seeds and one new
- * one it proposes, submitted and then approved by case management's status
+ * one it proposes with an interim site, submitted and then approved by case management's status
  * push, all dual-written:
  * docker/config/operator-be.env) are the ones each filter finds, so that
  * every link in the chain organisation, registration, application,
@@ -78,8 +79,10 @@ describe('RA-755: Operator journey links on the admin API @docker-only', () => {
   let accreditation
   // The overseas reprocessing sites the accreditation holds.
   let overseasSiteIds
-  // The new overseas site the application proposed, by its run-unique name.
+  // The new overseas site the application proposed, by its run-unique name,
+  // and the interim site it proposed for it.
   const proposedSiteName = `RA-755 ORS ${randomUUID()}`
+  const proposedInterimSiteName = `RA-755 interim ${randomUUID()}`
 
   const ids = (response) => response.body.items.map((item) => item.id)
   // Every row of one type, by a filter on a record other specs share, read
@@ -128,7 +131,8 @@ describe('RA-755: Operator journey links on the admin API @docker-only', () => {
     await LoginPage.loginAsOperator()
 
     // Glass exporter (organisation 50006): the application keeps the overseas
-    // sites ReEx seeds its registration with and proposes one new one, and
+    // sites ReEx seeds its registration with and proposes one new one, with
+    // an interim site, and
     // the approval copies the selected ones into the accreditation it
     // creates.
     await OperatorPage.open()
@@ -148,7 +152,8 @@ describe('RA-755: Operator journey links on the admin API @docker-only', () => {
           operationCode: 'R5',
           repatriatedLoadsDescription:
             'Rejected loads are returned within 30 days at our expense.'
-        }
+        },
+        proposedInterimSite: { siteName: proposedInterimSiteName }
       })
     reExOrganisationId = organisationId
     workItemId = await waitForWorkItemId(
@@ -429,6 +434,53 @@ describe('RA-755: Operator journey links on the admin API @docker-only', () => {
         ).body
       ).toEqual(EMPTY_PAGE)
     })
+
+    it('finds the site the application proposed an interim site for by the application’s id, and no other (AC01)', async () => {
+      const response = await searchOperatorJourney('overseas-sites', {
+        interimSiteProposedByApplicationId: application.id
+      })
+
+      expect(response.status).toBe(200)
+      expect(response.body.totalItems).toBe(1)
+      const [site] = response.body.items
+      expect(site.siteName).toBe(proposedSiteName)
+      // The interim site is held on its overseas site, not listed as one.
+      const stored = await getOperatorJourneyRecord(
+        'overseas-sites',
+        (await getOperatorJourneyVersions('overseas-sites', site.id)).body
+          .items[0].id
+      )
+      expect(stored.status).toBe(200)
+      expect(
+        stored.body.interimSites.filter(
+          (interim) => interim.proposedByApplicationId?.$oid === application.id
+        )
+      ).toEqual([
+        expect.objectContaining({ siteName: proposedInterimSiteName })
+      ])
+
+      // Repeated values are ORed, the case of the hex makes no difference,
+      // and it is ANDed with the other filters and q.
+      expect(
+        ids(
+          await searchOperatorJourney('overseas-sites', {
+            interimSiteProposedByApplicationId: [
+              unknownObjectId(),
+              application.id.toUpperCase()
+            ],
+            proposedByApplicationId: application.id
+          })
+        )
+      ).toEqual([site.id])
+      expect(
+        (
+          await searchOperatorJourney('overseas-sites', {
+            interimSiteProposedByApplicationId: application.id,
+            q: `ra-755-no-such-record-${randomUUID()}`
+          })
+        ).body
+      ).toEqual(EMPTY_PAGE)
+    })
   })
 
   describe('organisations', () => {
@@ -480,6 +532,11 @@ describe('RA-755: Operator journey links on the admin API @docker-only', () => {
       'overseas-sites',
       'proposedByApplicationId',
       'invalid_proposed_by_application_id'
+    ],
+    [
+      'overseas-sites',
+      'interimSiteProposedByApplicationId',
+      'invalid_interim_site_proposed_by_application_id'
     ]
   ]
   const RE_EX_ORGANISATION_FILTERS = [
@@ -608,6 +665,13 @@ describe('RA-755: Operator journey links on the admin API @docker-only', () => {
       expectProblem(
         await searchOperatorJourney('accreditation-applications', {
           proposedByApplicationId: application.id
+        }),
+        400,
+        'unknown_parameter'
+      )
+      expectProblem(
+        await searchOperatorJourney('accreditations', {
+          interimSiteProposedByApplicationId: application.id
         }),
         400,
         'unknown_parameter'
