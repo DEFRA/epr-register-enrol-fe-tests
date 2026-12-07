@@ -462,9 +462,10 @@ export async function pauseBetweenStatusChanges(what) {
  * Gives an application's interim sites each status history the accreditation
  * API tests check (RA-781), from what addNewSiteWithInterimSites added:
  *
- *   restored     the first: withdrawn, then restored. One interim site whose
- *                history reads approved, withdrawn, approved.
- *   withdrawn    the second: withdrawn and left so. Latest status withdrawn.
+ *   restored     the first: left as it is. RA-667: an interim site added in
+ *                this application was never approved, so Remove deletes it
+ *                and there is nothing to restore. Its history reads approved.
+ *   withdrawn    the second: removed, so (RA-667) deleted from the application.
  *   replacement  a new interim site added on the withdrawn one's overseas
  *                site, named `${interimSite.name} ${interimSites.length + 1}`.
  *                A separate interim site, with a history of its own.
@@ -496,35 +497,27 @@ export async function withdrawRestoreAndReplaceInterimSites(
     await pauseBetweenStatusChanges(`after: ${what}`)
   }
 
+  // RA-667: Remove deletes a never-approved interim site, so its row is gone
+  // and there is no "Add" to bring it back.
   const removeAndWait = async ({ orsId, interimSiteId }) => {
     await openSelectOverseasSites(applicationId)
     await OverseasReprocessingSitesPage.openInterimSiteDisclosure(orsId)
     await OverseasReprocessingSitesPage.removeInterimSite(interimSiteId)
     await OverseasReprocessingSitesPage.pageHeading.waitForDisplayed()
-    await OverseasReprocessingSitesPage.openWithdrawnInterimSitesDisclosure(
-      orsId
-    )
     await expect(
-      OverseasReprocessingSitesPage.withdrawnInterimSiteRow(interimSiteId)
-    ).toBeDisplayed()
+      OverseasReprocessingSitesPage.interimSiteRow(interimSiteId)
+    ).not.toBeExisting()
+    await expect(
+      OverseasReprocessingSitesPage.restoreInterimSiteButton(interimSiteId)
+    ).not.toBeExisting()
   }
 
-  await pauseBetweenStatusChanges('before the first withdrawal')
-  await removeAndWait(restored)
-  await changed(`withdrew ${restored.name}`)
-  await OverseasReprocessingSitesPage.restoreInterimSite(
-    restored.orsId,
-    restored.interimSiteId
-  )
-  await OverseasReprocessingSitesPage.pageHeading.waitForDisplayed()
-  await OverseasReprocessingSitesPage.openInterimSiteDisclosure(restored.orsId)
   expect(await interimSiteIds(restored.orsId)).toContain(restored.interimSiteId)
-  await changed(`restored ${restored.name}`)
-  await checkPage('Select overseas sites after restoring an interim site')
 
+  await pauseBetweenStatusChanges('before the removal')
   await removeAndWait(withdrawn)
-  await changed(`withdrew ${withdrawn.name}`)
-  await checkPage('Select overseas sites with a withdrawn interim site')
+  await changed(`removed ${withdrawn.name}`)
+  await checkPage('Select overseas sites after removing an interim site')
 
   // The replacement goes on the same overseas site, through its "Add another
   // interim site" link, as addNewSiteWithInterimSites adds a second.

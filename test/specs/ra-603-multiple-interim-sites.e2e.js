@@ -1,4 +1,4 @@
-import { browser, expect } from '@wdio/globals'
+import { $, browser, expect } from '@wdio/globals'
 import LoginPage from 'page-objects/login.page'
 import OperatorPage from 'page-objects/operator.page'
 import OverseasReprocessingSitesPage from 'page-objects/overseas-reprocessing-sites.page'
@@ -8,15 +8,16 @@ import {
   addInterimSite
 } from '../helpers/interim-site-journey.js'
 import { skipDockerOnlyOnDeployedEnvironment } from '../helpers/docker-only.js'
+import { markInterimSiteCarriedOver } from '../helpers/sandbox-mongo.js'
 
 /**
- * RA-603: an overseas reprocessing site can carry more than one interim site,
- * and withdrawing one is reversible.
+ * RA-603: an overseas reprocessing site can carry more than one interim site.
+ * RA-667: Remove deletes a never-approved interim site and soft-removes a
+ * previously approved one, which can be added back.
  *
  * Picks up where interim-site.e2e.js leaves off. That spec proves an ORS can
  * have AN interim site; this proves it can have several, that they stay
- * independent of each other, and that withdrawing one keeps the record rather
- * than destroying it (AC05).
+ * independent of each other, and how Remove treats each kind (RA-667).
  *
  * Each test builds its own ORS, but they all share ONE accreditation: the
  * journey resumes the fixed interim-site test org rather than creating a new
@@ -114,69 +115,36 @@ describe('RA-603: several interim sites on one overseas reprocessing site @docke
     ).toBeExisting()
   })
 
-  // RA-638: the banner confirms the withdrawal but no longer offers an undo.
-  it('shows the withdrawn banner without an undo button', async () => {
+  // RA-667: one verb, Remove, and no withdrawn banner.
+  it('labels the interim row action Remove and shows no withdrawn banner', async () => {
     const { orsSiteId } = await createOrsWithInterimSite({
-      orsName: 'RA-638 Banner GmbH',
-      interimSiteName: 'RA-638 Banner Depot'
+      orsName: 'RA-667 Remove Label GmbH',
+      interimSiteName: 'RA-667 Remove Label Depot'
     })
     const [targetId] =
       await OverseasReprocessingSitesPage.interimSiteIdsIn(orsSiteId)
 
+    await expect(
+      OverseasReprocessingSitesPage.removeInterimSiteButton(targetId)
+    ).toHaveText('Remove')
+
     await OverseasReprocessingSitesPage.removeInterimSite(targetId)
 
     await expect(
-      OverseasReprocessingSitesPage.withdrawnBanner()
-    ).toBeDisplayed()
-    await expect(
-      OverseasReprocessingSitesPage.undoWithdrawButton()
+      $('[data-testid="interim-site-withdrawn-banner"]')
     ).not.toBeExisting()
+    await expect($('body')).not.toHaveText(
+      expect.stringContaining('Withdrawn interim sites')
+    )
   })
 
-  // C4: the operator who realises after the banner has gone.
-  it('lists a withdrawn interim site separately and puts it back from there', async () => {
-    const { orsSiteId } = await createOrsWithInterimSite({
-      orsName: 'RA-603 Restore GmbH',
-      interimSiteName: 'RA-603 Restore Depot'
-    })
-    const [targetId] =
-      await OverseasReprocessingSitesPage.interimSiteIdsIn(orsSiteId)
-
-    await OverseasReprocessingSitesPage.removeInterimSite(targetId)
-    await expect(browser).toHaveUrl(
-      expect.stringContaining('/select-overseas-sites')
-    )
-
-    // Reload, so the banner's flash is spent and the disclosure is the only way
-    // back - which is the whole reason it exists.
-    await browser.refresh()
-
-    await OverseasReprocessingSitesPage.openWithdrawnInterimSitesDisclosure(
-      orsSiteId
-    )
-    await expect(
-      OverseasReprocessingSitesPage.withdrawnInterimSiteRow(targetId)
-    ).toBeDisplayed()
-
-    await OverseasReprocessingSitesPage.restoreInterimSite(orsSiteId, targetId)
-    await expect(browser).toHaveUrl(
-      expect.stringContaining('/select-overseas-sites')
-    )
-
-    await OverseasReprocessingSitesPage.openInterimSiteDisclosure(orsSiteId)
-    await expect(
-      OverseasReprocessingSitesPage.interimSiteRow(targetId)
-    ).toBeExisting()
-  })
-
-  // AC05 from the API side. The page cannot tell a soft delete from a hard one
-  // - both make the row disappear - so this is the assertion that distinguishes
-  // them, and the one that fails if withdrawing ever starts destroying records.
-  it('keeps a withdrawn interim site in the record, stamped with when it went', async () => {
+  // RA-667: an interim site added in this application was never approved, so
+  // Remove deletes it: no row, no Add, and gone from the record.
+  it('deletes a never-approved interim site on Remove', async () => {
     const { organisationId, applicationId, orsSiteId } =
       await createOrsWithInterimSite({
-        orsName: 'RA-603 Soft Delete GmbH',
-        interimSiteName: 'RA-603 Soft Delete Depot'
+        orsName: 'RA-667 Hard Delete GmbH',
+        interimSiteName: 'RA-667 Hard Delete Depot'
       })
     const [targetId] =
       await OverseasReprocessingSitesPage.interimSiteIdsIn(orsSiteId)
@@ -186,14 +154,71 @@ describe('RA-603: several interim sites on one overseas reprocessing site @docke
       expect.stringContaining('/select-overseas-sites')
     )
 
+    await expect(
+      OverseasReprocessingSitesPage.interimSiteRow(targetId)
+    ).not.toBeExisting()
+    await expect(
+      OverseasReprocessingSitesPage.restoreInterimSiteButton(targetId)
+    ).not.toBeExisting()
+
     const sites = await getOverseasSites(organisationId, applicationId)
-    const withdrawn = sites
+    const found = sites
       .flatMap((site) => site.interimSites ?? [])
       .find((interim) => String(interim.siteId) === String(targetId))
+    expect(found).toBeUndefined()
+  })
 
-    expect(withdrawn).toBeDefined()
-    expect(withdrawn.removedAt).toBeTruthy()
-    // Still carrying the identity that restoring gives back unchanged.
-    expect(withdrawn.siteNumber).toBeTruthy()
+  // RA-667: a previously approved interim site (carried over in a
+  // re-accreditation) is soft-removed. Its row stays, offering Add, which
+  // clears removedAt and brings back Change | Remove.
+  it('soft-removes a previously approved interim site and adds it back', async () => {
+    const { organisationId, applicationId, orsSiteId } =
+      await createOrsWithInterimSite({
+        orsName: 'RA-667 Carried Over GmbH',
+        interimSiteName: 'RA-667 Carried Over Depot'
+      })
+    const [targetId] =
+      await OverseasReprocessingSitesPage.interimSiteIdsIn(orsSiteId)
+    const { modified } = await markInterimSiteCarriedOver(
+      applicationId,
+      targetId
+    )
+    expect(modified).toBe(1)
+    await browser.refresh()
+
+    await OverseasReprocessingSitesPage.openInterimSiteDisclosure(orsSiteId)
+    await OverseasReprocessingSitesPage.removeInterimSite(targetId)
+    await expect(browser).toHaveUrl(
+      expect.stringContaining('/select-overseas-sites')
+    )
+
+    await OverseasReprocessingSitesPage.openInterimSiteDisclosure(orsSiteId)
+    await expect(
+      OverseasReprocessingSitesPage.interimSiteRow(targetId)
+    ).toBeExisting()
+    await expect(
+      OverseasReprocessingSitesPage.restoreInterimSiteButton(targetId)
+    ).toHaveText('Add')
+    await expect(
+      OverseasReprocessingSitesPage.removeInterimSiteButton(targetId)
+    ).not.toBeExisting()
+
+    const removed = (await getOverseasSites(organisationId, applicationId))
+      .flatMap((site) => site.interimSites ?? [])
+      .find((interim) => String(interim.siteId) === String(targetId))
+    expect(removed.removedAt).toBeTruthy()
+
+    await OverseasReprocessingSitesPage.restoreInterimSite(orsSiteId, targetId)
+    await expect(browser).toHaveUrl(
+      expect.stringContaining('/select-overseas-sites')
+    )
+
+    await OverseasReprocessingSitesPage.openInterimSiteDisclosure(orsSiteId)
+    await expect(
+      OverseasReprocessingSitesPage.removeInterimSiteButton(targetId)
+    ).toBeExisting()
+    await expect(
+      OverseasReprocessingSitesPage.restoreInterimSiteButton(targetId)
+    ).not.toBeExisting()
   })
 })

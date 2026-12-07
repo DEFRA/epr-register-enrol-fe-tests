@@ -589,18 +589,16 @@ describe('RA-486: decoupled ORS/interim-site recycling operations @docker-only',
     // The mirror clears, because it always points at the first interim site
     // the operator still has and there is no longer one.
     expect(orsSite.interimSite).toBeFalsy()
-    // RA-603 AC05: but the record itself survives, stamped with when it was
-    // withdrawn, so it stays available for reporting. A hard delete would pass
-    // the assertion above and fail this one.
+    // RA-667: this interim site was added in this application and never
+    // approved, so Remove deletes the record rather than stamping removedAt.
     // Matched on the interim site's own id, not its name: an earlier test in
-    // this file renames it to "RA-486 Interim Depot (Updated)", and these tests
-    // share one accreditation in file order. The id is the thing that does not
-    // move, and it is also what the withdrawal above was addressed by.
-    const withdrawn = (orsSite.interimSites ?? []).find(
-      (i) => String(i.siteId) === String(siteId)
-    )
-    expect(withdrawn).toBeDefined()
-    expect(withdrawn.removedAt).toBeTruthy()
+    // this file renames it, and these tests share one accreditation in file
+    // order.
+    expect(
+      (orsSite.interimSites ?? []).find(
+        (i) => String(i.siteId) === String(siteId)
+      )
+    ).toBeUndefined()
   })
 })
 

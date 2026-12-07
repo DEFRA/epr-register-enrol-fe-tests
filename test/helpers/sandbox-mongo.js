@@ -350,3 +350,38 @@ export async function clearFindTimeout() {
   }
   return count
 }
+
+/**
+ * RA-667: makes one interim site on an application look carried over from a
+ * previous accreditation (isNewSite false), as a re-accreditation's are. The
+ * sandbox has no approved accreditation to re-accredit from with interim
+ * sites, and only a carried-over site is soft-removed and offered "Add".
+ *
+ * @param {string} applicationId
+ * @param {number|string} interimSiteId
+ * @returns {Promise<{ matched: number, modified: number }>}
+ */
+export async function markInterimSiteCarriedOver(applicationId, interimSiteId) {
+  if (!/^[0-9a-f]{24}$/.test(applicationId)) {
+    throw new Error(`${applicationId} is not an application id`)
+  }
+  const id = Number(interimSiteId)
+  if (!Number.isInteger(id)) {
+    throw new Error(`${interimSiteId} is not an interim site id`)
+  }
+  const update = JSON.stringify({
+    $set: { 'overseasSites.sites.$[].interimSites.$[interim].isNewSite': false }
+  })
+  const arrayFilters = JSON.stringify([{ 'interim.siteId': id }])
+  return sandboxMongosh(`
+    const result = ${APPLICATIONS}.updateOne(
+      { _id: ObjectId('${applicationId}') },
+      ${update},
+      { arrayFilters: ${arrayFilters} }
+    )
+    print(JSON.stringify({
+      matched: result.matchedCount,
+      modified: result.modifiedCount
+    }))
+  `)
+}

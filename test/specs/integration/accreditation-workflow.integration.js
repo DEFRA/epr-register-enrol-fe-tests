@@ -315,10 +315,10 @@ describe(`Accreditation workflow ${accreditationYear} on the run's organisation 
         `${interimSites.map(({ name, orsId }) => `${name} (ORS ${orsId})`).join(', ')}\n`
     )
 
-    // RA-781: a restored, a withdrawn and a replacement interim site, for the
+    // RA-781/RA-667: a kept, a removed (deleted) and a replacement interim site, for the
     // accreditation API tests to find by name once Test 4 grants it.
     const statuses = await reportStep(
-      'Operator: withdraw and restore an interim site, withdraw another and add one in its place',
+      'Operator: remove an interim site and add one in its place',
       () =>
         withdrawRestoreAndReplaceInterimSites(applicationId, {
           interimSites,

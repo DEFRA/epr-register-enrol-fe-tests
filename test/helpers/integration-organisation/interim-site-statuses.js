@@ -4,7 +4,10 @@
 // API tests run in a process of their own, after the frontend run.
 //
 // All three are on the new overseas site's interim sites, numbered from 1 as
-// addNewSiteWithInterimSites names them.
+// addNewSiteWithInterimSites names them. RA-667: those were never approved, so
+// Remove deletes the "withdrawn" one and the "restored" one is left untouched;
+// the API tests that need those histories are todo until the workflow has a
+// carried-over interim site to remove and add back.
 
 export const SUBMISSION_INTERIM_SITE_NAME = 'Penang Interim Storage Yard'
 
