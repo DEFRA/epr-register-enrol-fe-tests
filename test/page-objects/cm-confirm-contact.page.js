@@ -18,6 +18,14 @@ class CmConfirmContactPage extends Page {
     return $('[data-testid="confirm-contact-submit"]')
   }
 
+  get cancelLink() {
+    return $('[data-testid="confirm-contact-cancel"]')
+  }
+
+  async cancel() {
+    await this.clickReliably(this.cancelLink)
+  }
+
   async confirmContacted() {
     await this.form.waitForDisplayed({ timeout: 30000 })
     await browser.execute((el) => el.click(), await this.contactedCheckbox)
