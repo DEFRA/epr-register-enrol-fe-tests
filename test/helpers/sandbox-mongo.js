@@ -427,3 +427,62 @@ export async function deleteMigrationConflicts(ids) {
     )
   }
 }
+
+const APPLICATION_VERSIONS = `db.getSiblingDB('${OPERATOR_DATABASE}').applicationVersions`
+
+// RA-824: the details each application type stores (RA-745), as the
+// backend's class maps write them: camelCase, `_t` the type's name. Each holds
+// the fields the applicationVersions validator requires of that type and no
+// more. Mongosh expressions, built in the script.
+const DETAILS = {
+  OrsChange: `(() => { const overseasSiteId = new ObjectId(); return { _t: 'OrsChange', schemaVersion: 1, targetAccreditationId: new ObjectId(), overseasSiteId, changeKinds: ['AddNewSite'], site: { siteId: 1, overseasSiteId, selected: true, isNewSite: false, registeredNowAccredited: false, previousSites: [], interimSites: [] } } })()`,
+  TonnageChange: `({ _t: 'TonnageChange', schemaVersion: 1, targetAccreditationId: new ObjectId(), fromBand: 'up_to_500', toBand: 'up_to_5000' })`,
+  NewRegistration: `({ _t: 'NewRegistration', schemaVersion: 1, sections: [] })`,
+  AnnualCharge: `({ _t: 'AnnualCharge', schemaVersion: 1, chargeYear: 2031 })`
+}
+
+/**
+ * RA-824: inserts an application of a type no journey in this stack writes
+ * yet (ORS change, tonnage change, new registration, annual charge: RA-745
+ * types with no create endpoint), as the current and only version of a new
+ * record. It copies the envelope of an Accreditation application's current
+ * version, so it is the same organisation's and registration's and the
+ * search joins them in as for that one, and replaces its type, details,
+ * reference and status. It holds no exclusivity key, case management work
+ * item, submission or query, so it collides with nothing, and it was last
+ * changed now, after every record written before it.
+ *
+ * @param {string} sourceEntityId the Accreditation application's record id
+ * @param {object} application
+ * @param {'OrsChange' | 'TonnageChange' | 'NewRegistration' | 'AnnualCharge'} application.applicationType
+ * @param {string} application.applicationReference
+ * @param {string} application.status an ApplicationStatus name
+ * @returns {Promise<string>} the new application's record id
+ */
+export async function insertApplicationOfType(
+  sourceEntityId,
+  { applicationType, applicationReference, status }
+) {
+  if (!/^[0-9a-f]{24}$/.test(sourceEntityId)) {
+    throw new Error(`${sourceEntityId} is not an application id`)
+  }
+  const details = DETAILS[applicationType]
+  if (!details) {
+    throw new Error(`${applicationType} is not a type this helper inserts`)
+  }
+  const fields = JSON.stringify({
+    applicationType,
+    applicationReference,
+    status
+  })
+  const { entityId } = await sandboxMongosh(
+    `const source = ${APPLICATION_VERSIONS}.findOne({ entityId: ObjectId('${sourceEntityId}'), isCurrent: true });
+if (!source || source.applicationType !== 'Accreditation') { throw new Error('No current Accreditation application ${sourceEntityId}') }
+const { _id, exclusivityKey, caseManagementWorkItemId, caseManagementStatusUpdatedAt, submissionReference, paymentReference, query, ...envelope } = source;
+const entityId = new ObjectId();
+const now = new Date();
+${APPLICATION_VERSIONS}.insertOne({ ...envelope, ...${fields}, _id: new ObjectId(), entityId, version: NumberLong(1), validFrom: now, dateLastEdited: now, createdAt: now, details: ${details} });
+print(JSON.stringify({ entityId: entityId.toHexString() }))`
+  )
+  return entityId
+}
