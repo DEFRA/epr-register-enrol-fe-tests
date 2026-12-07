@@ -563,7 +563,8 @@ export async function setChangeRequestSite({
  *   siteId: number, orsId: string, operatorRequestId: string,
  *   applicationReference: string, submissionReference: string,
  *   submissionSize: number, chargePence: number | null, selected: boolean | null,
- *   proposed: object | null, interimSiteChanges: string[] }>>}
+ *   proposed: object | null, interimSiteChanges: string[],
+ *   addedInterimSiteNames: Array<string | null> }>>}
  */
 export async function orsWorkItemsFor({
   organisationId,
@@ -592,7 +593,10 @@ export async function orsWorkItemsFor({
           chargePence: w.payload.site.chargePence ?? null,
           selected: w.payload.site.selected ?? null,
           proposed: w.payload.site.proposed ?? null,
-          interimSiteChanges: (w.payload.site.interimSiteChanges ?? []).map((c) => c.action)
+          interimSiteChanges: (w.payload.site.interimSiteChanges ?? []).map((c) => c.action),
+          addedInterimSiteNames: (w.payload.site.interimSiteChanges ?? [])
+            .filter((c) => c.action === 'add')
+            .map((c) => c.proposed?.siteName ?? null)
         }))
     ))
   `)
