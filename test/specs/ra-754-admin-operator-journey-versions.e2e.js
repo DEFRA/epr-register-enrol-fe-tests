@@ -3,10 +3,7 @@ import { randomUUID } from 'node:crypto'
 import { browser, expect } from '@wdio/globals'
 import LoginPage from 'page-objects/login.page'
 import OperatorPage from 'page-objects/operator.page'
-import {
-  issueAccreditationNumber,
-  pushStatusChanged
-} from '../helpers/case-management.js'
+import { approveApplication } from '../helpers/case-management.js'
 import { skipDockerOnlyOnDeployedEnvironment } from '../helpers/docker-only.js'
 import { disposableYear } from '../helpers/disposable-year.js'
 import { submitApplicationForYear } from '../helpers/accreditation-journey.js'
@@ -110,14 +107,7 @@ describe('RA-754: Operator journey versions on the admin API @docker-only', () =
     await OperatorPage.navigateToReaccreditationPlastic()
     const { applicationId, organisationId: ownerId } =
       await submitApplicationForYear(approvedYear)
-    await issueAccreditationNumber(ownerId, applicationId)
-    await pushStatusChanged(ownerId, applicationId, {
-      toStateId: 'approved',
-      toStateDisplayName: 'Approved',
-      actionId: 'approve',
-      actionDisplayName: 'Approve',
-      occurredAt: new Date().toISOString()
-    })
+    await approveApplication(ownerId, applicationId)
 
     const applications = await searchOperatorJourney(
       'accreditation-applications',
