@@ -10,6 +10,10 @@ import BesEvidencePage from 'page-objects/bes-evidence.page'
 import ManageOverseasSitesPage from 'page-objects/manage-overseas-sites.page'
 import NewOrsAddToAccreditationPage from 'page-objects/new-ors-add-to-accreditation.page'
 import NewOrsCheckAnswersPage from 'page-objects/new-ors-check-answers.page'
+import AccreditationRequestsPage from 'page-objects/accreditation-requests.page'
+import SubmitApplicationPage from 'page-objects/submit-application.page'
+import PayPage, { PAYMENT_OPTIONS } from 'page-objects/pay.page'
+import InYearBankTransferPage from 'page-objects/in-year-bank-transfer.page'
 
 import {
   DOCKER_ONLY_TAG,
@@ -42,10 +46,13 @@ import {
 //      the rejected loads, and until it is given check your answers'
 //      Continue goes to it rather than the change application
 //   4  the first goes on to the change application
+//   5  (task 010) beside a new registered ORS, the change application charges
+//      only the approved one: £328.00 and "-", a total of £328.00
+//   6  the declaration goes on to pay; by bank transfer it is £328.00, and
+//      the ORS list shows the new approved ORS as Submitted
 //
-// The charge, submission and case management (task 010 onwards) are not
-// covered here. Nothing is submitted, but the draft stays, so the run first
-// deletes 50025's change requests from the sandbox's MongoDB.
+// Case management (task 010 onwards) is covered by the mgmt-tests specs. The
+// run first deletes 50025's change requests from the sandbox's MongoDB.
 
 const LISBON = {
   siteName: 'Lisbon Approved Plastics Lda',
@@ -65,6 +72,16 @@ const MUMBAI = {
   coordinates: '19.0760, 72.8777',
   contactName: 'Ravi Patel',
   contactEmail: 'ravi.patel@example.com'
+}
+
+const PORTO = {
+  siteName: 'Porto Registered Plastics Lda',
+  addressLine1: '5 Rua Alta',
+  townOrCity: 'Porto',
+  country: 'Portugal',
+  coordinates: '41.1579, -8.6291',
+  contactName: 'Rui Costa',
+  contactEmail: 'rui.costa@example.com'
 }
 
 const NEW_SITE_ITEM_PATH = /\/new-overseas-site\/([0-9a-f-]{36})\//
@@ -112,6 +129,8 @@ describe(`RA-667: add a new ORS to the accreditation ${DOCKER_ONLY_TAG}`, () => 
 
   const progress = {}
   let lisbonItemId
+  let mumbaiItemId
+  let portoItemId
 
   before(async () => {
     reportDetails(
@@ -188,7 +207,7 @@ describe(`RA-667: add a new ORS to the accreditation ${DOCKER_ONLY_TAG}`, () => 
 
   it('needs BES evidence for a site outside the EU and OECD before going on', async function () {
     requireStage(this, progress, 'answers')
-    await startApprovedOrs(MUMBAI)
+    mumbaiItemId = await startApprovedOrs(MUMBAI)
     await NewOrsAddToAccreditationPage.answer(true)
     await waitForPath('/basel-codes')
     await giveAccreditationAnswers()
@@ -211,5 +230,54 @@ describe(`RA-667: add a new ORS to the accreditation ${DOCKER_ONLY_TAG}`, () => 
     )
     await NewOrsCheckAnswersPage.continue()
     await waitForPath('/change-application')
+  })
+
+  it('charges only the new approved ORS beside a new registered one', async function () {
+    requireStage(this, progress, 'bes')
+    // The Mumbai ORS still needs its BES evidence, so it leaves the application.
+    await AccreditationRequestsPage.removeRequest(mumbaiItemId)
+    await waitForPath('/change-application')
+
+    portoItemId = await startApprovedOrs(PORTO)
+    await NewOrsAddToAccreditationPage.answer(false)
+    await waitForPath('/check-your-answers')
+    await NewOrsCheckAnswersPage.continue()
+    await waitForPath('/change-application')
+
+    await expect(
+      AccreditationRequestsPage.requestType(lisbonItemId)
+    ).toHaveText('New approved ORS')
+    await expect(
+      AccreditationRequestsPage.requestCharge(lisbonItemId)
+    ).toHaveText('£328.00')
+    await expect(AccreditationRequestsPage.requestType(portoItemId)).toHaveText(
+      'New registered ORS'
+    )
+    await expect(
+      AccreditationRequestsPage.requestCharge(portoItemId)
+    ).toHaveText('-')
+    await expect(AccreditationRequestsPage.chargeInset).toBeDisplayed()
+    await expect(AccreditationRequestsPage.chargeTotal).toHaveText('£328.00')
+    progress.charged = true
+  })
+
+  it('submits through the payment route and shows the new approved ORS as Submitted', async function () {
+    requireStage(this, progress, 'charged')
+    await AccreditationRequestsPage.continue()
+    await waitForPath('/declaration')
+    await SubmitApplicationPage.submitApplication()
+    await waitForPath('/pay')
+    await PayPage.payByBankTransfer(PAYMENT_OPTIONS.cardOrBankTransfer)
+    await waitForPath('/bank-transfer')
+    await expect(InYearBankTransferPage.bankAmount).toHaveText('£328.00')
+    await expect(InYearBankTransferPage.paymentReference).not.toHaveText('')
+
+    await browser.url(OVERSEAS_SITES_PATH)
+    await expect(
+      ManageOverseasSitesPage.siteStatusTag(`new-${lisbonItemId}`)
+    ).toHaveText(expect.stringContaining('Submitted'))
+    await expect(
+      ManageOverseasSitesPage.siteStatusTag(`new-${portoItemId}`)
+    ).toHaveText(expect.stringContaining('Submitted'))
   })
 })
