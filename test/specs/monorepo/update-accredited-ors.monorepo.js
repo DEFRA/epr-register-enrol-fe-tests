@@ -268,6 +268,50 @@ describe('RA-682: change accredited ORSs alongside adding one @monorepo', () => 
     )
     await expect(UpdateOverseasSitePage.interimRows).toBeElementsArrayOfSize(3)
 
+    // RA-667: Undo only on a change, Add on a removed site, Change | Remove on
+    // an added one.
+    const krakow = await UpdateOverseasSitePage.addedInterimKey('Krakow Depot')
+    await expect(
+      UpdateOverseasSitePage.interimAction(gdynia, 'undo')
+    ).toHaveText(expect.stringContaining('Undo'))
+    await expect(
+      UpdateOverseasSitePage.interimAction(szczecin, 'restore')
+    ).toHaveText(expect.stringContaining('Add'))
+    await expect(
+      UpdateOverseasSitePage.interimAction(szczecin, 'undo')
+    ).not.toExist()
+    await expect(
+      UpdateOverseasSitePage.interimAction(krakow, 'change')
+    ).toExist()
+    await expect(
+      UpdateOverseasSitePage.interimAction(krakow, 'remove')
+    ).toHaveText(expect.stringContaining('Remove'))
+    await expect(
+      UpdateOverseasSitePage.interimAction(krakow, 'undo')
+    ).not.toExist()
+
+    // Add puts the removed site back; it is then removed again for the rest
+    // of the run.
+    await UpdateOverseasSitePage.restoreInterim(szczecin)
+    await waitForPath(`/update/${ORS.a.siteId}`)
+    await expect(UpdateOverseasSitePage.interimState(szczecin)).not.toExist()
+    await UpdateOverseasSitePage.removeInterim(szczecin)
+    await waitForPath(`/update/${ORS.a.siteId}`)
+
+    // Remove takes an added site out entirely.
+    await UpdateOverseasSitePage.newInterimSite({
+      siteName: 'Lodz Depot',
+      country: 'Poland',
+      codes: ['R12']
+    })
+    await waitForPath(`/update/${ORS.a.siteId}`)
+    await expect(UpdateOverseasSitePage.interimRows).toBeElementsArrayOfSize(4)
+    await UpdateOverseasSitePage.removeInterim(
+      await UpdateOverseasSitePage.addedInterimKey('Lodz Depot')
+    )
+    await waitForPath(`/update/${ORS.a.siteId}`)
+    await expect(UpdateOverseasSitePage.interimRows).toBeElementsArrayOfSize(3)
+
     await openRequests()
     await expect(AccreditationRequestsPage.requestRows).toBeElementsArrayOfSize(
       3
@@ -388,10 +432,11 @@ describe('RA-682: change accredited ORSs alongside adding one @monorepo', () => 
       expect(workItem.submissionSize).toBe(3)
     }
     expect(bySite[ORS.a.siteId].proposed.siteName).toBe('Gdansk Recycling')
-    expect(bySite[ORS.a.siteId].interimSiteChanges).toEqual([
+    // Order-free: AC04 puts the removed site back and removes it again.
+    expect([...bySite[ORS.a.siteId].interimSiteChanges].sort()).toEqual([
+      'add',
       'change',
-      'remove',
-      'add'
+      'remove'
     ])
     expect(bySite[ORS.b.siteId].proposed.townOrCity).toBe('Vila Nova de Gaia')
     const references = workItems.map((w) => w.applicationReference)

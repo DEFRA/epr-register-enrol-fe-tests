@@ -60,6 +60,25 @@ class UpdateOverseasSitePage extends Page {
     return $(`[data-testid="${key}-state"]`)
   }
 
+  // RA-667: Change, Remove, Undo (a change) or Add (a removed site), by name.
+  interimAction(key, action) {
+    return $(`[data-testid="${key}-${action}"]`)
+  }
+
+  // An added interim site's row key, which holds its draft change's id.
+  async addedInterimKey(siteName) {
+    for (const row of await this.interimRows) {
+      const key = await row.getAttribute('data-testid')
+      if (
+        key.startsWith('interim-new-') &&
+        (await $(`[data-testid="${key}-line"]`).getText()).includes(siteName)
+      ) {
+        return key
+      }
+    }
+    throw new Error(`No added interim site named ${siteName}`)
+  }
+
   input(name) {
     return $(`[data-testid="${name}-input"]`)
   }
@@ -90,6 +109,10 @@ class UpdateOverseasSitePage extends Page {
 
   async undoInterim(key) {
     await this.clickAndWaitForNextPage($(`[data-testid="${key}-undo"]`))
+  }
+
+  async restoreInterim(key) {
+    await this.clickAndWaitForNextPage($(`[data-testid="${key}-restore"]`))
   }
 
   async newInterimSite({ siteName, country, codes }) {
