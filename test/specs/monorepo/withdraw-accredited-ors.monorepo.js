@@ -72,7 +72,7 @@ import {
 //   6a RA-812    the regulator duly makes and approves it with a valid to
 //                date, which goes straight on to Confirm applicant contact;
 //                changes the date before contacting the applicant, then
-//                confirms contact: the operator's request shows GRANTED,
+//                confirms contact: the operator's request shows Granted,
 //                valid to the changed date, with no valid from date (AC07)
 //   7 Q9         a withdrawn ORS (B, put in the state a granted withdrawal
 //                leaves it in) is Registered, and is added again through the
@@ -437,7 +437,7 @@ describe('RA-676: withdraw an accredited ORS from the accreditation @monorepo', 
     progress.changed = true
   })
 
-  it('RA-812 AC07: once contact is confirmed the operator sees it GRANTED, valid to the changed date', async function () {
+  it('RA-812 AC07: once contact is confirmed the operator sees it Granted, valid to the changed date', async function () {
     requireStage(this, progress, 'changed')
     await openWorkItem()
     await confirmApplicantContact()
@@ -462,7 +462,7 @@ describe('RA-676: withdraw an accredited ORS from the accreditation @monorepo', 
 
     await browser.url(`${MANAGE_PATH}/change-requests/${progress.itemId}`)
     await waitForPath(`/change-requests/${progress.itemId}`)
-    await expect(ChangeRequestDetailPage.statusTag).toHaveText('GRANTED')
+    await expect(ChangeRequestDetailPage.statusTag).toHaveText('Granted')
     await expect(ChangeRequestDetailPage.requestValidTo).toHaveText(
       shownAsOperatorDate(changedValidTo())
     )
