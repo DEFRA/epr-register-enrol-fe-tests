@@ -63,11 +63,13 @@ import {
 //                and the request is charged for it
 //   8 Q9         a withdrawn ORS outside the EU and OECD keeps its country, but
 //                its BES evidence is not kept: it is asked for again
+//  10 RA-667     a withdrawn ORS (A) keeps its interim sites: the Manage ORS
+//                list shows it Registered with both, as they were
 //
 // The run first deletes 50025's change requests and the case management work
 // items and submissions they raised, so it can be run again and again.
-// Nothing here is approved, so the seeded ORSs never change, except B in the
-// last test, which `after` puts back. The decision itself is covered by
+// Nothing here is approved, so the seeded ORSs never change, except B and A in
+// the last tests, which `after` puts back. The decision itself is covered by
 // mgmt-tests' ra-676 spec. The tests share one request and run in order:
 // each skips when the one before did not get as far as it needs. Never run it
 // at the same time as the other specs on org 50025.
@@ -446,5 +448,27 @@ describe('RA-676: withdraw an accredited ORS from the accreditation @monorepo', 
       expect.stringContaining('India')
     )
     await expect(AddToAccreditationPage.rowMissingTag('bes-evidence')).toExist()
+  })
+
+  // RA-667: a withdrawal leaves the ORS's interim sites alone, so the
+  // registered row lists them as they were, ready for a re-add.
+  it('RA-667: a withdrawn ORS keeps its active interim sites', async function () {
+    requireStage(this, progress, 'submitted')
+    await clearChangeRequests({ organisationId: ORGANISATION_ID })
+    await markOverseasSiteWithdrawn({
+      organisationId: ORGANISATION_ID,
+      siteId: ORS.a.siteId
+    })
+
+    await browser.url(OVERSEAS_SITES_PATH)
+    await expect(ManageOverseasSitesPage.orsStatusTag(ORS.a.siteId)).toHaveText(
+      'Registered'
+    )
+    await expect(
+      ManageOverseasSitesPage.interimSiteDisclosureSummary(ORS.a.siteId)
+    ).toHaveText(expect.stringContaining('Interim sites (2)'))
+    expect(
+      await ManageOverseasSitesPage.interimSiteIdsIn(ORS.a.siteId)
+    ).toEqual([String(INTERIM.gdynia.siteId), String(INTERIM.szczecin.siteId)])
   })
 })

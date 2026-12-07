@@ -286,10 +286,9 @@ export async function unaccreditOverseasSite({
 /**
  * RA-676: puts an accredited ORS in the state a granted withdrawal leaves it
  * in on the organisation's accreditation applications: no longer selected,
- * with the date it was withdrawn, its active interim sites withdrawn on that
- * date and recorded as taken by the withdrawal (so adding the ORS again
- * restores them), and its BES evidence cleared, and everything else (its answers, ids) kept, so
- * a spec can add it again. Only the legacy application:
+ * with the date it was withdrawn, and its BES evidence cleared, and everything
+ * else (its answers, ids and, since RA-667, its interim sites) kept, so a spec
+ * can add it again. Only the legacy application:
  * the monorepo stack runs without dual-write. A spec that does this restores
  * the site with `resetOverseasSites`.
  *
@@ -306,28 +305,19 @@ export async function markOverseasSiteWithdrawn({
     'overseasSites.sites.siteId': siteId
   })
 
-  // Per document, because the interim sites it withdraws are the ORS's own
-  // active ones, as the grant takes them.
+  // Per document, as the grant writes each. RA-667: the interim sites are
+  // left alone.
   return mongosh(`
     const collection = db.getSiblingDB('${OPERATOR_DATABASE}')
       .accreditationApplications
-    const withdrawnAt = new Date('${validTo}')
     let applications = 0
     collection.find(${filter}).forEach((application) => {
       const site = application.overseasSites.sites.find(
         (candidate) => candidate.siteId === ${siteId}
       )
-      const taken = []
-      for (const interim of site.interimSites ?? []) {
-        if (!interim.removedAt) {
-          interim.removedAt = withdrawnAt
-          taken.push(interim.siteId)
-        }
-      }
       site.selected = false
       delete site.besEvidence
       site.validTo = '${validTo}'
-      site.withdrawnInterimSiteIds = taken
       applications += collection.updateOne(
         { _id: application._id },
         { $set: { 'overseasSites.sites': application.overseasSites.sites } }
