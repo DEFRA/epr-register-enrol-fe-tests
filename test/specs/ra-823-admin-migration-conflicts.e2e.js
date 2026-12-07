@@ -398,7 +398,6 @@ describe('RA-823: migration conflicts on the admin API @docker-only', () => {
         reExRegistrationId,
         registrationId: { $oid: registrationId },
         orsId,
-        siteNumber: null,
         winnerApplicationId: { $oid: keptApplicationId },
         applicationIds: [{ $oid: otherApplicationId }],
         recordedAt: { $date: expect.stringMatching(ISO_UTC) }
@@ -428,17 +427,13 @@ describe('RA-823: migration conflicts on the admin API @docker-only', () => {
       }
     })
 
-    it('holds null for a registration, ORS, site and kept application it does not name', async () => {
+    it('leaves out a registration, ORS, site and kept application it does not name', async () => {
       const response = await getMigrationConflict(missingOrsId.id)
       expect(response.status).toBe(200)
       expect(response.body).toEqual({
         _id: { $oid: missingOrsId.id },
         kind: 'OrsIdMissing',
         reExRegistrationId,
-        registrationId: null,
-        orsId: null,
-        siteNumber: null,
-        winnerApplicationId: null,
         applicationIds: [{ $oid: otherApplicationIds[1] }],
         recordedAt: { $date: expect.stringMatching(ISO_UTC) }
       })

@@ -374,26 +374,31 @@ const MIGRATION_CONFLICTS = `db.getSiblingDB('${OPERATOR_DATABASE}').migrationCo
  *   winnerApplicationId?: string,
  *   applicationIds: string[],
  *   recordedAt: Date
- * }>} conflicts an optional field left out is stored as null, as the
- *   migration stores a conflict that does not name one
+ * }>} conflicts an optional field left out is left out of the document, as
+ *   the backend leaves out a null (its IgnoreIfNullConvention)
  * @returns {Promise<string[]>} each conflict's id, in the order given
  */
 export async function insertMigrationConflicts(conflicts) {
   const documents = conflicts.map((conflict) => {
-    const objectIdOrNull = (id) =>
-      id === undefined ? 'null' : objectIdLiteral(id)
-    const stringOrNull = (value) =>
-      value === undefined ? 'null' : JSON.stringify(value)
-    return `{ ${[
+    const fields = [
       `kind: ${JSON.stringify(conflict.kind)}`,
-      `reExRegistrationId: ${JSON.stringify(conflict.reExRegistrationId)}`,
-      `registrationId: ${objectIdOrNull(conflict.registrationId)}`,
-      `orsId: ${stringOrNull(conflict.orsId)}`,
-      `siteNumber: ${stringOrNull(conflict.siteNumber)}`,
-      `winnerApplicationId: ${objectIdOrNull(conflict.winnerApplicationId)}`,
+      `reExRegistrationId: ${JSON.stringify(conflict.reExRegistrationId)}`
+    ]
+    for (const name of ['registrationId', 'winnerApplicationId']) {
+      if (conflict[name] !== undefined) {
+        fields.push(`${name}: ${objectIdLiteral(conflict[name])}`)
+      }
+    }
+    for (const name of ['orsId', 'siteNumber']) {
+      if (conflict[name] !== undefined) {
+        fields.push(`${name}: ${JSON.stringify(conflict[name])}`)
+      }
+    }
+    fields.push(
       `applicationIds: [${conflict.applicationIds.map(objectIdLiteral).join(', ')}]`,
       `recordedAt: ISODate(${JSON.stringify(conflict.recordedAt.toISOString())})`
-    ].join(', ')} }`
+    )
+    return `{ ${fields.join(', ')} }`
   })
   const { insertedIds } = await sandboxMongosh(
     `const { insertedIds } = ${MIGRATION_CONFLICTS}.insertMany([${documents.join(', ')}]); print(JSON.stringify({ insertedIds: Object.values(insertedIds).map((id) => id.toHexString()) }))`
