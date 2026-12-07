@@ -27,10 +27,12 @@ import { nonAdminApiClient } from '../config.js'
  * Operator journey migration recorded in the backend's `migrationConflicts`
  * collection, through two routes behind the admin-only service client policy:
  *
- * - GET /admin/operator-journey/migration-conflicts: q, matched exactly
- *   (whole value, case-sensitive) against the conflict's id, ReEx
- *   registration id, registration entity id, application ids (the kept one
- *   too) and ORS id, narrowed by searchFields; kind, repeatable, its values
+ * - GET /admin/operator-journey/migration-conflicts: q, matched as a whole
+ *   value against the conflict's id, ReEx registration id, registration
+ *   entity id, application ids (the kept one too) and ORS id, narrowed by
+ *   searchFields. The ReEx registration id and ORS id match in their own case
+ *   only; the conflict, registration and application ids match a q of 24 hex
+ *   characters in either case. kind, repeatable, its values
  *   ORed; pageNumber, and limit (50 by default, 100 at most). Each row holds
  *   the kind, ReEx registration id, registration id, ORS id, site number, the
  *   number of distinct applications concerned (the kept one too) and when it
@@ -322,7 +324,7 @@ describe('RA-823: migration conflicts on the admin API @docker-only', () => {
       }
     })
 
-    it('matches only the whole id, in its own case, in the search fields given (AC02)', async () => {
+    it('matches only the whole id, an ORS id in its own case, in the search fields given (AC02)', async () => {
       expect((await search({ q: orsId.slice(0, -1) })).body).toEqual(EMPTY_PAGE)
       expect((await search({ q: orsId.toLowerCase() })).body).toEqual(
         EMPTY_PAGE
