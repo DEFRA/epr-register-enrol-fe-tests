@@ -268,6 +268,21 @@ export async function issueAccreditationNumber(organisationId, applicationId) {
   return text ? JSON.parse(text) : null
 }
 
+// Simulates case management approving an application: its accreditation
+// number first (issueAccreditationNumber), then the `approved` status push,
+// which, with DomainModel__DualWrite on, creates the application's
+// accreditation in the domain model.
+export async function approveApplication(organisationId, applicationId) {
+  await issueAccreditationNumber(organisationId, applicationId)
+  return pushStatusChanged(organisationId, applicationId, {
+    toStateId: 'approved',
+    toStateDisplayName: 'Approved',
+    actionId: 'approve',
+    actionDisplayName: 'Approve',
+    occurredAt: new Date().toISOString()
+  })
+}
+
 // Calls the OJ Withdraw endpoint directly, the same bypass-the-UI approach
 // as patchSection below, to prove the backend's own withdraw guard - not
 // just the frontend withdraw link's visibility - accepts the request. Added
