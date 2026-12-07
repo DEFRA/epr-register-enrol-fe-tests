@@ -4,9 +4,8 @@ import { browser, expect } from '@wdio/globals'
 import LoginPage from 'page-objects/login.page'
 import OperatorPage from 'page-objects/operator.page'
 import {
-  getApplication,
-  issueAccreditationNumber,
-  pushStatusChanged
+  approveApplication,
+  getApplication
 } from '../helpers/case-management.js'
 import { skipDockerOnlyOnDeployedEnvironment } from '../helpers/docker-only.js'
 import { disposableYear } from '../helpers/disposable-year.js'
@@ -560,16 +559,8 @@ describe('RA-753: Operator journey search on the admin API @docker-only', () => 
       await OperatorPage.navigateToReaccreditationPlastic()
       const { organisationId, applicationId } =
         await submitApplicationForYear(approvedYear)
-      // Case management's approval: the accreditation number first, then
-      // the status push, which creates the accreditation.
-      await issueAccreditationNumber(organisationId, applicationId)
-      await pushStatusChanged(organisationId, applicationId, {
-        toStateId: 'approved',
-        toStateDisplayName: 'Approved',
-        actionId: 'approve',
-        actionDisplayName: 'Approve',
-        occurredAt: new Date().toISOString()
-      })
+      // Case management's approval, which creates the accreditation.
+      await approveApplication(organisationId, applicationId)
 
       const response = await search('accreditations', { year: approvedYear })
       expect(response.status).toBe(200)
