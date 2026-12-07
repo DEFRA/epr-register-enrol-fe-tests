@@ -220,6 +220,9 @@ describe('RA-495: an add-ORS BES upload is checked against the files the site al
       answers: {
         coordinates: '28.6139, 77.2090',
         operationCodes: ['R3'],
+        // RA-667: Delhi holds neither, which RA-492 requires.
+        baselCodes: ['B3011'],
+        rejectedLoadsArrangements: 'Returned to the UK exporter.',
         conditionsOfExport: false
       },
       besFilenames: ['request-evidence.pdf']
