@@ -206,6 +206,62 @@ export async function clearChangeRequests({ organisationId }) {
   `)
 }
 
+/**
+ * RA-667: deletes only the organisation's change requests holding an ORS of
+ * one of the names given, and the work items and submissions case management
+ * raised for them, so a spec can run on an organisation whose dev-seeded
+ * change requests other specs read (50021).
+ *
+ * @param {{ organisationId: string, siteNames: string[] }} options
+ * @returns {Promise<{ changeRequests: number, workItems: number, submissions: number }>} how many were deleted
+ */
+export async function clearChangeRequestsForSites({
+  organisationId,
+  siteNames
+}) {
+  const filter = JSON.stringify({
+    organisationId,
+    'sites.siteName': { $in: siteNames }
+  })
+  const workItemFilter = JSON.stringify({
+    typeId: { $in: ORS_CHANGE_TYPE_IDS },
+    'payload.operatorOrganisationId': organisationId,
+    'payload.site.siteName': { $in: siteNames }
+  })
+
+  return mongosh(`
+    const changeRequests = db.getSiblingDB('${OPERATOR_DATABASE}')
+      .accreditationChangeRequests.deleteMany(${filter}).deletedCount
+    const caseManagement = db.getSiblingDB('${CASE_MANAGEMENT_DATABASE}')
+    const requestIds = caseManagement.workItems
+      .distinct('payload.operatorRequestId', ${workItemFilter})
+    const submissions = caseManagement.submissions
+      .deleteMany({ _id: { $in: requestIds } }).deletedCount
+    const workItems = caseManagement.workItems
+      .deleteMany(${workItemFilter}).deletedCount
+    print(JSON.stringify({ changeRequests, workItems, submissions }))
+  `)
+}
+
+/**
+ * RA-667: the status of the organisation's change request item for the ORS
+ * of the name given, read from the operator backend's own store (a
+ * registration-only organisation has no accreditation to read it through).
+ *
+ * @param {{ organisationId: string, siteName: string }} options
+ * @returns {Promise<string | null>}
+ */
+export async function changeRequestItemStatusFor({ organisationId, siteName }) {
+  const filter = JSON.stringify({ organisationId, 'sites.siteName': siteName })
+
+  return mongosh(`
+    const request = db.getSiblingDB('${OPERATOR_DATABASE}')
+      .accreditationChangeRequests.findOne(${filter})
+    const item = request?.sites.find((s) => s.siteName === ${JSON.stringify(siteName)})
+    print(JSON.stringify(item?.status ?? null))
+  `)
+}
+
 /** An item no longer being decided: granted, refused or withdrawn. */
 const FINAL_ITEM_STATUSES = ['Approved', 'Rejected', 'Withdrawn']
 
