@@ -14,6 +14,9 @@ import AccreditationRequestsPage from 'page-objects/accreditation-requests.page'
 import SubmitApplicationPage from 'page-objects/submit-application.page'
 import PayPage, { PAYMENT_OPTIONS } from 'page-objects/pay.page'
 import InYearBankTransferPage from 'page-objects/in-year-bank-transfer.page'
+// Check your answers' interim section is the update page's, with the same
+// test ids, so its interim methods drive both.
+import InterimSitesSection from 'page-objects/update-overseas-site.page'
 
 import {
   DOCKER_ONLY_TAG,
@@ -42,6 +45,9 @@ import {
 //      Basel codes and rejected loads, then check your answers
 //   2  check your answers lists the accreditation answers with Change, and
 //      not the question; changing one returns to it
+//   2a (task 012) check your answers says no interim sites have been added;
+//      add Vigo Depot ("name, country, R codes", Change | Remove, no tag),
+//      change it, add and remove another; Vigo Hub goes on with the ORS
 //   3  a site outside the EU and OECD needs BES evidence: its step follows
 //      the rejected loads, and until it is given check your answers'
 //      Continue goes to it rather than the change application
@@ -205,6 +211,56 @@ describe(`RA-667: add a new ORS to the accreditation ${DOCKER_ONLY_TAG}`, () => 
     progress.answers = true
   })
 
+  it('adds, changes and removes interim sites on check your answers', async function () {
+    requireStage(this, progress, 'answers')
+    await expect($('[data-testid="interim-sites-heading"]')).toHaveText(
+      'Interim sites (0)'
+    )
+    await expect($('[data-testid="no-interim-sites"]')).toHaveText(
+      'No interim sites have been added.'
+    )
+    await expect($('[data-testid="add-interim-site"]')).toHaveText(
+      'Add an interim site'
+    )
+
+    await InterimSitesSection.newInterimSite({
+      siteName: 'Vigo Depot',
+      country: 'Spain',
+      codes: ['R13']
+    })
+    await waitForPath('/check-your-answers')
+    const vigo = await InterimSitesSection.addedInterimKey('Vigo Depot')
+    await expect(InterimSitesSection.interimLine(vigo)).toHaveText(
+      'Vigo Depot, Spain, R13'
+    )
+    await expect(InterimSitesSection.interimState(vigo)).not.toExist()
+    await expect(InterimSitesSection.interimAction(vigo, 'change')).toExist()
+    await expect(InterimSitesSection.interimAction(vigo, 'remove')).toExist()
+
+    await InterimSitesSection.changeInterim(vigo)
+    await InterimSitesSection.fill({ siteName: 'Vigo Hub' })
+    await InterimSitesSection.continue()
+    await waitForPath('/check-your-answers')
+    await expect(InterimSitesSection.interimLine(vigo)).toHaveText(
+      'Vigo Hub, Spain, R13'
+    )
+
+    await InterimSitesSection.newInterimSite({
+      siteName: 'Bilbao Depot',
+      country: 'Spain',
+      codes: ['R13']
+    })
+    await waitForPath('/check-your-answers')
+    const bilbao = await InterimSitesSection.addedInterimKey('Bilbao Depot')
+    await InterimSitesSection.removeInterim(bilbao)
+    await waitForPath('/check-your-answers')
+    await expect($('[data-testid="interim-sites-heading"]')).toHaveText(
+      'Interim sites (1)'
+    )
+    await expect(InterimSitesSection.interimRows).toBeElementsArrayOfSize(1)
+    progress.interims = true
+  })
+
   it('needs BES evidence for a site outside the EU and OECD before going on', async function () {
     requireStage(this, progress, 'answers')
     mumbaiItemId = await startApprovedOrs(MUMBAI)
@@ -241,6 +297,8 @@ describe(`RA-667: add a new ORS to the accreditation ${DOCKER_ONLY_TAG}`, () => 
     portoItemId = await startApprovedOrs(PORTO)
     await NewOrsAddToAccreditationPage.answer(false)
     await waitForPath('/check-your-answers')
+    // Task 012: a new registered ORS has no interim sites.
+    await expect($('[data-testid="interim-sites-heading"]')).not.toExist()
     await NewOrsCheckAnswersPage.continue()
     await waitForPath('/change-application')
 
