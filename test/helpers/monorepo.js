@@ -257,8 +257,11 @@ export async function changeRequestItemStatusFor({ organisationId, siteName }) {
   return mongosh(`
     const request = db.getSiblingDB('${OPERATOR_DATABASE}')
       .accreditationChangeRequests.findOne(${filter})
-    const item = request?.sites.find((s) => s.siteName === ${JSON.stringify(siteName)})
-    print(JSON.stringify(item?.status ?? null))
+    // No optional-chained method call (request?.sites.find): mongosh's async
+    // rewriter fails it with 'TypeError: "this" is null or not defined'.
+    const sites = request ? request.sites : []
+    const item = sites.find((s) => s.siteName === ${JSON.stringify(siteName)})
+    print(JSON.stringify(item ? item.status : null))
   `)
 }
 

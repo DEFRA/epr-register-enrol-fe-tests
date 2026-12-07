@@ -54,7 +54,8 @@ import {
 // routes.
 //
 //   1 operator    adds a new ORS, Lisbon, to the accreditation (Yes), with an
-//                 interim site, Vigo Depot, and submits and pays £328.00
+//                 interim site, Vigo Depot, and submits and pays £328.00;
+//                 the ORS list shows it Submitted (task 015)
 //   2 regulator   queries the New approved ORS work item before duly making it
 //                 (a reason only: the combined ORS and BES query)
 //   3 operator    renames the ORS and its interim site and resubmits; no
@@ -189,6 +190,18 @@ describe('RA-667: querying a New approved ORS @monorepo', () => {
       await waitForPath('/pay')
       await PayPage.payByBankTransfer(PAYMENT_OPTIONS.cardOrBankTransfer)
       await waitForPath('/bank-transfer')
+    })
+
+    await reportStep('Operator: the ORS list shows it Submitted', async () => {
+      // RA-667 AC10: not registered or approved until granted, so the row
+      // holds only its request's Submitted tag.
+      await browser.url(OVERSEAS_SITES_PATH)
+      await expect(
+        ManageOverseasSitesPage.siteStatusTag(`new-${progress.itemId}`)
+      ).toHaveText(expect.stringContaining('Submitted'))
+      await expect(
+        ManageOverseasSitesPage.orsStatusTag(`new-${progress.itemId}`)
+      ).not.toExist()
     })
 
     const workItem = await newApprovedWorkItem()

@@ -1,3 +1,5 @@
+import { browser } from '@wdio/globals'
+
 import { Page } from 'page-objects/page'
 
 // RA-667: "Do you want to add this overseas reprocessing site to an existing
@@ -25,8 +27,13 @@ class NewOrsAddToAccreditationPage extends Page {
     await this.clickAndWaitForNextPage(this.continueButton)
   }
 
+  // GOV.UK radio inputs are visually hidden (never "displayed"), so wait for
+  // DOM presence and dispatch the click directly, as
+  // add-ors-conditions-of-export.page.js does.
   async answer(addToAccreditation) {
-    await this.clickReliably(addToAccreditation ? this.yesRadio : this.noRadio)
+    const radio = addToAccreditation ? this.yesRadio : this.noRadio
+    await radio.waitForExist()
+    await browser.execute((el) => el.click(), await radio)
     await this.continue()
   }
 }
