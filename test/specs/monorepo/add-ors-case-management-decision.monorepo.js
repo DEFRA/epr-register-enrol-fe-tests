@@ -1,6 +1,5 @@
 import { browser, expect } from '@wdio/globals'
 import AccreditationRequestsPage from 'page-objects/accreditation-requests.page'
-import AddOrsConditionsOfExportPage from 'page-objects/add-ors-conditions-of-export.page'
 import AddOrsRecyclingOperationPage from 'page-objects/add-ors-recycling-operation.page'
 import AddToAccreditationPage from 'page-objects/add-to-accreditation.page'
 import ChangeRequestDetailPage from 'page-objects/change-request-detail.page'
@@ -444,8 +443,9 @@ describe('RA-495: an add-ORS change request decided in case management @monorepo
 // supplied on the request, as the operator's own add-to-accreditation journey
 // writes them onto the site:
 //
-//   1 operator    adds Izmir, supplying its missing recycling operation and
-//                 conditions of export answer, and submits
+//   1 operator    adds Izmir, supplying its missing recycling operation
+//                 (RA-667: Plastic is never asked about conditions of
+//                 export), and submits
 //   2 regulator   duly makes, approves and confirms contact, granting it
 //   3 operator    Izmir is accredited and holds the supplied answers, which
 //                 are now locked as its own
@@ -543,12 +543,6 @@ describe("RA-495: a granted add-ORS request writes the operator's supplied answe
         await AddOrsRecyclingOperationPage.continue()
         await waitForPath(`/add/${IZMIR.siteId}`)
 
-        await AddToAccreditationPage.openRowAction('conditions-of-export')
-        await waitForPath(`/add/${IZMIR.siteId}/conditions-of-export`)
-        await AddOrsConditionsOfExportPage.selectNo()
-        await AddOrsConditionsOfExportPage.continue()
-        await waitForPath(`/add/${IZMIR.siteId}`)
-
         await AddToAccreditationPage.continue()
         await waitForPath('/change-application')
         await AccreditationRequestsPage.continue()
@@ -614,9 +608,12 @@ describe("RA-495: a granted add-ORS request writes the operator's supplied answe
     expect(item.status).toBe('Approved')
     expect(site.accreditationStatus).toBe('Accredited')
     expect(site.site.operationCodes).toEqual([progress.operationCode])
-    expect(site.site.conditionsOfExport).toBe(false)
+    // RA-667: Plastic is never asked about conditions of export.
+    expect(site.site.conditionsOfExport ?? null).toBeNull()
     // The site now holds them, so a later request could not supply them again.
-    expect(site.lockedFields).toEqual(expect.arrayContaining(IZMIR_UNANSWERED))
+    expect(site.lockedFields).toEqual(
+      expect.arrayContaining(['operationCodes'])
+    )
 
     await browser.url(OVERSEAS_SITES_PATH)
     await expect(ManageOverseasSitesPage.orsStatusTag(IZMIR.siteId)).toHaveText(

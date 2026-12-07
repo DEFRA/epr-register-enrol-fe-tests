@@ -1,6 +1,5 @@
 import { browser, expect } from '@wdio/globals'
 import AccreditationRequestsPage from 'page-objects/accreditation-requests.page'
-import AddOrsConditionsOfExportPage from 'page-objects/add-ors-conditions-of-export.page'
 import AddOrsRecyclingOperationPage from 'page-objects/add-ors-recycling-operation.page'
 import AddToAccreditationPage from 'page-objects/add-to-accreditation.page'
 import ChangeRequestDetailPage from 'page-objects/change-request-detail.page'
@@ -78,7 +77,8 @@ import {
 //
 // Org 50019 is seeded by the operator backend's DevExporterAccreditationSeedService
 // (test/fixtures/in-year-change-org.js). Its Lyon ORS is complete; Izmir lacks
-// a recycling operation and the conditions of export, and is in the OECD so
+// a recycling operation (RA-667: Plastic is never asked about conditions of
+// export), and is in the OECD so
 // needs no BES evidence. The run first deletes 50019's change requests and the
 // case management work items and submissions they raised, so it can be run
 // again and again. The tests share the one request and run in order: each
@@ -168,12 +168,6 @@ describe('RA-739: an add-ORS change request reaches case management @monorepo', 
         await waitForPath(`/add/${ORS.izmir.siteId}/recycling-operation`)
         await AddOrsRecyclingOperationPage.selectPrimaryOperationCode()
         await AddOrsRecyclingOperationPage.continue()
-        await waitForPath(`/add/${ORS.izmir.siteId}`)
-
-        await AddToAccreditationPage.openRowAction('conditions-of-export')
-        await waitForPath(`/add/${ORS.izmir.siteId}/conditions-of-export`)
-        await AddOrsConditionsOfExportPage.selectNo()
-        await AddOrsConditionsOfExportPage.continue()
         await waitForPath(`/add/${ORS.izmir.siteId}`)
 
         await AddToAccreditationPage.continue()
