@@ -223,11 +223,16 @@ describe('RA-823: migration conflicts on the admin API @docker-only', () => {
   })
 
   after(async () => {
-    const seededIds = [...conflictIds, ...pagedIds]
-    if (seededIds.length > 0) {
-      await deleteMigrationConflicts(seededIds)
+    // Signed out even when the clean-up throws, so no session carries into
+    // the next spec.
+    try {
+      const seededIds = [...conflictIds, ...pagedIds]
+      if (seededIds.length > 0) {
+        await deleteMigrationConflicts(seededIds)
+      }
+    } finally {
+      await LoginPage.signOut()
     }
-    await LoginPage.signOut()
   })
 
   describe('listing every conflict', () => {
@@ -324,6 +329,18 @@ describe('RA-823: migration conflicts on the admin API @docker-only', () => {
       }
     })
 
+    it('matches a conflict, registration or application id in either case of hex (AC02)', async () => {
+      expect(ids(await search({ q: linked.id.toUpperCase() }))).toEqual([
+        linked.id
+      ])
+      expect(
+        ids(await search({ q: otherRegistrationId.toUpperCase() }))
+      ).toEqual([renumbered.id, duplicates.id])
+      expect(
+        ids(await search({ q: otherApplicationIds[1].toUpperCase() }))
+      ).toEqual([duplicates.id, missingOrsId.id])
+    })
+
     it('matches only the whole id, an ORS id in its own case, in the search fields given (AC02)', async () => {
       expect((await search({ q: orsId.slice(0, -1) })).body).toEqual(EMPTY_PAGE)
       expect((await search({ q: orsId.toLowerCase() })).body).toEqual(
@@ -385,6 +402,8 @@ describe('RA-823: migration conflicts on the admin API @docker-only', () => {
       for (const item of response.body.items) {
         expect(item.kind).toBe('InterimSiteRenumbered')
       }
+      // This spec's own, recorded minutes ago, is among the newest of its kind.
+      expect(ids(response)).toContain(renumbered.id)
       expect(response.body.totalItems).toBeGreaterThanOrEqual(1)
     })
   })
