@@ -423,6 +423,51 @@ export async function setOverseasSiteCountry({
 }
 
 /**
+ * RA-667: gives an ORS on the organisation's accreditation applications the
+ * interim sites given (each as the dev seed shapes one, with the mirrored
+ * singular `interimSite`), so a spec can manage a registered ORS's interim
+ * sites. Only the legacy application; `resetOverseasSites` puts the site back.
+ *
+ * @param {{ organisationId: string, siteId: number, interimSites: object[] }} site
+ * @returns {Promise<{ applications: number }>} how many were changed
+ */
+export async function setOverseasSiteInterimSites({
+  organisationId,
+  siteId,
+  interimSites
+}) {
+  const filter = JSON.stringify({
+    organisationId,
+    'overseasSites.sites.siteId': siteId
+  })
+  const shaped = interimSites.map((interim) => ({
+    isNewSite: false,
+    statusHistory: [],
+    ...interim
+  }))
+  const update = JSON.stringify({
+    $set: {
+      'overseasSites.sites.$[site].interimSites': shaped,
+      ...(shaped.length > 0
+        ? { 'overseasSites.sites.$[site].interimSite': shaped[0] }
+        : {})
+    },
+    ...(shaped.length === 0
+      ? { $unset: { 'overseasSites.sites.$[site].interimSite': '' } }
+      : {})
+  })
+  const arrayFilters = JSON.stringify([{ 'site.siteId': siteId }])
+
+  return mongosh(`
+    const applications = db.getSiblingDB('${OPERATOR_DATABASE}')
+      .accreditationApplications
+      .updateMany(${filter}, ${update}, { arrayFilters: ${arrayFilters} })
+      .modifiedCount
+    print(JSON.stringify({ applications }))
+  `)
+}
+
+/**
  * RA-495 (3bb.48): gives the organisation's accreditation applications the
  * sampling plan files named, as if uploaded on the application, so a spec can
  * check a change request's BES upload against a name the operator frontend
