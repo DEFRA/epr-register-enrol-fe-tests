@@ -8,6 +8,7 @@ import AddOrsSiteNamePage from 'page-objects/add-ors-site-name.page'
 import AddToAccreditationPage from 'page-objects/add-to-accreditation.page'
 import ManageOverseasSitesPage from 'page-objects/manage-overseas-sites.page'
 import NewOrsCheckAnswersPage from 'page-objects/new-ors-check-answers.page'
+import NewOrsAddToAccreditationPage from 'page-objects/new-ors-add-to-accreditation.page'
 
 import {
   DOCKER_ONLY_TAG,
@@ -144,6 +145,10 @@ describe(`RA-659: add a new registered ORS to the change application ${DOCKER_ON
       await expect(AddOrsRecyclingOperationPage.errorSummary).toBeDisplayed()
       await AddOrsRecyclingOperationPage.selectPrimaryOperationCode()
       await AddOrsRecyclingOperationPage.continue()
+      // RA-667: 50025 is accredited, so it is asked whether to add the site
+      // to the accreditation; No keeps it a new registered ORS.
+      await waitForPath('/add-to-accreditation')
+      await NewOrsAddToAccreditationPage.answer(false)
       await waitForPath('/check-your-answers')
     })
     progress.steps = true

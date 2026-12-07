@@ -1,0 +1,215 @@
+import { browser, expect } from '@wdio/globals'
+import LoginPage from 'page-objects/login.page'
+import AddOrsBaselCodesPage from 'page-objects/add-ors-basel-codes.page'
+import AddOrsRecyclingOperationPage from 'page-objects/add-ors-recycling-operation.page'
+import AddOrsRepatriatedLoadsPage from 'page-objects/add-ors-repatriated-loads.page'
+import AddOrsSiteContactPage from 'page-objects/add-ors-site-contact.page'
+import AddOrsSiteLocationPage from 'page-objects/add-ors-site-location.page'
+import AddOrsSiteNamePage from 'page-objects/add-ors-site-name.page'
+import BesEvidencePage from 'page-objects/bes-evidence.page'
+import ManageOverseasSitesPage from 'page-objects/manage-overseas-sites.page'
+import NewOrsAddToAccreditationPage from 'page-objects/new-ors-add-to-accreditation.page'
+import NewOrsCheckAnswersPage from 'page-objects/new-ors-check-answers.page'
+
+import {
+  DOCKER_ONLY_TAG,
+  skipDockerOnlyOnDeployedEnvironment
+} from '../helpers/docker-only.js'
+import { reportDetails, reportStep } from '../helpers/report-step.js'
+import { requireStage } from '../helpers/require-stage.js'
+import { clearSandboxChangeRequests } from '../helpers/sandbox-mongo.js'
+import { readSeededYear } from '../helpers/seeded-year.js'
+import { waitForPath } from '../helpers/wait-for-url.js'
+import {
+  MANAGE_PATH,
+  MATERIAL,
+  ORGANISATION_ID,
+  ORGANISATION_NAME,
+  OVERSEAS_SITES_PATH
+} from '../fixtures/in-year-update-org.js'
+
+// RA-667: an operator with an approved accreditation adds a brand-new ORS
+// and, answering Yes to "add it to an existing accreditation?", gives the
+// accreditation answers, up to check your answers. Org 50025
+// (test/fixtures/in-year-update-org.js) is an accredited Plastic exporter,
+// so conditions of export are never asked.
+//
+//   1  the registration steps, then the question (refusing no answer), Yes,
+//      Basel codes and rejected loads, then check your answers
+//   2  check your answers lists the accreditation answers with Change, and
+//      not the question; changing one returns to it
+//   3  a site outside the EU and OECD needs BES evidence: its step follows
+//      the rejected loads, and until it is given check your answers'
+//      Continue goes to it rather than the change application
+//   4  the first goes on to the change application
+//
+// The charge, submission and case management (task 010 onwards) are not
+// covered here. Nothing is submitted, but the draft stays, so the run first
+// deletes 50025's change requests from the sandbox's MongoDB.
+
+const LISBON = {
+  siteName: 'Lisbon Approved Plastics Lda',
+  addressLine1: '1 Rua Nova',
+  townOrCity: 'Lisbon',
+  country: 'Portugal',
+  coordinates: '38.7223, -9.1393',
+  contactName: 'Ana Silva',
+  contactEmail: 'ana.silva@example.com'
+}
+
+const MUMBAI = {
+  siteName: 'Mumbai Approved Plastics Pvt',
+  addressLine1: '12 Ring Road',
+  townOrCity: 'Mumbai',
+  country: 'India',
+  coordinates: '19.0760, 72.8777',
+  contactName: 'Ravi Patel',
+  contactEmail: 'ravi.patel@example.com'
+}
+
+const NEW_SITE_ITEM_PATH = /\/new-overseas-site\/([0-9a-f-]{36})\//
+
+// The registration steps and Yes, up to the Basel codes. Returns the item id.
+async function startApprovedOrs(ors) {
+  await browser.url(OVERSEAS_SITES_PATH)
+  await ManageOverseasSitesPage.clickAndWaitForNextPage(
+    ManageOverseasSitesPage.addNewSiteButton
+  )
+  await waitForPath('/new-overseas-site')
+  await AddOrsSiteNamePage.enterSiteName(ors.siteName)
+  await AddOrsSiteNamePage.continue()
+  await waitForPath('/location')
+  const itemId = NEW_SITE_ITEM_PATH.exec(await browser.getUrl())[1]
+  await AddOrsSiteLocationPage.enterLocation(ors)
+  await AddOrsSiteLocationPage.continue()
+  await waitForPath('/contact-details')
+  await AddOrsSiteContactPage.enterContactDetails({
+    name: ors.contactName,
+    email: ors.contactEmail
+  })
+  await AddOrsSiteContactPage.continue()
+  await waitForPath('/recycling-operations')
+  await AddOrsRecyclingOperationPage.selectPrimaryOperationCode()
+  await AddOrsRecyclingOperationPage.continue()
+  await waitForPath('/add-to-accreditation')
+  return itemId
+}
+
+async function giveAccreditationAnswers() {
+  await AddOrsBaselCodesPage.enterCodes(['B3011'])
+  await AddOrsBaselCodesPage.continue()
+  await waitForPath('/rejected-loads')
+  await AddOrsRepatriatedLoadsPage.enterDescription(
+    'Returned to the UK by the original carrier.'
+  )
+  await AddOrsRepatriatedLoadsPage.continue()
+}
+
+describe(`RA-667: add a new ORS to the accreditation ${DOCKER_ONLY_TAG}`, () => {
+  before(function () {
+    skipDockerOnlyOnDeployedEnvironment(this)
+  })
+
+  const progress = {}
+  let lisbonItemId
+
+  before(async () => {
+    reportDetails(
+      `Cleared organisation ${ORGANISATION_ID}`,
+      await clearSandboxChangeRequests(ORGANISATION_ID)
+    )
+    await browser.deleteCookies()
+    await LoginPage.open()
+    await LoginPage.openOperatorLogin()
+    await LoginPage.loginAsOperator()
+    await readSeededYear({
+      managePath: MANAGE_PATH,
+      organisationName: ORGANISATION_NAME,
+      material: MATERIAL
+    })
+  })
+
+  after(async () => {
+    await LoginPage.signOut()
+  })
+
+  it('asks whether to add it to the accreditation, then takes Yes through the accreditation answers', async () => {
+    lisbonItemId = await startApprovedOrs(LISBON)
+
+    await reportStep(
+      'The question refuses no answer, then takes Yes',
+      async () => {
+        await NewOrsAddToAccreditationPage.continue()
+        await expect(NewOrsAddToAccreditationPage.errorSummary).toBeDisplayed()
+        await NewOrsAddToAccreditationPage.answer(true)
+        await waitForPath('/basel-codes')
+      }
+    )
+
+    await reportStep('Basel codes and rejected loads', async () => {
+      await AddOrsBaselCodesPage.continue()
+      await expect(AddOrsBaselCodesPage.errorSummary).toBeDisplayed()
+      await giveAccreditationAnswers()
+      // Plastic: no conditions of export; Portugal: no BES evidence.
+      await waitForPath('/check-your-answers')
+    })
+    progress.steps = true
+  })
+
+  it('lists the accreditation answers with Change, and not the question', async function () {
+    requireStage(this, progress, 'steps')
+    await expect(NewOrsCheckAnswersPage.rowValue('basel-codes')).toHaveText(
+      'B3011'
+    )
+    await expect(NewOrsCheckAnswersPage.rowValue('rejected-loads')).toHaveText(
+      'Returned to the UK by the original carrier.'
+    )
+    await expect(
+      NewOrsCheckAnswersPage.rowValue('conditions-of-export')
+    ).not.toExist()
+    await expect(NewOrsCheckAnswersPage.rowValue('bes-evidence')).not.toExist()
+    await expect(NewOrsCheckAnswersPage.changeLink('basel-codes')).toExist()
+    await expect($('body')).not.toHaveText(
+      expect.stringContaining('existing accreditation')
+    )
+
+    await NewOrsCheckAnswersPage.change('rejected-loads')
+    await waitForPath('/rejected-loads')
+    await AddOrsRepatriatedLoadsPage.enterDescription(
+      'Returned to the UK and recycled at the exporter’s own site.'
+    )
+    await AddOrsRepatriatedLoadsPage.continue()
+    await waitForPath('/check-your-answers')
+    await expect(NewOrsCheckAnswersPage.rowValue('rejected-loads')).toHaveText(
+      'Returned to the UK and recycled at the exporter’s own site.'
+    )
+    progress.answers = true
+  })
+
+  it('needs BES evidence for a site outside the EU and OECD before going on', async function () {
+    requireStage(this, progress, 'answers')
+    await startApprovedOrs(MUMBAI)
+    await NewOrsAddToAccreditationPage.answer(true)
+    await waitForPath('/basel-codes')
+    await giveAccreditationAnswers()
+    await waitForPath('/bes-evidence')
+
+    await BesEvidencePage.saveAndComeLater()
+    await waitForPath('/check-your-answers')
+    await expect(NewOrsCheckAnswersPage.rowValue('bes-evidence')).toHaveText(
+      'Not provided'
+    )
+    await NewOrsCheckAnswersPage.continue()
+    await waitForPath('/bes-evidence')
+    progress.bes = true
+  })
+
+  it('goes on to the change application once the answers are complete', async function () {
+    requireStage(this, progress, 'answers')
+    await browser.url(
+      `${MANAGE_PATH}/new-overseas-site/${lisbonItemId}/check-your-answers`
+    )
+    await NewOrsCheckAnswersPage.continue()
+    await waitForPath('/change-application')
+  })
+})

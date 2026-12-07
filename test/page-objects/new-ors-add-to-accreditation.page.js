@@ -1,0 +1,34 @@
+import { Page } from 'page-objects/page'
+
+// RA-667: "Do you want to add this overseas reprocessing site to an existing
+// accreditation?", at {managePath}/new-overseas-site/{itemId}/add-to-accreditation,
+// shown after recycling operations when the registration's material has a
+// current-year approved accreditation.
+class NewOrsAddToAccreditationPage extends Page {
+  get yesRadio() {
+    return $('[data-testid="radio-yes"]')
+  }
+
+  get noRadio() {
+    return $('[data-testid="radio-no"]')
+  }
+
+  get errorSummary() {
+    return $('[data-testid="error-summary"]')
+  }
+
+  get continueButton() {
+    return $('[data-testid="continue-button"]')
+  }
+
+  async continue() {
+    await this.clickAndWaitForNextPage(this.continueButton)
+  }
+
+  async answer(addToAccreditation) {
+    await this.clickReliably(addToAccreditation ? this.yesRadio : this.noRadio)
+    await this.continue()
+  }
+}
+
+export default new NewOrsAddToAccreditationPage()
