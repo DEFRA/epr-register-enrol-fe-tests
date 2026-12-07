@@ -81,7 +81,7 @@ describe('RA-824: Operator journey applications of every type on the admin API @
   const ids = (response) => response.body.items.map((item) => item.id)
   // This spec's application ids, newest first: the order a search lists them.
   const newestFirst = () =>
-    [...INSERTED.map((each) => each.applicationType), 'Accreditation']
+    ['Accreditation', ...INSERTED.map((each) => each.applicationType)]
       .reverse()
       .map((type) => rows[type].id)
 
