@@ -5,6 +5,7 @@ import CmWorkItemsPage from 'page-objects/cm-work-items.page'
 import OperatorAccreditationPage from 'page-objects/operator-accreditation.page'
 import QueryTaskListPage from 'page-objects/query-task-list.page'
 import TaskListPage from 'page-objects/tasklist.page'
+import UpdateOverseasSitePage from 'page-objects/update-overseas-site.page'
 import { QUERY_SECTIONS } from 'page-objects/cm-query.page'
 
 import { accreditationYear, caseManagementFrontendUrl } from '../../config.js'
@@ -23,15 +24,16 @@ import {
   recordAccreditationApplication
 } from '../../helpers/integration-organisation/accreditation-applications.js'
 import { requireSeededOrganisation } from '../../helpers/integration-organisation/index.js'
+import { openRegisterEnrolPage } from '../../helpers/integration-organisation/register-enrol-sign-in.js'
 import {
   addNewSiteWithInterimSites,
   addRegisteredSitesToAccreditation,
   completeIncompleteOverseasSites,
   openSeededAccreditation,
   pauseBetweenStatusChanges,
+  requestInterimSiteReplacement,
   seededRegistrations,
-  startFirstApplicableAccreditation,
-  withdrawRestoreAndReplaceInterimSites
+  startFirstApplicableAccreditation
 } from '../../helpers/integration-organisation/seeded-accreditation-journey.js'
 import {
   INTERIM_SITE_STATUSES,
@@ -64,10 +66,7 @@ import { reportDetails, reportStep } from '../../helpers/report-step.js'
 //   Test 1         apply for reprocessor accreditation, record the application
 //   Test 2         apply for exporter accreditation: keep the accredited
 //                  overseas sites, add the registered one, and add a new site
-//                  with two interim sites; withdraw and restore the first,
-//                  withdraw the second and add a third in its place, for the
-//                  accreditation API's interim site status tests (RA-781);
-//                  record the application
+//                  with two interim sites; record the application
 //   Accessibility  every page Tests 1 and 2 reached, checked as they reached
 //                  it, has no WCAG 2.1 A/AA violations: one test for each
 //                  journey, so a violation does not stop the journey itself
@@ -81,9 +80,18 @@ import { reportDetails, reportStep } from '../../helpers/report-step.js'
 //                  its overseas sites and BES evidence, the operator adds
 //                  another site with an interim site, which case management
 //                  then sees too
+//   Test 5         operator: on the granted exporter accreditation, an
+//                  "Update approved ORS" request (RA-682) removes the new
+//                  site's second interim site and adds a third; case
+//                  management: duly make and approve it (Granted); operator:
+//                  the site reads Approved again, without the second interim
+//                  site and with the third. It gives the accreditation API's
+//                  interim site status tests (RA-781) a withdrawn interim site
+//                  and one added in its place
 //
-// So the run submits one reprocessor and one exporter application, and works
-// both through case management. It is the only spec that submits on test (see
+// So the run submits one reprocessor and one exporter application, and one
+// in-year change to the exporter's accreditation, and works all three through
+// case management. It is the only spec that submits on test (see
 // integration-organisation/integration-specs.js), where it runs as part of the
 // standard suite, and the run's onComplete deletes the organisation.
 //
@@ -177,6 +185,15 @@ const QUERY_INTERIM_SITE = {
 }
 
 const APPROVAL_NOTE = 'All queried sections were updated and are satisfactory.'
+
+// Test 5: the interim site its update request adds, in place of the one it
+// removes, on the same overseas site.
+const REPLACEMENT_INTERIM_SITE = {
+  name: INTERIM_SITE_STATUSES.replacement,
+  country: SUBMISSION_INTERIM_SITE.country
+}
+const UPDATE_APPROVAL_NOTE =
+  'The interim site removed and the one added in its place are fine.'
 
 describe(`Accreditation workflow ${accreditationYear} on the run's organisation - test environment`, function () {
   let organisation
@@ -309,29 +326,15 @@ describe(`Accreditation workflow ${accreditationYear} on the run's organisation 
       interimSiteCount: SUBMISSION_INTERIM_SITE_COUNT,
       checkPage
     })
-    expect(interimSites).toHaveLength(SUBMISSION_INTERIM_SITE_COUNT)
+    // RA-781: the second is the one Test 5 withdraws, once Test 4 has granted
+    // it, for the accreditation API tests to find by name.
+    expect(interimSites.map(({ name }) => name)).toEqual([
+      INTERIM_SITE_STATUSES.restored,
+      INTERIM_SITE_STATUSES.withdrawn
+    ])
     process.stdout.write(
       `Added overseas site ${SUBMISSION_SITE.name} with interim sites ` +
         `${interimSites.map(({ name, orsId }) => `${name} (ORS ${orsId})`).join(', ')}\n`
-    )
-
-    // RA-781/RA-667: a kept, a removed (deleted) and a replacement interim site, for the
-    // accreditation API tests to find by name once Test 4 grants it.
-    const statuses = await reportStep(
-      'Operator: remove an interim site and add one in its place',
-      () =>
-        withdrawRestoreAndReplaceInterimSites(applicationId, {
-          interimSites,
-          interimSite: SUBMISSION_INTERIM_SITE,
-          checkPage
-        })
-    )
-    expect(statuses.restored.name).toBe(INTERIM_SITE_STATUSES.restored)
-    expect(statuses.withdrawn.name).toBe(INTERIM_SITE_STATUSES.withdrawn)
-    expect(statuses.replacement.name).toBe(INTERIM_SITE_STATUSES.replacement)
-    reportDetails('Interim site statuses', statuses)
-    process.stdout.write(
-      `Interim site changes: ${JSON.stringify(statuses.changes)}\n`
     )
 
     await confirmOverseasSites({ checkPage })
@@ -344,12 +347,10 @@ describe(`Accreditation workflow ${accreditationYear} on the run's organisation 
 
     return {
       material,
-      // What case management should show: the withdrawn interim site is not
-      // one of them.
+      // What case management should show.
       overseasSiteNames: [
         SUBMISSION_SITE.name,
-        statuses.restored.name,
-        statuses.replacement.name
+        ...interimSites.map(({ name }) => name)
       ]
     }
   }
@@ -734,5 +735,144 @@ describe(`Accreditation workflow ${accreditationYear} on the run's organisation 
 
     await approveAndConfirmContact()
     await expectGrantedForOperator(application)
+    application.granted = true
+  })
+
+  it('Test 5: should withdraw an interim site and add one in its place through an approved update', async function () {
+    const application = applications.exporter
+    if (!application?.granted) {
+      skipBecause(this, 'Test 4 did not grant the exporter application')
+    }
+
+    // RA-781: only a change made after approval gives an interim site a
+    // withdrawn history; before it, Remove deletes a never-approved interim
+    // site (RA-667).
+    await pauseBetweenStatusChanges('before the update request')
+    const update = await reportStep(
+      `Operator: request an update to ${SUBMISSION_SITE.name} removing ` +
+        `${INTERIM_SITE_STATUSES.withdrawn} and adding ${REPLACEMENT_INTERIM_SITE.name}`,
+      () =>
+        requestInterimSiteReplacement({
+          origin: new URL(application.landingUrl).origin,
+          registration: application.registration,
+          organisation,
+          siteName: SUBMISSION_SITE.name,
+          remove: INTERIM_SITE_STATUSES.withdrawn,
+          add: REPLACEMENT_INTERIM_SITE
+        })
+    )
+    reportDetails('Update approved ORS request submitted', update)
+
+    await reportStep(
+      `Case management: find and open the update work item ${update.submissionReference} ` +
+        `(${WORK_ITEM_STATES.notStarted})`,
+      async () => {
+        await signInToCaseManagement()
+        // Case management may list the request a little after the operator's
+        // confirmation, so the list is read again until it does.
+        let found
+        let notFound
+        await browser
+          .waitUntil(
+            async () => {
+              try {
+                found = await findWorkItem({
+                  organisation: organisation.name,
+                  state: WORK_ITEM_STATES.notStarted,
+                  applicationType: 'in-year-change',
+                  submissionReference: update.submissionReference
+                })
+                return true
+              } catch (error) {
+                notFound = error
+                return false
+              }
+            },
+            { timeout: 60000, interval: 5000 }
+          )
+          .catch((error) => {
+            throw notFound ?? error
+          })
+        expect(found.requestType).toContain('Update approved ORS')
+        reportDetails('Update work item', {
+          ...found,
+          url: `${caseManagementFrontendUrl}/work-items/${found.workItemId}`
+        })
+        await CmWorkItemsPage.openWorkItem(found.workItemId)
+        await CmWorkItemPage.waitUntilLoaded()
+      }
+    )
+
+    await reportStep(
+      'Case management: duly make it, with no payment date to enter',
+      async () => {
+        await dulyMakeWorkItem({ paymentDate: null })
+        await expect(CmWorkItemPage.stateTag).toHaveText(
+          WORK_ITEM_STATES.dulyMade
+        )
+      }
+    )
+
+    await pauseBetweenStatusChanges('before approving the update')
+    await reportStep(
+      'Case management: approve it and confirm the applicant has been contacted',
+      async () => {
+        await approveWorkItem({ note: UPDATE_APPROVAL_NOTE })
+        await expect(CmWorkItemPage.stateTag).toHaveText(
+          WORK_ITEM_STATES.approved
+        )
+        await confirmApplicantContact()
+        process.stdout.write(
+          `Granted the update at ${new Date().toISOString()}\n`
+        )
+        await expect(CmWorkItemPage.stateTag).toHaveText(
+          WORK_ITEM_STATES.granted
+        )
+        await expect(CmWorkItemPage.outcomePanel).toBeDisplayed()
+      }
+    )
+
+    // Confirming contact pushes the decision to the operator side in the
+    // background, so the site's details page is read again until it is no
+    // longer pending. It reads the organisation from the session the Manage
+    // overseas sites page sets up, so that is opened first.
+    await reportStep(
+      `Operator: ${SUBMISSION_SITE.name} reads Approved, without ` +
+        `${INTERIM_SITE_STATUSES.withdrawn} and with ${REPLACEMENT_INTERIM_SITE.name}`,
+      async () => {
+        await openRegisterEnrolPage(update.overseasSitesUrl, organisation.email)
+        await browser.waitUntil(
+          async () => {
+            await browser.url(update.updateUrl)
+            await UpdateOverseasSitePage.statusTag.waitForDisplayed({
+              timeout: 30000
+            })
+            return (
+              (await UpdateOverseasSitePage.statusTag.getText()) === 'Approved'
+            )
+          },
+          {
+            timeout: 2 * 60 * 1000,
+            interval: 10000,
+            timeoutMsg: `${SUBMISSION_SITE.name}'s update did not read as granted for the operator`
+          }
+        )
+        expect(
+          await UpdateOverseasSitePage.interimKeyNamed(
+            INTERIM_SITE_STATUSES.withdrawn
+          )
+        ).toBeUndefined()
+        expect(
+          await UpdateOverseasSitePage.interimKeyNamed(
+            REPLACEMENT_INTERIM_SITE.name
+          )
+        ).toBeDefined()
+        expect(
+          await UpdateOverseasSitePage.interimKeyNamed(
+            INTERIM_SITE_STATUSES.restored
+          )
+        ).toBeDefined()
+      }
+    )
   })
 })

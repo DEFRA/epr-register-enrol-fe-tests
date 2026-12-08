@@ -79,6 +79,21 @@ class UpdateOverseasSitePage extends Page {
     throw new Error(`No added interim site named ${siteName}`)
   }
 
+  // Any interim site's row key, existing or added, by its name; undefined
+  // when no row names it.
+  async interimKeyNamed(siteName) {
+    if (!(await $('[data-testid="interim-sites"]').isExisting())) {
+      return undefined
+    }
+    for (const row of await this.interimRows) {
+      const key = await row.getAttribute('data-testid')
+      if ((await this.interimLine(key).getText()).includes(siteName)) {
+        return key
+      }
+    }
+    return undefined
+  }
+
   input(name) {
     return $(`[data-testid="${name}-input"]`)
   }

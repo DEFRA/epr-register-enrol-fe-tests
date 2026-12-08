@@ -113,6 +113,21 @@ class ManageOverseasSitesPage extends withInterimSiteDisclosure(Page) {
     return $(`[data-testid="site-actions-${siteId}"]`)
   }
 
+  // The site id of the row on this page whose site name includes `name`, or
+  // undefined when there is none: for a spec that knows a site only by name,
+  // such as one the run itself added.
+  async siteIdNamed(name) {
+    const prefix = 'site-name-'
+    for (const cell of [...(await $$(`[data-testid^="${prefix}"]`))]) {
+      if ((await cell.getText()).includes(name)) {
+        return Number(
+          (await cell.getAttribute('data-testid')).slice(prefix.length)
+        )
+      }
+    }
+    return undefined
+  }
+
   // The ORS ids of the rows on this page, in page order. Read from each row's
   // own ORS id cell, so interim sites are never counted.
   async rowOrsIds() {

@@ -385,10 +385,11 @@ describe(
 // An interim site's status (RA-781), on the exporter accreditation the
 // integration workflow granted. assertInterimSite (shapes.js) checks every interim
 // site's statusHistory and latestStatus wherever one is returned; these check
-// the cases the ticket names, on the interim sites the workflow's Test 2 gave
-// each history to (INTERIM_SITE_STATUSES): restored, withdrawn, and added in
-// place of the withdrawn one. Without them there is nothing to check those
-// cases on, so the tests fail rather than skip.
+// the cases the ticket names, on the interim sites the workflow gave each
+// history to (INTERIM_SITE_STATUSES): Test 2 submits them, Test 4 grants them,
+// and Test 5's "Update approved ORS" request (RA-682), approved in case
+// management, withdraws one and adds another in its place. Without them there
+// is nothing to check those cases on, so the tests fail rather than skip.
 describe(
   'Accreditation API: interim site status (RA-781)',
   { skip: notConfigured },
@@ -425,7 +426,7 @@ describe(
               (i) =>
                 `${i.siteName} [${i.statusHistory?.map((e) => e.status).join(' > ')}]`
             )
-            .join(', ')}. The integration workflow's Test 2 creates them.`
+            .join(', ')}. The integration workflow's Tests 2 and 5 create them.`
       )
       return matches[0]
     }
@@ -473,42 +474,43 @@ describe(
       }
     })
 
-    it(
-      'returns a withdrawn interim site, with a latestStatus of withdrawn',
-      {
-        todo: 'RA-667: Remove deletes a never-approved interim site, so the workflow can no longer withdraw or restore one on its new ORS; needs a carried-over interim site'
-      },
-      (t) => {
-        if (!requireGranted(t, context.exporter, 'exporter')) {
-          return
-        }
-        const withdrawn = named(INTERIM_SITE_STATUSES.withdrawn)
-        assert.deepStrictEqual(statuses(withdrawn), ['approved', 'withdrawn'])
-        assert.equal(withdrawn.latestStatus.status, 'withdrawn')
-        assert.deepStrictEqual(
-          withdrawn.latestStatus,
-          withdrawn.statusHistory.at(-1)
-        )
-        // Returned by the overseas sites list too, without being asked for.
-        assert.equal(listed.status, 200)
-        const inList = listed.body.items
-          .flatMap((site) => site.interimSites)
-          .find(({ siteId }) => siteId === withdrawn.siteId)
-        assert.ok(
-          inList,
-          'the withdrawn interim site is not in the overseas sites list'
-        )
-        assert.deepStrictEqual(inList.statusHistory, withdrawn.statusHistory)
-        // RA-809: its timeline ends withdrawn, and the list serves the same one.
-        assert.equal(withdrawn.statusTimeline?.at(-1).status, 'withdrawn')
-        assert.deepStrictEqual(inList.statusTimeline, withdrawn.statusTimeline)
+    it('returns a withdrawn interim site, with a latestStatus of withdrawn', (t) => {
+      if (!requireGranted(t, context.exporter, 'exporter')) {
+        return
       }
-    )
+      const withdrawn = named(INTERIM_SITE_STATUSES.withdrawn)
+      assert.deepStrictEqual(statuses(withdrawn), ['approved', 'withdrawn'])
+      assert.equal(withdrawn.latestStatus.status, 'withdrawn')
+      assert.deepStrictEqual(
+        withdrawn.latestStatus,
+        withdrawn.statusHistory.at(-1)
+      )
+      // Returned by the overseas sites list too, without being asked for.
+      assert.equal(listed.status, 200)
+      const inList = listed.body.items
+        .flatMap((site) => site.interimSites)
+        .find(({ siteId }) => siteId === withdrawn.siteId)
+      assert.ok(
+        inList,
+        'the withdrawn interim site is not in the overseas sites list'
+      )
+      assert.deepStrictEqual(inList.statusHistory, withdrawn.statusHistory)
+      // RA-809: its timeline ends withdrawn, and the list serves the same one.
+      assert.equal(withdrawn.statusTimeline?.at(-1).status, 'withdrawn')
+      assert.deepStrictEqual(inList.statusTimeline, withdrawn.statusTimeline)
+    })
 
+    // Restoring a withdrawn interim site needs it withdrawn after approval,
+    // which only an approved update request does (RA-682), and then put back.
+    // Nothing can put it back (story 48): before approval Remove deletes a
+    // never-approved interim site (RA-667), and after approval an update
+    // lists only the ORS's active interim sites, so adding it again is a new
+    // interim site, which is what the replacement test checks. So this stays
+    // todo, on an interim site that is left approved.
     it(
       'keeps a restored interim site as one site: approved, withdrawn, approved',
       {
-        todo: 'RA-667: Remove deletes a never-approved interim site, so the workflow can no longer withdraw or restore one on its new ORS; needs a carried-over interim site'
+        todo: 'story 48: a withdrawn interim site cannot be restored after approval, so nothing gives one this history'
       },
       (t) => {
         if (!requireGranted(t, context.exporter, 'exporter')) {
@@ -531,28 +533,25 @@ describe(
     )
 
     // recordedAt is when a status change was recorded. The API serves only
-    // approved accreditations, and the workflow's Test 2 changes its interim
-    // sites before approval, where the API records every change at the
-    // approval time. A change that keeps its own time has to be made after
-    // approval: withdrawing an interim site, or removing an ORS, from an
-    // approved accreditation. Neither is possible yet (the backend refuses
-    // writes to an approved application, and an in-year change can only add
-    // or update an ORS, or upgrade the tonnage band), so this is a todo until
-    // one is, and the workflow can make those changes after granting.
+    // approved accreditations, and records a change made before approval at
+    // the approval time, so a change that keeps its own time has to be made
+    // after it: the workflow's Test 5 withdraws an interim site in an approved
+    // update request (RA-682). But the backend records that withdrawal at the
+    // update's valid-from date, the UK date it was decided at midnight
+    // (ChangeRequestUpdateGrant), which is before Test 4's approval earlier
+    // the same day, and so is served as the approval time: equal, not later.
+    // Todo until the withdrawal is recorded when it was decided.
     // Strictly later, not >=: equal values are what it rules out.
     it(
       'records when each interim site status change happened (recordedAt)',
       {
-        todo: 'needs an interim site withdrawn or an ORS removed after approval, which cannot be done yet'
+        todo: "the backend records an approved update's interim site withdrawal at its valid-from date (midnight), so it is served at the accreditation's approval time"
       },
       (t) => {
         if (!requireGranted(t, context.exporter, 'exporter')) {
           return
         }
-        for (const name of [
-          INTERIM_SITE_STATUSES.restored,
-          INTERIM_SITE_STATUSES.withdrawn
-        ]) {
+        for (const name of [INTERIM_SITE_STATUSES.withdrawn]) {
           const { statusHistory } = named(name)
           const recorded = statusHistory.map(
             ({ status, recordedAt }) => `${status} ${recordedAt}`
@@ -570,30 +569,24 @@ describe(
       }
     )
 
-    it(
-      'shows an interim site added after another was withdrawn as a separate site',
-      {
-        todo: 'RA-667: Remove deletes a never-approved interim site, so the workflow can no longer withdraw or restore one on its new ORS; needs a carried-over interim site'
-      },
-      (t) => {
-        if (!requireGranted(t, context.exporter, 'exporter')) {
-          return
-        }
-        const withdrawn = named(INTERIM_SITE_STATUSES.withdrawn)
-        const replacement = named(INTERIM_SITE_STATUSES.replacement)
-        assert.notEqual(replacement.siteId, withdrawn.siteId)
-        assert.notEqual(replacement.siteNumber, withdrawn.siteNumber)
-        assert.equal(
-          replacement.ors.siteId,
-          withdrawn.ors.siteId,
-          "the replacement is on the withdrawn interim site's overseas site"
-        )
-        // Its own history, which the withdrawn site's does not carry over to.
-        assert.deepStrictEqual(statuses(replacement), ['approved'])
-        assert.equal(replacement.latestStatus.status, 'approved')
-        assert.deepStrictEqual(statuses(withdrawn), ['approved', 'withdrawn'])
+    it('shows an interim site added after another was withdrawn as a separate site', (t) => {
+      if (!requireGranted(t, context.exporter, 'exporter')) {
+        return
       }
-    )
+      const withdrawn = named(INTERIM_SITE_STATUSES.withdrawn)
+      const replacement = named(INTERIM_SITE_STATUSES.replacement)
+      assert.notEqual(replacement.siteId, withdrawn.siteId)
+      assert.notEqual(replacement.siteNumber, withdrawn.siteNumber)
+      assert.equal(
+        replacement.ors.siteId,
+        withdrawn.ors.siteId,
+        "the replacement is on the withdrawn interim site's overseas site"
+      )
+      // Its own history, which the withdrawn site's does not carry over to.
+      assert.deepStrictEqual(statuses(replacement), ['approved'])
+      assert.equal(replacement.latestStatus.status, 'approved')
+      assert.deepStrictEqual(statuses(withdrawn), ['approved', 'withdrawn'])
+    })
 
     it('serves the same interim sites from the accreditation, its overseas sites list, and each site', async (t) => {
       if (!requireGranted(t, context.exporter, 'exporter')) {
