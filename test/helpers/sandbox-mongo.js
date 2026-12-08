@@ -486,3 +486,20 @@ print(JSON.stringify({ entityId: entityId.toHexString() }))`
   )
   return entityId
 }
+
+/**
+ * RA-824: unlinks an application from its registration, as one is until the
+ * migration or dual-write links it (the backend's ApplicationEntity: its
+ * registrationId is null until then). Removes registrationId from every
+ * version of the record, and throws unless the record has a current version.
+ *
+ * @param {string} entityId the application's record id
+ */
+export async function unlinkApplicationFromRegistration(entityId) {
+  const { matchedCount } = await sandboxMongosh(
+    `print(JSON.stringify(${APPLICATION_VERSIONS}.updateMany({ entityId: ${objectIdLiteral(entityId)} }, { $unset: { registrationId: '' } })))`
+  )
+  if (matchedCount < 1) {
+    throw new Error(`No application ${entityId} to unlink`)
+  }
+}

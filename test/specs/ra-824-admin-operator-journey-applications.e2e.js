@@ -7,7 +7,10 @@ import { getApplication } from '../helpers/case-management.js'
 import { skipDockerOnlyOnDeployedEnvironment } from '../helpers/docker-only.js'
 import { disposableYear } from '../helpers/disposable-year.js'
 import { submitApplicationForYear } from '../helpers/accreditation-journey.js'
-import { insertApplicationOfType } from '../helpers/sandbox-mongo.js'
+import {
+  insertApplicationOfType,
+  unlinkApplicationFromRegistration
+} from '../helpers/sandbox-mongo.js'
 import {
   APPLICATION_TYPES,
   expectProblem,
@@ -337,6 +340,36 @@ describe('RA-824: Operator journey applications of every type on the admin API @
         nation: rows.Accreditation.nation
       })
       expect(mine(byRegistration)).toEqual(newestFirst())
+    })
+  })
+
+  describe('an application not yet linked to a registration (AC03)', () => {
+    it("matches no material or nation, since they are its registration's, and is still found without them", async () => {
+      const applicationReference = `${referenceStem}-unlinked`
+      const id = await insertApplicationOfType(rows.Accreditation.id, {
+        applicationType: 'NewRegistration',
+        applicationReference,
+        status: 'Saved'
+      })
+      await unlinkApplicationFromRegistration(id)
+      const params = {
+        q: applicationReference,
+        searchFields: 'applicationReference'
+      }
+
+      const found = await search(params)
+      expect(found.status).toBe(200)
+      expect(found.body.items.map((row) => row.id)).toEqual([id])
+      expect(found.body.items[0].registrationId).toBeNull()
+
+      for (const filter of [
+        { material: rows.Accreditation.material },
+        { nation: rows.Accreditation.nation }
+      ]) {
+        const filtered = await search({ ...params, ...filter })
+        expect(filtered.status).toBe(200)
+        expect(filtered.body.totalItems).toBe(0)
+      }
     })
   })
 
