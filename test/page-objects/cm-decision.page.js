@@ -27,16 +27,20 @@ class CmDecisionPage extends Page {
     return $('[data-testid="log-decision-submit"]')
   }
 
-  // RA-495 AC6: an add-ORS approval names its effective date (re-accreditation's
-  // page has no such field).
+  // RA-495 AC6: an add-ORS approval names its effective date, as does a
+  // re-accreditation one (RA-854, its valid from date).
   get effectiveDateGroup() {
     return $('[data-testid="log-decision-effective-date-group"]')
   }
 
-  // effectiveDate (yyyy-MM-dd) is entered when the page asks for one; today's
-  // UK date when not given.
-  async approve({ note, effectiveDate = ukToday() } = {}) {
-    await this.decide(this.approvedRadio, { note, effectiveDate })
+  // effectiveDate (yyyy-MM-dd) is entered when the page asks for one. When not
+  // given, a pre-filled date is kept and a blank one gets today's UK date.
+  async approve({ note, effectiveDate } = {}) {
+    await this.decide(this.approvedRadio, {
+      note,
+      effectiveDate,
+      fillBlankDate: true
+    })
   }
 
   // RA-495: refusing, as an add-ORS application can be.
@@ -44,15 +48,19 @@ class CmDecisionPage extends Page {
     await this.decide(this.refusedRadio, { note })
   }
 
-  async decide(radio, { note, effectiveDate } = {}) {
+  async decide(radio, { note, effectiveDate, fillBlankDate } = {}) {
     await radio.waitForExist({ timeout: 30000 })
     await browser.execute((el) => el.click(), await radio)
     // The determination cannot be changed afterwards, so the radio is checked
     // rather than assumed before the form is submitted.
     await expect(radio).toBeSelected()
 
-    if (effectiveDate && (await this.effectiveDateGroup.isExisting())) {
-      await this.setEffectiveDate(effectiveDate)
+    if (await this.effectiveDateGroup.isExisting()) {
+      const blank = !(await $('#effective-date-day').getValue())
+      const date = effectiveDate ?? (fillBlankDate && blank && ukToday())
+      if (date) {
+        await this.setEffectiveDate(date)
+      }
     }
     if (note) {
       await this.noteInput.setValue(note)
