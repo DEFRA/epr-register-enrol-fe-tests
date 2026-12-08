@@ -424,7 +424,7 @@ describe('RA-495: an add-ORS change request decided in case management @monorepo
     expect(new Date(item.validFrom).toISOString()).toBe(
       `${CORRECTED_DATE}T00:00:00.000Z`
     )
-    expect(site.accreditationStatus).toBe('Accredited')
+    expect(site.accreditationStatus).toBe('Approved')
     expect(site.pendingRequestId).toBeNull()
 
     await expectOperatorStatus('Granted')
@@ -606,7 +606,7 @@ describe("RA-495: a granted add-ORS request writes the operator's supplied answe
     const { item, site } = await currentItem()
     reportDetails('Operator backend: Izmir', site)
     expect(item.status).toBe('Approved')
-    expect(site.accreditationStatus).toBe('Accredited')
+    expect(site.accreditationStatus).toBe('Approved')
     expect(site.site.operationCodes).toEqual([progress.operationCode])
     // RA-667: Plastic is never asked about conditions of export.
     expect(site.site.conditionsOfExport ?? null).toBeNull()
