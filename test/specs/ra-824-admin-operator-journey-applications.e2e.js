@@ -8,6 +8,7 @@ import { skipDockerOnlyOnDeployedEnvironment } from '../helpers/docker-only.js'
 import { disposableYear } from '../helpers/disposable-year.js'
 import { submitApplicationForYear } from '../helpers/accreditation-journey.js'
 import {
+  deleteApplicationVersions,
   insertApplicationOfType,
   unlinkApplicationFromRegistration
 } from '../helpers/sandbox-mongo.js'
@@ -102,6 +103,15 @@ describe('RA-824: Operator journey applications of every type on the admin API @
   }
 
   // This spec's rows among a shared search's, in the order listed.
+  // Every application this spec inserts, deleted after it, so its rows
+  // never turn up in a later run or another spec's search of 50003.
+  const inserted = []
+  const insert = async (application) => {
+    const id = await insertApplicationOfType(rows.Accreditation.id, application)
+    inserted.push(id)
+    return id
+  }
+
   const mine = (all) => {
     const own = new Set(Object.values(rows).map((row) => row.id))
     return all.filter((row) => own.has(row.id)).map((row) => row.id)
@@ -135,7 +145,7 @@ describe('RA-824: Operator journey applications of every type on the admin API @
 
     // One at a time, so each was changed after the one before.
     for (const [i, { applicationType, status }] of INSERTED.entries()) {
-      const id = await insertApplicationOfType(rows.Accreditation.id, {
+      const id = await insert({
         applicationType,
         applicationReference: `${referenceStem}-${i + 1}`,
         status
@@ -148,7 +158,13 @@ describe('RA-824: Operator journey applications of every type on the admin API @
   })
 
   after(async () => {
-    await LoginPage.signOut()
+    try {
+      if (inserted.length > 0) {
+        await deleteApplicationVersions(inserted)
+      }
+    } finally {
+      await LoginPage.signOut()
+    }
   })
 
   describe('each row (AC05)', () => {
@@ -348,7 +364,7 @@ describe('RA-824: Operator journey applications of every type on the admin API @
       // Not under referenceStem, so the searches by part of a reference
       // still find only the rows the spec lists.
       const applicationReference = `RA824U-${randomUUID().slice(0, 8)}`
-      const id = await insertApplicationOfType(rows.Accreditation.id, {
+      const id = await insert({
         applicationType: 'NewRegistration',
         applicationReference,
         status: 'Saved'

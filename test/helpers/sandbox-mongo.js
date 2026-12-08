@@ -488,6 +488,27 @@ print(JSON.stringify({ entityId: entityId.toHexString() }))`
 }
 
 /**
+ * RA-824: deletes the applications insertApplicationOfType inserted, every
+ * version of each, so a search of their organisation finds none of them on
+ * a later run. Throws, deleting nothing, unless every one of them is there.
+ *
+ * @param {string[]} entityIds the applications' record ids
+ */
+export async function deleteApplicationVersions(entityIds) {
+  const { found } = await sandboxMongosh(
+    `const filter = { entityId: { $in: [${entityIds.map(objectIdLiteral).join(', ')}] } };
+const found = ${APPLICATION_VERSIONS}.distinct('entityId', filter).length;
+if (found === ${entityIds.length}) { ${APPLICATION_VERSIONS}.deleteMany(filter) }
+print(JSON.stringify({ found }))`
+  )
+  if (found !== entityIds.length) {
+    throw new Error(
+      `Found ${found} of ${entityIds.length} applications to delete, so deleted none`
+    )
+  }
+}
+
+/**
  * RA-824: unlinks an application from its registration, as one is until the
  * migration or dual-write links it (the backend's ApplicationEntity: its
  * registrationId is null until then). Removes registrationId from every
