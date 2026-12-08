@@ -19,6 +19,18 @@ class NewOrsAddToAccreditationPage extends Page {
     return $('[data-testid="error-summary"]')
   }
 
+  get errorMessage() {
+    return $('[data-testid="add-to-accreditation-error"]')
+  }
+
+  // po9.19: the question for a new ORS, opened directly (as on returning to it).
+  async open(managePath, itemId) {
+    await browser.url(
+      `${managePath}/new-overseas-site/${itemId}/add-to-accreditation`
+    )
+    await this.continueButton.waitForExist()
+  }
+
   get continueButton() {
     return $('[data-testid="continue-button"]')
   }

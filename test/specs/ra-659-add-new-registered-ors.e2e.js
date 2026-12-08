@@ -146,9 +146,16 @@ describe(`RA-659: add a new registered ORS to the change application ${DOCKER_ON
       await AddOrsRecyclingOperationPage.selectPrimaryOperationCode()
       await AddOrsRecyclingOperationPage.continue()
       // RA-667: 50025 is accredited, so it is asked whether to add the site
-      // to the accreditation; No keeps it a new registered ORS.
+      // to the accreditation; No keeps it a new registered ORS. po9.19:
+      // nothing is pre-selected, and the answer is kept for a return.
       await waitForPath('/add-to-accreditation')
+      await expect(NewOrsAddToAccreditationPage.yesRadio).not.toBeSelected()
+      await expect(NewOrsAddToAccreditationPage.noRadio).not.toBeSelected()
       await NewOrsAddToAccreditationPage.answer(false)
+      await waitForPath('/check-your-answers')
+      await NewOrsAddToAccreditationPage.open(MANAGE_PATH, itemId)
+      await expect(NewOrsAddToAccreditationPage.noRadio).toBeSelected()
+      await NewOrsAddToAccreditationPage.continue()
       await waitForPath('/check-your-answers')
     })
     progress.steps = true

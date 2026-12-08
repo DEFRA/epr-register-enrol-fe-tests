@@ -162,14 +162,30 @@ describe(`RA-667: add a new ORS to the accreditation ${DOCKER_ONLY_TAG}`, () => 
     lisbonItemId = await startApprovedOrs(LISBON)
 
     await reportStep(
-      'The question refuses no answer, then takes Yes',
+      'The question starts unanswered, refuses no answer, then takes Yes',
       async () => {
+        // po9.19: nothing is pre-selected, and an answer is required.
+        await expect(NewOrsAddToAccreditationPage.yesRadio).not.toBeSelected()
+        await expect(NewOrsAddToAccreditationPage.noRadio).not.toBeSelected()
         await NewOrsAddToAccreditationPage.continue()
         await expect(NewOrsAddToAccreditationPage.errorSummary).toBeDisplayed()
+        await expect(NewOrsAddToAccreditationPage.errorMessage).toHaveText(
+          expect.stringContaining(
+            'Select whether to add this overseas reprocessing site to an existing accreditation'
+          )
+        )
         await NewOrsAddToAccreditationPage.answer(true)
         await waitForPath('/basel-codes')
       }
     )
+
+    await reportStep('Returning to the question shows Yes', async () => {
+      await NewOrsAddToAccreditationPage.open(MANAGE_PATH, lisbonItemId)
+      await expect(NewOrsAddToAccreditationPage.yesRadio).toBeSelected()
+      await expect(NewOrsAddToAccreditationPage.noRadio).not.toBeSelected()
+      await NewOrsAddToAccreditationPage.continue()
+      await waitForPath('/basel-codes')
+    })
 
     await reportStep('Basel codes and rejected loads', async () => {
       await AddOrsBaselCodesPage.continue()
@@ -295,8 +311,31 @@ describe(`RA-667: add a new ORS to the accreditation ${DOCKER_ONLY_TAG}`, () => 
     await waitForPath('/change-application')
 
     portoItemId = await startApprovedOrs(PORTO)
+    await reportStep(
+      'Unanswered, the new ORS is incomplete until the question is answered',
+      async () => {
+        // po9.19: an unanswered question is not taken as No.
+        await browser.url(`${MANAGE_PATH}/change-application`)
+        await AccreditationRequestsPage.continue()
+        await expect(
+          AccreditationRequestsPage.errorRequest(portoItemId)
+        ).toBeDisplayed()
+        await browser.url(
+          `${MANAGE_PATH}/new-overseas-site/${portoItemId}/check-your-answers`
+        )
+        await NewOrsCheckAnswersPage.continue()
+        await waitForPath('/add-to-accreditation')
+      }
+    )
     await NewOrsAddToAccreditationPage.answer(false)
     await waitForPath('/check-your-answers')
+    await reportStep('Returning to the question shows No', async () => {
+      await NewOrsAddToAccreditationPage.open(MANAGE_PATH, portoItemId)
+      await expect(NewOrsAddToAccreditationPage.noRadio).toBeSelected()
+      await expect(NewOrsAddToAccreditationPage.yesRadio).not.toBeSelected()
+      await NewOrsAddToAccreditationPage.continue()
+      await waitForPath('/check-your-answers')
+    })
     // Task 012: a new registered ORS has no interim sites.
     await expect($('[data-testid="interim-sites-heading"]')).not.toExist()
     await NewOrsCheckAnswersPage.continue()

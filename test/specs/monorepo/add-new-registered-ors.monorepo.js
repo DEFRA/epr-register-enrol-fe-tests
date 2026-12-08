@@ -94,8 +94,10 @@ async function addNewOrs(ors) {
   await waitForPath('/recycling-operations')
   await AddOrsRecyclingOperationPage.selectPrimaryOperationCode()
   await AddOrsRecyclingOperationPage.continue()
-  // RA-667: 50025 is accredited; No keeps it a new registered ORS.
+  // RA-667: 50025 is accredited; No keeps it a new registered ORS. po9.19:
+  // the question starts unanswered and must be answered.
   await waitForPath('/add-to-accreditation')
+  await expect(NewOrsAddToAccreditationPage.noRadio).not.toBeSelected()
   await NewOrsAddToAccreditationPage.answer(false)
   await waitForPath('/check-your-answers')
   return newItemId
