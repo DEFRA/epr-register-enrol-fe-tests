@@ -345,7 +345,9 @@ describe('RA-824: Operator journey applications of every type on the admin API @
 
   describe('an application not yet linked to a registration (AC03)', () => {
     it("matches no material or nation, since they are its registration's, and is still found without them", async () => {
-      const applicationReference = `${referenceStem}-unlinked`
+      // Not under referenceStem, so the searches by part of a reference
+      // still find only the rows the spec lists.
+      const applicationReference = `RA824U-${randomUUID().slice(0, 8)}`
       const id = await insertApplicationOfType(rows.Accreditation.id, {
         applicationType: 'NewRegistration',
         applicationReference,
