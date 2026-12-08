@@ -495,8 +495,8 @@ export const manageUrl = (
  * and "replacement" histories (INTERIM_SITE_STATUSES).
  *
  * The /manage pages show the current year's accreditation: during 2026, on
- * test, a 2027 one only with the frontend's inYearChanges2027FallbackEnabled
- * (RA-858) on as well as inYearChangesEnabled.
+ * test, a 2027 one only with the frontend's CURRENT_YEAR_OVERRIDE set to 2027
+ * as well as inYearChangesEnabled on.
  *
  * @param {object} options
  * @param {string} options.origin epr-register-enrol-frontend's origin
