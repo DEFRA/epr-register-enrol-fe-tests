@@ -26,7 +26,7 @@ import {
   changeRequestWorkItemIdsFor,
   clearChangeRequests,
   skipUnlessMonorepoRun,
-  unaccreditOverseasSite
+  unaccreditOverseasSites
 } from '../../helpers/monorepo.js'
 import { signInAsOperator } from '../../helpers/monorepo-journey.js'
 import { reportDetails, reportStep } from '../../helpers/report-step.js'
@@ -40,6 +40,7 @@ import {
   ORGANISATION_NAME,
   ORS,
   OVERSEAS_SITES_PATH,
+  REGISTERED_ONLY_SITES,
   accreditationApplicationId
 } from '../../fixtures/in-year-change-org.js'
 
@@ -117,9 +118,9 @@ describe('RA-495: an add-ORS change request decided in case management @monorepo
     const cleared = await clearChangeRequests({
       organisationId: ORGANISATION_ID
     })
-    const unaccredited = await unaccreditOverseasSite({
+    const unaccredited = await unaccreditOverseasSites({
       organisationId: ORGANISATION_ID,
-      siteId: SITE.siteId
+      sites: REGISTERED_ONLY_SITES
     })
     reportDetails(`Reset organisation ${ORGANISATION_ID}`, {
       ...cleared,
@@ -451,10 +452,9 @@ describe('RA-495: an add-ORS change request decided in case management @monorepo
 //                 are now locked as its own
 //
 // Izmir is seeded without them (test/fixtures/in-year-change-org.js), so the
-// hooks put it back to registered and clear them again.
+// hooks put it back to registered and clear them again (REGISTERED_ONLY_SITES).
 
 const IZMIR = ORS.izmir
-const IZMIR_UNANSWERED = ['operationCodes', 'conditionsOfExport']
 
 describe("RA-495: a granted add-ORS request writes the operator's supplied answers @monorepo", () => {
   const progress = {}
@@ -463,10 +463,9 @@ describe("RA-495: a granted add-ORS request writes the operator's supplied answe
     const cleared = await clearChangeRequests({
       organisationId: ORGANISATION_ID
     })
-    const unaccredited = await unaccreditOverseasSite({
+    const unaccredited = await unaccreditOverseasSites({
       organisationId: ORGANISATION_ID,
-      siteId: IZMIR.siteId,
-      unanswered: IZMIR_UNANSWERED
+      sites: REGISTERED_ONLY_SITES
     })
     reportDetails(`Reset organisation ${ORGANISATION_ID}`, {
       ...cleared,
