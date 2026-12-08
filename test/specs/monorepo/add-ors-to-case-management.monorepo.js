@@ -17,10 +17,10 @@ import PayPage, { PAYMENT_OPTIONS } from 'page-objects/pay.page'
 
 import {
   WORK_ITEM_STATES,
+  dulyMakeWorkItem,
   signInToCaseManagement
 } from '../../helpers/case-management-journey.js'
 import { getAccreditationChanges } from '../../helpers/case-management.js'
-import { continueReview } from '../../helpers/monorepo-case-management.js'
 import {
   ADD_OVERSEAS_SITE_TYPE_ID,
   clearChangeRequests,
@@ -72,8 +72,10 @@ import {
 //   6 operator    sees the query on the item (status Queried, the note), changes
 //                 the ORS's name and contact details, and answers through the
 //                 declaration; the item becomes Updated
-//   7 regulator   sees the work item Updated, with the answered name, and
-//                 continues the review
+//   7 regulator   sees the work item Updated, with the answered name. It
+//                 was queried before it was duly made, so it offers Duly make,
+//                 not Continue review (RA-454); duly making it opens the
+//                 determination
 //
 // Org 50019 is seeded by the operator backend's DevExporterAccreditationSeedService
 // (test/fixtures/in-year-change-org.js). Its Lyon ORS is complete; Izmir lacks
@@ -454,7 +456,7 @@ describe('RA-739: an add-ORS change request reaches case management @monorepo', 
     progress.updated = true
   })
 
-  it("Regulator: sees Lyon's application Updated with the operator's answer, and continues the review", async function () {
+  it("Regulator: sees Lyon's application Updated with the operator's answer, and duly makes it to continue", async function () {
     requireStage(this, progress, 'updated')
     const item = progress.items[LYON.siteId]
     const card = progress.cards.find(
@@ -470,7 +472,17 @@ describe('RA-739: an add-ORS change request reaches case management @monorepo', 
       QUERY_RESPONSE.siteName
     )
 
-    await continueReview()
-    await expect(CmWorkItemReviewPage.makeDeterminationLink).toBeDisplayed()
+    // Queried from Not started, it was never duly made: Duly make is the way
+    // on, and there is no review to continue (RA-454, RA-698).
+    await expect(CmWorkItemPage.dulyMakeLink).toBeDisplayed()
+    await expect(CmWorkItemReviewPage.continueReviewButton).not.toBeExisting()
+
+    await reportStep('Regulator: duly make the work item', async () => {
+      await dulyMakeWorkItem()
+      await expect(CmWorkItemPage.stateTag).toHaveText(
+        WORK_ITEM_STATES.dulyMade
+      )
+    })
+    await expect(CmWorkItemPage.makeDeterminationLink).toBeDisplayed()
   })
 })
