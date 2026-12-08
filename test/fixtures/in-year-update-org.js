@@ -22,7 +22,8 @@ export const changeRequestPath = (applicationId) =>
 
 // The seeded ORSs. A, B and E are accredited (A with two interim sites); C and
 // D are registered only, and complete, so either can be added with nothing to
-// fill in.
+// fill in. RA-667: D has an interim site (Graz), which a stack seeded before it
+// lacks, so the interim specs give C theirs themselves.
 export const ORS = {
   a: { siteId: 902501, orsId: '001', siteName: 'Gdansk Recykling Sp. z o.o.' },
   b: { siteId: 902502, orsId: '002', siteName: 'Porto Reciclagem Lda' },
@@ -33,7 +34,8 @@ export const ORS = {
 
 export const INTERIM = {
   gdynia: { siteId: 902511, siteName: 'Gdynia Transfer Hub' },
-  szczecin: { siteId: 902512, siteName: 'Szczecin Sorting Centre' }
+  szczecin: { siteId: 902512, siteName: 'Szczecin Sorting Centre' },
+  graz: { siteId: 902514, siteName: 'Graz Transfer Hub' }
 }
 
 export const accreditationApplicationId = (year) =>
