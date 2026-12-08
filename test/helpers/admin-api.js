@@ -124,13 +124,19 @@ export function searchOperatorJourney(type, params = {}, options) {
   if (!OPERATOR_JOURNEY_RECORD_TYPES.includes(type)) {
     throw new Error(`${type} is not an Operator journey record type`)
   }
-  const query = new URLSearchParams(
+  return getAdminApi(
+    `/admin/operator-journey/${type}?${searchQuery(params)}`,
+    options
+  )
+}
+
+// A search's query string: an array sends that parameter once per value.
+const searchQuery = (params) =>
+  new URLSearchParams(
     Object.entries(params).flatMap(([name, value]) =>
       [value].flat().map((each) => [name, String(each)])
     )
   )
-  return getAdminApi(`/admin/operator-journey/${type}?${query}`, options)
-}
 
 /**
  * RA-753: the countries current overseas sites hold, for the country filter.
@@ -180,3 +186,26 @@ export function getOperatorJourneyVersions(type, entityId, options) {
 export function getOperatorJourneyRecord(type, id, options) {
   return getAdminApi(`/admin/operator-journey/${type}/${id}`, options)
 }
+
+/**
+ * RA-823: searches the conflicts the Operator journey migration recorded.
+ *
+ * @param {Record<string, string | number | Array<string | number>>} [params]
+ *   q, searchFields, kind, pageNumber and limit; an array sends that
+ *   parameter once per value
+ * @param {object} [options] as getAdminApi
+ */
+export const searchMigrationConflicts = (params = {}, options) =>
+  getAdminApi(
+    `/admin/operator-journey/migration-conflicts?${searchQuery(params)}`,
+    options
+  )
+
+/**
+ * RA-823: reads one migration conflict, as relaxed extended JSON, by its id.
+ *
+ * @param {string} id
+ * @param {object} [options] as getAdminApi
+ */
+export const getMigrationConflict = (id, options) =>
+  getAdminApi(`/admin/operator-journey/migration-conflicts/${id}`, options)
