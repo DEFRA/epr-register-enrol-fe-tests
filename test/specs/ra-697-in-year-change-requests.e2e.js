@@ -165,6 +165,11 @@ async function expectSelectedFilters(status, type) {
   ).toBe(type)
 }
 
+const REGISTERED_ONLY_TYPES = new Set([
+  'New registered ORS',
+  'Update registered ORS'
+])
+
 async function expectRequestDetails(
   item,
   year,
@@ -181,12 +186,18 @@ async function expectRequestDetails(
     await expect(detail.requestSubmittedBy).toHaveText('Not submitted')
     await expect(detail.requestReference).toHaveText('Not applicable')
   }
-  await expect(detail.requestValidFrom).toHaveText(
-    item.validFrom?.(year) ?? 'Not applicable'
-  )
-  await expect(detail.requestValidTo).toHaveText(
-    item.validTo?.(year) ?? 'Not applicable'
-  )
+  // RA-667: a registered-only ORS has no validity dates, so no rows for them.
+  if (REGISTERED_ONLY_TYPES.has(item.type)) {
+    await expect(detail.requestValidFrom).not.toBeExisting()
+    await expect(detail.requestValidTo).not.toBeExisting()
+  } else {
+    await expect(detail.requestValidFrom).toHaveText(
+      item.validFrom?.(year) ?? 'Not applicable'
+    )
+    await expect(detail.requestValidTo).toHaveText(
+      item.validTo?.(year) ?? 'Not applicable'
+    )
+  }
   // Read-only: nothing on the page changes the request. A queried item (RA-698)
   // is the exception: it offers Change links (Upload for BES evidence) on the
   // fields the query leaves open, a Change link on each interim site and Save
