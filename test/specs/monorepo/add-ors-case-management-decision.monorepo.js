@@ -72,8 +72,8 @@ import {
 // before it did not get as far as it needs. Granting Lyon selects it on the
 // seeded accreditation application, so the hooks clear org 50019's change
 // requests (and the work items they raised) and put Lyon back to registered.
-// The monorepo stack runs without dual-write, so that is the legacy
-// application only.
+// That is the legacy application only: the domain model keeps the grant
+// (epr-register-enrol-bnb.29).
 
 const SITE = ORS.lyon
 

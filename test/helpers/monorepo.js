@@ -296,8 +296,9 @@ export async function changeRequestWorkItemIdsFor({ organisationId }) {
 /**
  * RA-495: puts a granted ORS back to registered only on the organisation's
  * accreditation applications, as the dev seed leaves it, so a spec that
- * grants it can run again. Only the legacy application: the monorepo stack
- * runs without dual-write, so the domain model holds no grant.
+ * grants it can run again. Only the legacy application, which the pages and
+ * the grant read: with dual-write on (as on the monorepo stack) the domain
+ * model keeps the grant (epr-register-enrol-bnb.29).
  *
  * @param {{ organisationId: string, siteId: number, unanswered?: string[] }} site
  *   unanswered: the fields the seed leaves the site without (operationCodes,
@@ -347,8 +348,8 @@ export async function unaccreditOverseasSite({
  * in on the organisation's accreditation applications: no longer selected,
  * with the date it was withdrawn, and its BES evidence cleared, and everything
  * else (its answers, ids and, since RA-667, its interim sites) kept, so a spec
- * can add it again. Only the legacy application:
- * the monorepo stack runs without dual-write. A spec that does this restores
+ * can add it again. Only the legacy application, as `unaccreditOverseasSite`.
+ * A spec that does this restores
  * the site with `resetOverseasSites`.
  *
  * @param {{ organisationId: string, siteId: number, validTo?: string }} site
@@ -919,11 +920,11 @@ async function readOverseasSites({ organisationId, siteIds }) {
  * - on the organisation's accreditation applications, each site is replaced
  *   by its snapshot, keeping the domain model id (`overseasSiteEntityId`) the
  *   site has now, if any: that id is never taken from the snapshot;
- * - in the domain model, when dual-write is on (it is off on the committed
- *   monorepo stack; only a local compose override turns it on), each ORS's
- *   versions and the Accreditation's versions are rolled back to before the
- *   first grant (a grant that adds BES evidence writes an Accreditation
- *   version too). Nothing there until the application has been migrated.
+ * - in the domain model, when dual-write is on (as on the monorepo stack),
+ *   each ORS's versions and the Accreditation's versions are rolled back to
+ *   before the first grant (a grant that adds BES evidence writes an
+ *   Accreditation version too). Nothing there until the application has been
+ *   migrated.
  *
  * The snapshot is the one an earlier call left on disk for this stack and
  * these applications within the last 24 hours, if any (a run killed before
