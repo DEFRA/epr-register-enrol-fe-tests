@@ -534,40 +534,33 @@ describe(
 
     // recordedAt is when a status change was recorded. The API serves only
     // approved accreditations, and records a change made before approval at
-    // the approval time, so a change that keeps its own time has to be made
-    // after it: the workflow's Test 5 withdraws an interim site in an approved
-    // update request (RA-682). But the backend records that withdrawal at the
-    // update's valid-from date, the UK date it was decided at midnight
-    // (ChangeRequestUpdateGrant), which is before Test 4's approval earlier
-    // the same day, and so is served as the approval time: equal, not later.
-    // Todo until the withdrawal is recorded when it was decided.
-    // Strictly later, not >=: equal values are what it rules out.
-    it(
-      'records when each interim site status change happened (recordedAt)',
-      {
-        todo: "the backend records an approved update's interim site withdrawal at its valid-from date (midnight), so it is served at the accreditation's approval time"
-      },
-      (t) => {
-        if (!requireGranted(t, context.exporter, 'exporter')) {
-          return
-        }
-        for (const name of [INTERIM_SITE_STATUSES.withdrawn]) {
-          const { statusHistory } = named(name)
-          const recorded = statusHistory.map(
-            ({ status, recordedAt }) => `${status} ${recordedAt}`
-          )
-          statusHistory.slice(1).forEach((entry, i) => {
-            assert.ok(
-              Date.parse(entry.recordedAt) >
-                Date.parse(statusHistory[i].recordedAt),
-              `${name}: ${entry.status} is recorded at ${entry.recordedAt}, ` +
-                `not after the ${statusHistory[i].status} before it ` +
-                `(${statusHistory[i].recordedAt}). History: ${recorded.join(', ')}`
-            )
-          })
-        }
+    // the approval time. The workflow's Test 5 withdraws an interim site in an
+    // approved update request (RA-682), which the backend records at the
+    // update's valid-from date, the UK decision date at midnight
+    // (ChangeRequestUpdateGrant). Decided the same day as Test 4's approval,
+    // that is served as the approval time, so the entries can tie: each is
+    // recorded no earlier than the one before it, not strictly later. Agreed
+    // (RA-667 review, po9.35): an in-year change keeps its valid-from date.
+    it('records when each interim site status change happened (recordedAt)', (t) => {
+      if (!requireGranted(t, context.exporter, 'exporter')) {
+        return
       }
-    )
+      for (const name of [INTERIM_SITE_STATUSES.withdrawn]) {
+        const { statusHistory } = named(name)
+        const recorded = statusHistory.map(
+          ({ status, recordedAt }) => `${status} ${recordedAt}`
+        )
+        statusHistory.slice(1).forEach((entry, i) => {
+          assert.ok(
+            Date.parse(entry.recordedAt) >=
+              Date.parse(statusHistory[i].recordedAt),
+            `${name}: ${entry.status} is recorded at ${entry.recordedAt}, ` +
+              `before the ${statusHistory[i].status} before it ` +
+              `(${statusHistory[i].recordedAt}). History: ${recorded.join(', ')}`
+          )
+        })
+      }
+    })
 
     it('shows an interim site added after another was withdrawn as a separate site', (t) => {
       if (!requireGranted(t, context.exporter, 'exporter')) {
