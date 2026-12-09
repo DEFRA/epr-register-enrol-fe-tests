@@ -308,9 +308,9 @@ export async function changeRequestWorkItemIdsFor({ organisationId }) {
  * The Accreditation holds every ORS's grant, so rolling it back un-grants
  * them all: pass every ORS a spec may have granted (for org 50019,
  * REGISTERED_ONLY_SITES in fixtures/in-year-change-org.js), or the
- * application and the model disagree. Anything unexpected in the model, and
- * any of the sites the two still disagree on, is returned as `mismatches` and
- * said in the run log.
+ * application and the model disagree. Anything unexpected in the model, or
+ * any of the sites the two still disagree on, throws once the rollback has
+ * run, listing each, so the spec that left it fails rather than a later one.
  *
  * @param {{ organisationId: string,
  *   sites: { siteId: number, unanswered?: string[] }[] }} org
@@ -318,9 +318,8 @@ export async function changeRequestWorkItemIdsFor({ organisationId }) {
  *   conditionsOfExport, coordinates, code1, repatriatedLoads, besEvidence),
  *   cleared again
  * @returns {Promise<{ applications: number, orsVersions: number,
- *   accreditationVersions: number, mismatches: string[] }>} how many
- *   applications were changed and model versions deleted, and anything
- *   unexpected
+ *   accreditationVersions: number }>} how many applications were changed and
+ *   model versions deleted
  */
 export async function unaccreditOverseasSites({ organisationId, sites }) {
   // Operation codes are an empty list when unanswered; the others are absent.
@@ -404,12 +403,13 @@ export async function unaccreditOverseasSites({ organisationId, sites }) {
       })
     print(JSON.stringify({ applications, orsVersions, accreditationVersions, mismatches }))
   `)
-  if (result.mismatches.length > 0) {
-    process.stdout.write(
-      `unaccreditOverseasSites(${organisationId}): ${result.mismatches.length} mismatch(es):\n  ${result.mismatches.join('\n  ')}\n`
+  const { mismatches, ...counts } = result
+  if (mismatches.length > 0) {
+    throw new Error(
+      `unaccreditOverseasSites left org ${organisationId} with ${mismatches.length} mismatch(es) between the accreditation applications and the domain model, so later specs would start from stale grant state:\n  ${mismatches.join('\n  ')}`
     )
   }
-  return result
+  return counts
 }
 
 /**

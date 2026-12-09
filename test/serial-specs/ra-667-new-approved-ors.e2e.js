@@ -24,7 +24,10 @@ import {
 } from '../helpers/docker-only.js'
 import { reportDetails, reportStep } from '../helpers/report-step.js'
 import { requireStage } from '../helpers/require-stage.js'
-import { clearSandboxChangeRequests } from '../helpers/sandbox-mongo.js'
+import {
+  clearSandboxChangeRequests,
+  selectedOverseasSiteNames
+} from '../helpers/sandbox-mongo.js'
 import { readSeededYear } from '../helpers/seeded-year.js'
 import { waitForPath } from '../helpers/wait-for-url.js'
 import {
@@ -55,7 +58,8 @@ import {
 //   5  (task 010) beside a new registered ORS, the change application charges
 //      only the approved one: £328.00 and "-", a total of £328.00
 //   6  the declaration goes on to pay; by bank transfer it is £328.00, and
-//      the ORS list shows the new approved ORS as Submitted
+//      the ORS list shows both new ORSs as only Submitted (AC07, AC10: not
+//      Approved or Registered), and neither is selected on the accreditation
 //
 // Case management (task 010 onwards) is covered by the mgmt-tests specs. The
 // run first deletes 50025's change requests from the sandbox's MongoDB.
@@ -372,11 +376,29 @@ describe(`RA-667: add a new ORS to the accreditation ${DOCKER_ONLY_TAG}`, () => 
     await expect(InYearBankTransferPage.paymentReference).not.toHaveText('')
 
     await browser.url(OVERSEAS_SITES_PATH)
-    await expect(
-      ManageOverseasSitesPage.siteStatusTag(`new-${lisbonItemId}`)
-    ).toHaveText(expect.stringContaining('Submitted'))
-    await expect(
-      ManageOverseasSitesPage.siteStatusTag(`new-${portoItemId}`)
-    ).toHaveText(expect.stringContaining('Submitted'))
+    // RA-667 AC07, AC10: pending until granted, not approved or registered,
+    // so each new row's Status holds only its request's Submitted tag.
+    for (const itemId of [lisbonItemId, portoItemId]) {
+      const siteId = `new-${itemId}`
+      await expect(ManageOverseasSitesPage.siteStatusTag(siteId)).toHaveText(
+        'Submitted'
+      )
+      await expect(ManageOverseasSitesPage.siteStatusCell(siteId)).toHaveText(
+        'Submitted'
+      )
+      await expect(ManageOverseasSitesPage.orsStatusTag(siteId)).not.toExist()
+    }
+
+    await reportStep(
+      'Neither new ORS is selected on the accreditation',
+      async () => {
+        const selected = await selectedOverseasSiteNames(ORGANISATION_ID)
+        reportDetails('ORSs selected on the accreditation', selected)
+        // The seeded accredited ORSs are, so the query reads the right record.
+        expect(selected.length).toBeGreaterThan(0)
+        expect(selected).not.toContain(LISBON.siteName)
+        expect(selected).not.toContain(PORTO.siteName)
+      }
+    )
   })
 })

@@ -248,6 +248,12 @@ export async function resetQueriedChangeItem({ requestId, siteId, queryNote }) {
   `)
 }
 
+function assertOrganisationId(organisationId) {
+  if (!/^\d+$/.test(organisationId)) {
+    throw new Error(`${organisationId} is not an organisation id`)
+  }
+}
+
 /**
  * RA-659: deletes every in-year change request the organisation has, so a
  * spec that leaves its change application in progress starts afresh on a
@@ -258,9 +264,7 @@ export async function resetQueriedChangeItem({ requestId, siteId, queryNote }) {
  * @returns {Promise<{ changeRequests: number }>} how many were deleted
  */
 export async function clearSandboxChangeRequests(organisationId) {
-  if (!/^\d+$/.test(organisationId)) {
-    throw new Error(`${organisationId} is not an organisation id`)
-  }
+  assertOrganisationId(organisationId)
   const filter = JSON.stringify({ organisationId })
   return sandboxMongosh(
     `print(JSON.stringify({ changeRequests: db.getSiblingDB('${OPERATOR_DATABASE}').accreditationChangeRequests.deleteMany(${filter}).deletedCount }))`
@@ -268,6 +272,32 @@ export async function clearSandboxChangeRequests(organisationId) {
 }
 
 const APPLICATIONS = `db.getSiblingDB('${OPERATOR_DATABASE}').accreditationApplications`
+
+/**
+ * RA-667: the names of the ORSs selected on the organisation's accreditation
+ * applications, the legacy record the pages read an ORS's accreditation from.
+ * A New approved ORS is selected there only once case management grants it
+ * (the backend's ChangeRequestNewSiteGrant), and the sandbox runs none, so a
+ * spec can check that submitting one left it pending.
+ *
+ * @param {string} organisationId
+ * @returns {Promise<string[]>}
+ */
+export async function selectedOverseasSiteNames(organisationId) {
+  assertOrganisationId(organisationId)
+  const { names } = await sandboxMongosh(`
+    const names = []
+    ${APPLICATIONS}
+      .find({ organisationId: ${JSON.stringify(organisationId)} })
+      .forEach((application) => {
+        for (const site of application.overseasSites?.sites ?? []) {
+          if (site.selected === true) names.push(site.siteName)
+        }
+      })
+    print(JSON.stringify({ names }))
+  `)
+  return names
+}
 const GUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 const OBJECT_ID = /^[0-9a-f]{24}$/
 
