@@ -59,6 +59,8 @@ import {
 //
 // Case management (task 010 onwards) is covered by the mgmt-tests specs. The
 // run first deletes 50025's change requests from the sandbox's MongoDB.
+// It runs serially: RA-659's spec drives 50025 too, and each deletes the
+// other's draft when it starts.
 
 const LISBON = {
   siteName: 'Lisbon Approved Plastics Lda',

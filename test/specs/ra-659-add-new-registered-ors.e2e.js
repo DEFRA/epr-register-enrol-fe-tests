@@ -30,8 +30,9 @@ import {
 
 // RA-659: an operator adds a brand-new ORS to their registration, up to the
 // change application. Org 50025 (test/fixtures/in-year-update-org.js), which
-// no other spec in this stack drives, is accredited, so the new ORS sits in
-// the same draft as adding registered ORS C to the accreditation.
+// no other spec in the parallel run drives (RA-667's and RA-683's, which do,
+// run serially after it), is accredited, so the new ORS sits in the same
+// draft as adding registered ORS C to the accreditation.
 //
 //   1 AC03  the steps from the manage ORS page's "Add a new overseas
 //           reprocessing site": name, location, contact and recycling
