@@ -100,7 +100,10 @@ services:
 
   ################################################################################
   cdp-uploader:
-    image: defradigital/cdp-uploader:${CDP_UPLOADER_VERSION:-latest}
+    # Pinned to 1.32.0: in this stack 1.33.0 answers every POST /initiate with
+    # a 500 (ECONNREFUSED), so no upload completes. Lift the pin once a fixed
+    # release is out. CDP_UPLOADER_VERSION still overrides it.
+    image: defradigital/cdp-uploader:${CDP_UPLOADER_VERSION:-1.32.0}
     ports:
       - '7337:7337'
     depends_on:
