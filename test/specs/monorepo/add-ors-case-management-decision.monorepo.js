@@ -1,6 +1,5 @@
 import { browser, expect } from '@wdio/globals'
 import AccreditationRequestsPage from 'page-objects/accreditation-requests.page'
-import AddOrsConditionsOfExportPage from 'page-objects/add-ors-conditions-of-export.page'
 import AddOrsRecyclingOperationPage from 'page-objects/add-ors-recycling-operation.page'
 import AddToAccreditationPage from 'page-objects/add-to-accreditation.page'
 import ChangeRequestDetailPage from 'page-objects/change-request-detail.page'
@@ -27,7 +26,7 @@ import {
   changeRequestWorkItemIdsFor,
   clearChangeRequests,
   skipUnlessMonorepoRun,
-  unaccreditOverseasSite
+  unaccreditOverseasSites
 } from '../../helpers/monorepo.js'
 import { signInAsOperator } from '../../helpers/monorepo-journey.js'
 import { reportDetails, reportStep } from '../../helpers/report-step.js'
@@ -41,6 +40,7 @@ import {
   ORGANISATION_NAME,
   ORS,
   OVERSEAS_SITES_PATH,
+  REGISTERED_ONLY_SITES,
   accreditationApplicationId
 } from '../../fixtures/in-year-change-org.js'
 
@@ -73,8 +73,8 @@ import {
 // before it did not get as far as it needs. Granting Lyon selects it on the
 // seeded accreditation application, so the hooks clear org 50019's change
 // requests (and the work items they raised) and put Lyon back to registered.
-// The monorepo stack runs without dual-write, so that is the legacy
-// application only.
+// That is the legacy application only: the domain model keeps the grant
+// (epr-register-enrol-bnb.29).
 
 const SITE = ORS.lyon
 
@@ -118,9 +118,9 @@ describe('RA-495: an add-ORS change request decided in case management @monorepo
     const cleared = await clearChangeRequests({
       organisationId: ORGANISATION_ID
     })
-    const unaccredited = await unaccreditOverseasSite({
+    const unaccredited = await unaccreditOverseasSites({
       organisationId: ORGANISATION_ID,
-      siteId: SITE.siteId
+      sites: REGISTERED_ONLY_SITES
     })
     reportDetails(`Reset organisation ${ORGANISATION_ID}`, {
       ...cleared,
@@ -425,7 +425,7 @@ describe('RA-495: an add-ORS change request decided in case management @monorepo
     expect(new Date(item.validFrom).toISOString()).toBe(
       `${CORRECTED_DATE}T00:00:00.000Z`
     )
-    expect(site.accreditationStatus).toBe('Accredited')
+    expect(site.accreditationStatus).toBe('Approved')
     expect(site.pendingRequestId).toBeNull()
 
     await expectOperatorStatus('Granted')
@@ -444,17 +444,17 @@ describe('RA-495: an add-ORS change request decided in case management @monorepo
 // supplied on the request, as the operator's own add-to-accreditation journey
 // writes them onto the site:
 //
-//   1 operator    adds Izmir, supplying its missing recycling operation and
-//                 conditions of export answer, and submits
+//   1 operator    adds Izmir, supplying its missing recycling operation
+//                 (RA-667: Plastic is never asked about conditions of
+//                 export), and submits
 //   2 regulator   duly makes, approves and confirms contact, granting it
 //   3 operator    Izmir is accredited and holds the supplied answers, which
 //                 are now locked as its own
 //
 // Izmir is seeded without them (test/fixtures/in-year-change-org.js), so the
-// hooks put it back to registered and clear them again.
+// hooks put it back to registered and clear them again (REGISTERED_ONLY_SITES).
 
 const IZMIR = ORS.izmir
-const IZMIR_UNANSWERED = ['operationCodes', 'conditionsOfExport']
 
 describe("RA-495: a granted add-ORS request writes the operator's supplied answers @monorepo", () => {
   const progress = {}
@@ -463,10 +463,9 @@ describe("RA-495: a granted add-ORS request writes the operator's supplied answe
     const cleared = await clearChangeRequests({
       organisationId: ORGANISATION_ID
     })
-    const unaccredited = await unaccreditOverseasSite({
+    const unaccredited = await unaccreditOverseasSites({
       organisationId: ORGANISATION_ID,
-      siteId: IZMIR.siteId,
-      unanswered: IZMIR_UNANSWERED
+      sites: REGISTERED_ONLY_SITES
     })
     reportDetails(`Reset organisation ${ORGANISATION_ID}`, {
       ...cleared,
@@ -543,12 +542,6 @@ describe("RA-495: a granted add-ORS request writes the operator's supplied answe
         await AddOrsRecyclingOperationPage.continue()
         await waitForPath(`/add/${IZMIR.siteId}`)
 
-        await AddToAccreditationPage.openRowAction('conditions-of-export')
-        await waitForPath(`/add/${IZMIR.siteId}/conditions-of-export`)
-        await AddOrsConditionsOfExportPage.selectNo()
-        await AddOrsConditionsOfExportPage.continue()
-        await waitForPath(`/add/${IZMIR.siteId}`)
-
         await AddToAccreditationPage.continue()
         await waitForPath('/change-application')
         await AccreditationRequestsPage.continue()
@@ -612,11 +605,14 @@ describe("RA-495: a granted add-ORS request writes the operator's supplied answe
     const { item, site } = await currentItem()
     reportDetails('Operator backend: Izmir', site)
     expect(item.status).toBe('Approved')
-    expect(site.accreditationStatus).toBe('Accredited')
+    expect(site.accreditationStatus).toBe('Approved')
     expect(site.site.operationCodes).toEqual([progress.operationCode])
-    expect(site.site.conditionsOfExport).toBe(false)
+    // RA-667: Plastic is never asked about conditions of export.
+    expect(site.site.conditionsOfExport ?? null).toBeNull()
     // The site now holds them, so a later request could not supply them again.
-    expect(site.lockedFields).toEqual(expect.arrayContaining(IZMIR_UNANSWERED))
+    expect(site.lockedFields).toEqual(
+      expect.arrayContaining(['operationCodes'])
+    )
 
     await browser.url(OVERSEAS_SITES_PATH)
     await expect(ManageOverseasSitesPage.orsStatusTag(IZMIR.siteId)).toHaveText(

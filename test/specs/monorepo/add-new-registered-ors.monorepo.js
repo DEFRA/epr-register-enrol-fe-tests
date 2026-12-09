@@ -6,6 +6,7 @@ import AddOrsSiteLocationPage from 'page-objects/add-ors-site-location.page'
 import AddOrsSiteNamePage from 'page-objects/add-ors-site-name.page'
 import ManageOverseasSitesPage from 'page-objects/manage-overseas-sites.page'
 import NewOrsCheckAnswersPage from 'page-objects/new-ors-check-answers.page'
+import NewOrsAddToAccreditationPage from 'page-objects/new-ors-add-to-accreditation.page'
 import SubmitApplicationPage from 'page-objects/submit-application.page'
 import UpdateOverseasSitePage from 'page-objects/update-overseas-site.page'
 
@@ -93,6 +94,11 @@ async function addNewOrs(ors) {
   await waitForPath('/recycling-operations')
   await AddOrsRecyclingOperationPage.selectPrimaryOperationCode()
   await AddOrsRecyclingOperationPage.continue()
+  // RA-667: 50025 is accredited; No keeps it a new registered ORS. po9.19:
+  // the question starts unanswered and must be answered.
+  await waitForPath('/add-to-accreditation')
+  await expect(NewOrsAddToAccreditationPage.noRadio).not.toBeSelected()
+  await NewOrsAddToAccreditationPage.answer(false)
   await waitForPath('/check-your-answers')
   return newItemId
 }

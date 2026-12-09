@@ -8,6 +8,7 @@ import AddOrsSiteNamePage from 'page-objects/add-ors-site-name.page'
 import AddToAccreditationPage from 'page-objects/add-to-accreditation.page'
 import ManageOverseasSitesPage from 'page-objects/manage-overseas-sites.page'
 import NewOrsCheckAnswersPage from 'page-objects/new-ors-check-answers.page'
+import NewOrsAddToAccreditationPage from 'page-objects/new-ors-add-to-accreditation.page'
 
 import {
   DOCKER_ONLY_TAG,
@@ -29,8 +30,9 @@ import {
 
 // RA-659: an operator adds a brand-new ORS to their registration, up to the
 // change application. Org 50025 (test/fixtures/in-year-update-org.js), which
-// no other spec in this stack drives, is accredited, so the new ORS sits in
-// the same draft as adding registered ORS C to the accreditation.
+// no other spec in the parallel run drives (RA-667's and RA-683's, which do,
+// run serially after it), is accredited, so the new ORS sits in the same
+// draft as adding registered ORS C to the accreditation.
 //
 //   1 AC03  the steps from the manage ORS page's "Add a new overseas
 //           reprocessing site": name, location, contact and recycling
@@ -144,6 +146,17 @@ describe(`RA-659: add a new registered ORS to the change application ${DOCKER_ON
       await expect(AddOrsRecyclingOperationPage.errorSummary).toBeDisplayed()
       await AddOrsRecyclingOperationPage.selectPrimaryOperationCode()
       await AddOrsRecyclingOperationPage.continue()
+      // RA-667: 50025 is accredited, so it is asked whether to add the site
+      // to the accreditation; No keeps it a new registered ORS. po9.19:
+      // nothing is pre-selected, and the answer is kept for a return.
+      await waitForPath('/add-to-accreditation')
+      await expect(NewOrsAddToAccreditationPage.yesRadio).not.toBeSelected()
+      await expect(NewOrsAddToAccreditationPage.noRadio).not.toBeSelected()
+      await NewOrsAddToAccreditationPage.answer(false)
+      await waitForPath('/check-your-answers')
+      await NewOrsAddToAccreditationPage.open(MANAGE_PATH, itemId)
+      await expect(NewOrsAddToAccreditationPage.noRadio).toBeSelected()
+      await NewOrsAddToAccreditationPage.continue()
       await waitForPath('/check-your-answers')
     })
     progress.steps = true

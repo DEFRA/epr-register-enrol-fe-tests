@@ -54,8 +54,8 @@ export const PORTO_INTERIM_SITES = [
 // RA-697 task 011: the backend dev seed's five registration-only ORS updates,
 // one item each on a registered ORS, with ids and references as
 // change-request-seed.js describes, under "a" as there is no accreditation.
-// `sent` is the request's submitted date; `validFrom`/`validTo` are set only
-// on the granted item.
+// `sent` is the request's submitted date. RA-667: a registered-only ORS has
+// no validity dates, so none of them has a Valid from or Valid to.
 const orsUpdate = (request, orsId, status, fields) => {
   const ors = REGISTERED_ORS.find((site) => site.orsId === orsId)
   return {
@@ -76,10 +76,6 @@ export const CHANGE_ITEMS = [
   orsUpdate(4, '002', 'Queried', { sent: dayOf(6, 18) }),
   orsUpdate(5, '001', 'Submitted', { sent: dayOf(8, 25) }),
   orsUpdate(3, '003', 'Duly made', { sent: dayOf(5, 6) }),
-  orsUpdate(2, '004', 'Granted', {
-    sent: dayOf(3, 15),
-    validFrom: dayOf(4, 20),
-    validTo: dayOf(12, 31)
-  }),
+  orsUpdate(2, '004', 'Granted', { sent: dayOf(3, 15) }),
   orsUpdate(1, '001', 'Refused', { sent: dayOf(2, 10) })
 ]

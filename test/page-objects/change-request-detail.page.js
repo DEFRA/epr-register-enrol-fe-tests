@@ -80,6 +80,29 @@ class ChangeRequestDetailPage extends Page {
     return $(`[data-testid="interim-site-${siteId}"]`)
   }
 
+  // RA-667: an Update approved ORS item lists its interim site changes, each
+  // tagged "Changed", "New" or "To be removed", in place of the ORS's interim
+  // sites.
+  get interimChangeRows() {
+    return $$('[data-testid="interim-changes"] .govuk-summary-list__row')
+  }
+
+  get noInterimChanges() {
+    return $('[data-testid="no-interim-changes"]')
+  }
+
+  // Each change as { line, tag }, top to bottom.
+  async interimChanges() {
+    const changes = []
+    for (const row of [...(await this.interimChangeRows)]) {
+      changes.push({
+        line: (await row.$('[data-testid$="-line"]').getText()).trim(),
+        tag: (await row.$('[data-testid$="-state"]').getText()).trim()
+      })
+    }
+    return changes
+  }
+
   get requestType() {
     return $('[data-testid="request-type"]')
   }

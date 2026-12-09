@@ -1,6 +1,7 @@
 import { browser, expect } from '@wdio/globals'
 import AccreditationRequestsPage from 'page-objects/accreditation-requests.page'
 import AddToAccreditationPage from 'page-objects/add-to-accreditation.page'
+import ChangeRequestDetailPage from 'page-objects/change-request-detail.page'
 import ManageOverseasSitesPage from 'page-objects/manage-overseas-sites.page'
 import SubmitApplicationPage from 'page-objects/submit-application.page'
 import PayPage, { PAYMENT_OPTIONS } from 'page-objects/pay.page'
@@ -51,6 +52,8 @@ import {
 //   5            remove B's update, then change B again
 //   6 AC05/AC06  submit: the payment page, for C alone
 //   7 AC03       A, B and C are pending; D can still be added, E changed
+//     RA-667     A's request detail page lists its interim site changes,
+//                tagged; B's says it makes none
 //   8            case management raised two ORS update work items and one
 //                add-ORS work item, all under the request's id and one SUB
 //                reference
@@ -268,6 +271,50 @@ describe('RA-682: change accredited ORSs alongside adding one @monorepo', () => 
     )
     await expect(UpdateOverseasSitePage.interimRows).toBeElementsArrayOfSize(3)
 
+    // RA-667: Undo only on a change, Add on a removed site, Change | Remove on
+    // an added one.
+    const krakow = await UpdateOverseasSitePage.addedInterimKey('Krakow Depot')
+    await expect(
+      UpdateOverseasSitePage.interimAction(gdynia, 'undo')
+    ).toHaveText(expect.stringContaining('Undo'))
+    await expect(
+      UpdateOverseasSitePage.interimAction(szczecin, 'restore')
+    ).toHaveText(expect.stringContaining('Add'))
+    await expect(
+      UpdateOverseasSitePage.interimAction(szczecin, 'undo')
+    ).not.toExist()
+    await expect(
+      UpdateOverseasSitePage.interimAction(krakow, 'change')
+    ).toExist()
+    await expect(
+      UpdateOverseasSitePage.interimAction(krakow, 'remove')
+    ).toHaveText(expect.stringContaining('Remove'))
+    await expect(
+      UpdateOverseasSitePage.interimAction(krakow, 'undo')
+    ).not.toExist()
+
+    // Add puts the removed site back; it is then removed again for the rest
+    // of the run.
+    await UpdateOverseasSitePage.restoreInterim(szczecin)
+    await waitForPath(`/update/${ORS.a.siteId}`)
+    await expect(UpdateOverseasSitePage.interimState(szczecin)).not.toExist()
+    await UpdateOverseasSitePage.removeInterim(szczecin)
+    await waitForPath(`/update/${ORS.a.siteId}`)
+
+    // Remove takes an added site out entirely.
+    await UpdateOverseasSitePage.newInterimSite({
+      siteName: 'Lodz Depot',
+      country: 'Poland',
+      codes: ['R12']
+    })
+    await waitForPath(`/update/${ORS.a.siteId}`)
+    await expect(UpdateOverseasSitePage.interimRows).toBeElementsArrayOfSize(4)
+    await UpdateOverseasSitePage.removeInterim(
+      await UpdateOverseasSitePage.addedInterimKey('Lodz Depot')
+    )
+    await waitForPath(`/update/${ORS.a.siteId}`)
+    await expect(UpdateOverseasSitePage.interimRows).toBeElementsArrayOfSize(3)
+
     await openRequests()
     await expect(AccreditationRequestsPage.requestRows).toBeElementsArrayOfSize(
       3
@@ -323,6 +370,9 @@ describe('RA-682: change accredited ORSs alongside adding one @monorepo', () => 
       expect(item.caseManagementReference).toMatch(IN_YEAR_CHANGE_REFERENCE)
     }
     progress.requestId = request.requestId
+    progress.itemIds = Object.fromEntries(
+      request.sites.map((s) => [Number(s.siteId), s.itemId])
+    )
     progress.submitted = true
     reportDetails(
       'Submitted',
@@ -358,6 +408,39 @@ describe('RA-682: change accredited ORSs alongside adding one @monorepo', () => 
     await expect(UpdateOverseasSitePage.rowAction('site-name')).not.toExist()
   })
 
+  // RA-667: the request's interim site changes, not the ORS's interim sites.
+  it("RA-667: A's request detail page lists its interim site changes, tagged", async function () {
+    requireStage(this, progress, 'submitted')
+    await browser.url(
+      `${MANAGE_PATH}/change-requests/${progress.itemIds[ORS.a.siteId]}`
+    )
+    await waitForPath(`/change-requests/${progress.itemIds[ORS.a.siteId]}`)
+
+    const changes = await ChangeRequestDetailPage.interimChanges()
+    reportDetails("A's interim site changes", changes)
+    expect(changes).toHaveLength(3)
+    expect(changes.map((c) => c.tag)).toEqual([
+      'Changed',
+      'To be removed',
+      'New'
+    ])
+    expect(changes[0].line).toContain('Gdynia Port Hub')
+    expect(changes[1].line).toContain(INTERIM.szczecin.siteName)
+    expect(changes[2].line).toContain('Krakow Depot')
+    await expect(
+      ChangeRequestDetailPage.interimSite(INTERIM.gdynia.siteId)
+    ).not.toExist()
+    await expect(ChangeRequestDetailPage.actions).toBeElementsArrayOfSize(0)
+
+    await browser.url(
+      `${MANAGE_PATH}/change-requests/${progress.itemIds[ORS.b.siteId]}`
+    )
+    await waitForPath(`/change-requests/${progress.itemIds[ORS.b.siteId]}`)
+    await expect(ChangeRequestDetailPage.noInterimChanges).toHaveText(
+      'This request makes no changes to interim sites.'
+    )
+  })
+
   it('Case management: two ORS update work items and one add-ORS work item', async function () {
     requireStage(this, progress, 'submitted')
     const workItems = await orsWorkItemsFor({ organisationId: ORGANISATION_ID })
@@ -388,10 +471,11 @@ describe('RA-682: change accredited ORSs alongside adding one @monorepo', () => 
       expect(workItem.submissionSize).toBe(3)
     }
     expect(bySite[ORS.a.siteId].proposed.siteName).toBe('Gdansk Recycling')
-    expect(bySite[ORS.a.siteId].interimSiteChanges).toEqual([
+    // Order-free: AC04 puts the removed site back and removes it again.
+    expect([...bySite[ORS.a.siteId].interimSiteChanges].sort()).toEqual([
+      'add',
       'change',
-      'remove',
-      'add'
+      'remove'
     ])
     expect(bySite[ORS.b.siteId].proposed.townOrCity).toBe('Vila Nova de Gaia')
     const references = workItems.map((w) => w.applicationReference)

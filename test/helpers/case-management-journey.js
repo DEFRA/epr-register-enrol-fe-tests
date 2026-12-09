@@ -34,10 +34,15 @@ export async function signInToCaseManagement() {
  *
  * @param {object} options
  * @param {string} options.organisation   Organisation name to search for.
- * @param {string} options.applicantType  e.g. 'Exporter'.
+ * @param {string} [options.applicantType] e.g. 'Exporter'; any when not given.
  * @param {string} options.state          One of WORK_ITEM_STATES.
  * @param {string} [options.reference]    The application reference, to pick
  *   out one particular application rather than the first of its type.
+ * @param {string} [options.applicationType] An Application type filter
+ *   option's value, e.g. in-year-change, to list only that type.
+ * @param {string} [options.submissionReference] An in-year change's SUB
+ *   reference, as the operator was given it, to pick out its work item when
+ *   its own reference is not known.
  * @returns {Promise<{workItemId: string, reference: string, state: string,
  *   material: string, applicantType: string}>}
  */
@@ -45,25 +50,36 @@ export async function findWorkItem({
   organisation,
   applicantType,
   state,
-  reference
+  reference,
+  applicationType,
+  submissionReference
 }) {
   await CmWorkItemsPage.open()
-  await CmWorkItemsPage.filterApplications(organisation)
+  await CmWorkItemsPage.filterApplications(organisation, { applicationType })
 
   const workItems = await CmWorkItemsPage.workItems()
+  // An in-year change card gives its SUB reference with its request count
+  // when it has more than one, e.g. "SUB-2026-0001 (2 requests)".
   const match = workItems.find(
     (workItem) =>
-      workItem.applicantType.includes(applicantType) &&
+      (!applicantType || workItem.applicantType.includes(applicantType)) &&
       workItem.state === state &&
-      (!reference || workItem.reference === reference)
+      (!reference || workItem.reference === reference) &&
+      (!submissionReference ||
+        workItem.submissionReference.split(' ')[0] === submissionReference)
   )
 
   if (!match) {
     const listed = workItems
-      .map((w) => `${w.reference} ${w.applicantType} ${w.state}`)
+      .map((w) =>
+        [w.reference, w.applicantType, w.state, w.submissionReference]
+          .filter(Boolean)
+          .join(' ')
+      )
       .join('\n  ')
+    const which = [reference, submissionReference].filter(Boolean).join(' ')
     throw new Error(
-      `No ${applicantType} work item${reference ? ` ${reference}` : ''} for "${organisation}" is in ${state}. ` +
+      `No ${applicantType ? `${applicantType} ` : ''}work item${which ? ` ${which}` : ''} for "${organisation}" is in ${state}. ` +
         `The list holds:\n  ${listed || '(nothing)'}`
     )
   }

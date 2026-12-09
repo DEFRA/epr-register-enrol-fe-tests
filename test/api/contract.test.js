@@ -385,10 +385,11 @@ describe(
 // An interim site's status (RA-781), on the exporter accreditation the
 // integration workflow granted. assertInterimSite (shapes.js) checks every interim
 // site's statusHistory and latestStatus wherever one is returned; these check
-// the cases the ticket names, on the interim sites the workflow's Test 2 gave
-// each history to (INTERIM_SITE_STATUSES): restored, withdrawn, and added in
-// place of the withdrawn one. Without them there is nothing to check those
-// cases on, so the tests fail rather than skip.
+// the cases the ticket names, on the interim sites the workflow gave each
+// history to (INTERIM_SITE_STATUSES): Test 2 submits them, Test 4 grants them,
+// and Test 5's "Update approved ORS" request (RA-682), approved in case
+// management, withdraws one and adds another in its place. Without them there
+// is nothing to check those cases on, so the tests fail rather than skip.
 describe(
   'Accreditation API: interim site status (RA-781)',
   { skip: notConfigured },
@@ -425,7 +426,7 @@ describe(
               (i) =>
                 `${i.siteName} [${i.statusHistory?.map((e) => e.status).join(' > ')}]`
             )
-            .join(', ')}. The integration workflow's Test 2 creates them.`
+            .join(', ')}. The integration workflow's Tests 2 and 5 create them.`
       )
       return matches[0]
     }
@@ -499,64 +500,67 @@ describe(
       assert.deepStrictEqual(inList.statusTimeline, withdrawn.statusTimeline)
     })
 
-    it('keeps a restored interim site as one site: approved, withdrawn, approved', (t) => {
-      if (!requireGranted(t, context.exporter, 'exporter')) {
-        return
-      }
-      const restored = named(INTERIM_SITE_STATUSES.restored)
-      assert.deepStrictEqual(statuses(restored), [
-        'approved',
-        'withdrawn',
-        'approved'
-      ])
-      assert.equal(restored.latestStatus.status, 'approved')
-      assert.deepStrictEqual(
-        restored.latestStatus,
-        restored.statusHistory.at(-1)
-      )
-      // RA-809: its timeline ends approved again.
-      assert.equal(restored.statusTimeline?.at(-1).status, 'approved')
-    })
-
-    // recordedAt is when a status change was recorded. The API serves only
-    // approved accreditations, and the workflow's Test 2 changes its interim
-    // sites before approval, where the API records every change at the
-    // approval time. A change that keeps its own time has to be made after
-    // approval: withdrawing an interim site, or removing an ORS, from an
-    // approved accreditation. Neither is possible yet (the backend refuses
-    // writes to an approved application, and an in-year change can only add
-    // or update an ORS, or upgrade the tonnage band), so this is a todo until
-    // one is, and the workflow can make those changes after granting.
-    // Strictly later, not >=: equal values are what it rules out.
+    // Restoring a withdrawn interim site needs it withdrawn after approval,
+    // which only an approved update request does (RA-682), and then put back.
+    // Nothing can put it back (story 48): before approval Remove deletes a
+    // never-approved interim site (RA-667), and after approval an update
+    // lists only the ORS's active interim sites, so adding it again is a new
+    // interim site, which is what the replacement test checks. So this stays
+    // todo, on an interim site that is left approved.
     it(
-      'records when each interim site status change happened (recordedAt)',
+      'keeps a restored interim site as one site: approved, withdrawn, approved',
       {
-        todo: 'needs an interim site withdrawn or an ORS removed after approval, which cannot be done yet'
+        todo: 'story 48: a withdrawn interim site cannot be restored after approval, so nothing gives one this history'
       },
       (t) => {
         if (!requireGranted(t, context.exporter, 'exporter')) {
           return
         }
-        for (const name of [
-          INTERIM_SITE_STATUSES.restored,
-          INTERIM_SITE_STATUSES.withdrawn
-        ]) {
-          const { statusHistory } = named(name)
-          const recorded = statusHistory.map(
-            ({ status, recordedAt }) => `${status} ${recordedAt}`
-          )
-          statusHistory.slice(1).forEach((entry, i) => {
-            assert.ok(
-              Date.parse(entry.recordedAt) >
-                Date.parse(statusHistory[i].recordedAt),
-              `${name}: ${entry.status} is recorded at ${entry.recordedAt}, ` +
-                `not after the ${statusHistory[i].status} before it ` +
-                `(${statusHistory[i].recordedAt}). History: ${recorded.join(', ')}`
-            )
-          })
-        }
+        const restored = named(INTERIM_SITE_STATUSES.restored)
+        assert.deepStrictEqual(statuses(restored), [
+          'approved',
+          'withdrawn',
+          'approved'
+        ])
+        assert.equal(restored.latestStatus.status, 'approved')
+        assert.deepStrictEqual(
+          restored.latestStatus,
+          restored.statusHistory.at(-1)
+        )
+        // RA-809: its timeline ends approved again.
+        assert.equal(restored.statusTimeline?.at(-1).status, 'approved')
       }
     )
+
+    // recordedAt is when a status change was recorded. The API serves only
+    // approved accreditations, and records a change made before approval at
+    // the approval time. The workflow's Test 5 withdraws an interim site in an
+    // approved update request (RA-682), which the backend records at the
+    // update's valid-from date, the UK decision date at midnight
+    // (ChangeRequestUpdateGrant). Decided the same day as Test 4's approval,
+    // that is served as the approval time, so the entries can tie: each is
+    // recorded no earlier than the one before it, not strictly later. Agreed
+    // (RA-667 review, po9.35): an in-year change keeps its valid-from date.
+    it('records when each interim site status change happened (recordedAt)', (t) => {
+      if (!requireGranted(t, context.exporter, 'exporter')) {
+        return
+      }
+      for (const name of [INTERIM_SITE_STATUSES.withdrawn]) {
+        const { statusHistory } = named(name)
+        const recorded = statusHistory.map(
+          ({ status, recordedAt }) => `${status} ${recordedAt}`
+        )
+        statusHistory.slice(1).forEach((entry, i) => {
+          assert.ok(
+            Date.parse(entry.recordedAt) >=
+              Date.parse(statusHistory[i].recordedAt),
+            `${name}: ${entry.status} is recorded at ${entry.recordedAt}, ` +
+              `before the ${statusHistory[i].status} before it ` +
+              `(${statusHistory[i].recordedAt}). History: ${recorded.join(', ')}`
+          )
+        })
+      }
+    })
 
     it('shows an interim site added after another was withdrawn as a separate site', (t) => {
       if (!requireGranted(t, context.exporter, 'exporter')) {

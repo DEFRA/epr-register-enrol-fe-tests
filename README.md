@@ -154,11 +154,10 @@ same, and puts 50025's A and B back as its `before` hook found them: it
 snapshots them from the accreditation application and restores that
 snapshot. The snapshot is kept on disk (in the system temp folder) until the
 `after` hook has restored it, so a run killed before then is put right by
-the next run of either 50025 spec. When dual-write is on (it is off on the
-committed monorepo stack; only a local compose override turns it on), the
-reset also rolls the domain model's versions of A, B and the Accreditation
-back to before the first grant, and reports anything unexpected there as a
-mismatch. What a run leaves is kept, to look at, until the next run, except
+the next run of either 50025 spec. With dual-write on (as on the monorepo
+stack), the reset also rolls the domain model's versions of A, B and the
+Accreditation back to before the first grant, and reports anything
+unexpected there as a mismatch. What a run leaves is kept, to look at, until the next run, except
 `add-ors-case-management-decision`, `add-ors-bes-evidence-checks` and
 `review-ors-update`, which reset their organisation afterwards too: a
 granted Lyon would otherwise stop the other 50019 specs adding it, the files

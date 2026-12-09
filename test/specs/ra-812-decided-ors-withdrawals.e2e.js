@@ -23,8 +23,8 @@ import { SUBMITTER_NAME } from '../fixtures/change-request-seed.js'
  * decided - the change request pages show a granted withdrawal valid to its
  * date with no valid from date (AC07) and a refused one with neither date
  * (AC10), and the overseas-sites page shows the withdrawn ORS as registered
- * only, still listing the interim site it lost (RA-676), so it can be added
- * back.
+ * only, still listing its interim site (RA-667: a withdrawal leaves the
+ * ORS's interim sites alone), so it can be added back.
  *
  * Runs against the backend's dev seed only (DevExporterAccreditationSeedService
  * and DevChangeRequestSeedService, with FeatureFlags__InYearChangesEnabled):
@@ -119,7 +119,7 @@ describe(`RA-812: decided ORS withdrawals ${DOCKER_ONLY_TAG}`, () => {
     )
   })
 
-  it('shows the withdrawn ORS as registered only, with the interim site it lost, and the refused one still approved', async () => {
+  it('shows the withdrawn ORS as registered only, with its interim site, and the refused one still approved', async () => {
     await ManageOverseasSitesPage.open(OVERSEAS_SITES_PATH)
     const page = ManageOverseasSitesPage
 
@@ -127,7 +127,7 @@ describe(`RA-812: decided ORS withdrawals ${DOCKER_ONLY_TAG}`, () => {
     await expect(page.orsStatusTag(ORS.cork)).toHaveElementClass(
       'govuk-tag--grey'
     )
-    // RA-676: it still lists the interim site its withdrawal took.
+    // RA-667: a withdrawal leaves the ORS's interim sites alone.
     await expect(page.interimSiteDisclosureSummary(ORS.cork)).toHaveText(
       'Interim sites (1)'
     )

@@ -2,9 +2,9 @@
 // exists only for ra-812-decided-ors-withdrawals.e2e.js, read-only. The
 // backend's dev seed gives its accreditation two decided ORS withdrawals
 // (DevChangeRequestSeedService): ORS 002's refused, which leaves it approved,
-// and ORS 001's granted, valid to 30 September, which took it and its interim
-// site off the accreditation (DevExporterAccreditationSeedService seeds it as
-// that grant leaves it). The backend (DevSeed/DevExporterOrg.cs) and the
+// and ORS 001's granted, valid to 30 September, which took it off the
+// accreditation and, since RA-667, left its interim site alone
+// (DevExporterAccreditationSeedService seeds it as that grant leaves it). The backend (DevSeed/DevExporterOrg.cs) and the
 // frontend (src/server/common/constants/test-orgs.js) define the same org:
 // keep all three in step.
 

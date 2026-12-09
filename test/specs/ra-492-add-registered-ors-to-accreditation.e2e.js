@@ -7,7 +7,8 @@ import AddToAccreditationPage from 'page-objects/add-to-accreditation.page'
 import AccreditationRequestsPage from 'page-objects/accreditation-requests.page'
 import AddOrsSiteLocationPage from 'page-objects/add-ors-site-location.page'
 import AddOrsRecyclingOperationPage from 'page-objects/add-ors-recycling-operation.page'
-import AddOrsConditionsOfExportPage from 'page-objects/add-ors-conditions-of-export.page'
+import AddOrsBaselCodesPage from 'page-objects/add-ors-basel-codes.page'
+import AddOrsRepatriatedLoadsPage from 'page-objects/add-ors-repatriated-loads.page'
 import BesEvidencePage from 'page-objects/bes-evidence.page'
 import SubmitApplicationPage from 'page-objects/submit-application.page'
 import PayPage, { PAYMENT_OPTIONS } from 'page-objects/pay.page'
@@ -56,10 +57,12 @@ import {
 // ORS 001 is accredited, and ORS 008 (901913) was never registered, so it
 // is not listed and cannot be added. Its registered-only sites:
 //   901910 / ORS 005 - France, complete: every lockable field recorded
-//   901911 / ORS 006 - India, country only: coordinates, R code and
-//                      conditions of export missing, and outside the
-//                      EU/OECD, so BES evidence is required unless it meets
-//                      the conditions of export
+//   901911 / ORS 006 - India, country only: coordinates, R code and (RA-667)
+//                      Basel/OECD codes and rejected-loads arrangements
+//                      missing, and outside the EU/OECD, so BES evidence is
+//                      required. RA-667: conditions of export apply to steel
+//                      and aluminium only, so this Plastic accreditation is
+//                      never asked them and they can't excuse the evidence
 //   901914 / ORS 009 - Netherlands, complete, with an interim site (RA-739):
 //                      left alone here, for adding two complete sites in demos
 //   901912 / ORS 007 - left alone, to prove an untouched site stays addable
@@ -181,16 +184,22 @@ describe(`RA-492: add a registered ORS to a granted accreditation ${DOCKER_ONLY_
       expect.stringContaining(ORGANISATION_NAME)
     )
     // Already recorded on the ORS, so locked: shown, but with no action.
+    // RA-667: its Basel/OECD codes and rejected-loads arrangements too.
     for (const rowId of [
       'location',
       'coordinates',
       'recycling-operation',
-      'conditions-of-export'
+      'basel-codes',
+      'repatriated-loads'
     ]) {
       await expect(AddToAccreditationPage.row(rowId)).toBeDisplayed()
       await expect(AddToAccreditationPage.rowAction(rowId)).not.toExist()
       await expect(AddToAccreditationPage.rowMissingTag(rowId)).not.toExist()
     }
+    // RA-667: conditions of export apply to steel and aluminium only.
+    await expect(
+      AddToAccreditationPage.row('conditions-of-export')
+    ).not.toExist()
 
     await AddToAccreditationPage.continue()
     await waitForPath('/change-application')
@@ -271,7 +280,8 @@ describe(`RA-492: add a registered ORS to a granted accreditation ${DOCKER_ONLY_
     for (const rowId of [
       'coordinates',
       'recycling-operation',
-      'conditions-of-export'
+      'basel-codes',
+      'repatriated-loads'
     ]) {
       await expect(AddToAccreditationPage.rowMissingTag(rowId)).toHaveText(
         'Missing information'
@@ -287,9 +297,10 @@ describe(`RA-492: add a registered ORS to a granted accreditation ${DOCKER_ONLY_
     for (const [rowId, message] of [
       ['coordinates', 'Add the coordinates'],
       ['recycling-operation', 'Add the recycling operation'],
+      ['basel-codes', 'Add the Basel Convention and OECD codes'],
       [
-        'conditions-of-export',
-        'Add whether the site meets the conditions of export'
+        'repatriated-loads',
+        'Add the arrangements for rejected or returned loads'
       ],
       ['bes-evidence', 'Upload evidence of broadly equivalent standards']
     ]) {
@@ -301,6 +312,18 @@ describe(`RA-492: add a registered ORS to a granted accreditation ${DOCKER_ONLY_
     expect(new URL(await browser.getUrl()).pathname).toMatch(
       new RegExp(`/add/${incompleteSite.siteId}$`)
     )
+    // RA-667: Plastic is never asked about conditions of export: no row, no
+    // error, and its step goes straight back to the summary.
+    await expect(
+      AddToAccreditationPage.row('conditions-of-export')
+    ).not.toExist()
+    await expect(
+      AddToAccreditationPage.errorSummaryItem('conditions-of-export')
+    ).not.toExist()
+    await browser.url(
+      `/accreditation/manage-overseas-sites/${applicationId}/add/${incompleteSite.siteId}/conditions-of-export`
+    )
+    await waitForPath(`/add/${incompleteSite.siteId}`)
 
     // AC01: complete the missing information.
     await AddToAccreditationPage.openRowAction('coordinates')
@@ -325,12 +348,45 @@ describe(`RA-492: add a registered ORS to a granted accreditation ${DOCKER_ONLY_
     await AddOrsRecyclingOperationPage.continue()
     await waitForPath(`/add/${incompleteSite.siteId}`)
 
-    // "No" keeps BES evidence required for a non-EU, non-OECD site.
-    await AddToAccreditationPage.openRowAction('conditions-of-export')
-    await waitForPath(`/add/${incompleteSite.siteId}/conditions-of-export`)
-    await AddOrsConditionsOfExportPage.selectNo()
-    await AddOrsConditionsOfExportPage.continue()
+    // RA-667: the application journey's Basel/OECD codes page, up to three
+    // codes, then its rejected-loads page with the 500-word limit.
+    await AddToAccreditationPage.openRowAction('basel-codes')
+    await waitForPath(`/add/${incompleteSite.siteId}/basel-codes`)
+    await AddOrsBaselCodesPage.enterCodes(['A1181', 'GC030', 'B3011'])
+    await expect(AddOrsBaselCodesPage.addCodeButton).not.toExist()
+    await AddOrsBaselCodesPage.continue()
     await waitForPath(`/add/${incompleteSite.siteId}`)
+    await expect(AddToAccreditationPage.rowValue('basel-codes')).toHaveText(
+      'A1181, GC030, B3011'
+    )
+    await expect(AddToAccreditationPage.rowAction('basel-codes')).toHaveText(
+      expect.stringContaining('Change')
+    )
+
+    await AddToAccreditationPage.openRowAction('repatriated-loads')
+    await waitForPath(`/add/${incompleteSite.siteId}/rejected-loads`)
+    await AddOrsRepatriatedLoadsPage.enterDescription(
+      Array(501).fill('word').join(' ')
+    )
+    await AddOrsRepatriatedLoadsPage.continue()
+    await expect(AddOrsRepatriatedLoadsPage.errorSummary).toBeDisplayed()
+    await AddOrsRepatriatedLoadsPage.enterDescription(
+      'Rejected loads are returned to the UK exporter by sea.'
+    )
+    await AddOrsRepatriatedLoadsPage.continue()
+    await waitForPath(`/add/${incompleteSite.siteId}`)
+    await expect(
+      AddToAccreditationPage.rowValue('repatriated-loads')
+    ).toHaveText('Rejected loads are returned to the UK exporter by sea.')
+    await expect(
+      AddToAccreditationPage.rowMissingTag('repatriated-loads')
+    ).not.toExist()
+
+    // RA-667: outside the EU and OECD, and with no conditions of export to
+    // meet, BES evidence is required.
+    await expect(
+      AddToAccreditationPage.rowMissingTag('bes-evidence')
+    ).toHaveText('Missing information')
 
     await uploadBesEvidence()
     await expect(

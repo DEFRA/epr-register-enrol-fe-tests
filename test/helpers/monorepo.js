@@ -206,6 +206,65 @@ export async function clearChangeRequests({ organisationId }) {
   `)
 }
 
+/**
+ * RA-667: deletes only the organisation's change requests holding an ORS of
+ * one of the names given, and the work items and submissions case management
+ * raised for them, so a spec can run on an organisation whose dev-seeded
+ * change requests other specs read (50021).
+ *
+ * @param {{ organisationId: string, siteNames: string[] }} options
+ * @returns {Promise<{ changeRequests: number, workItems: number, submissions: number }>} how many were deleted
+ */
+export async function clearChangeRequestsForSites({
+  organisationId,
+  siteNames
+}) {
+  const filter = JSON.stringify({
+    organisationId,
+    'sites.siteName': { $in: siteNames }
+  })
+  const workItemFilter = JSON.stringify({
+    typeId: { $in: ORS_CHANGE_TYPE_IDS },
+    'payload.operatorOrganisationId': organisationId,
+    'payload.site.siteName': { $in: siteNames }
+  })
+
+  return mongosh(`
+    const changeRequests = db.getSiblingDB('${OPERATOR_DATABASE}')
+      .accreditationChangeRequests.deleteMany(${filter}).deletedCount
+    const caseManagement = db.getSiblingDB('${CASE_MANAGEMENT_DATABASE}')
+    const requestIds = caseManagement.workItems
+      .distinct('payload.operatorRequestId', ${workItemFilter})
+    const submissions = caseManagement.submissions
+      .deleteMany({ _id: { $in: requestIds } }).deletedCount
+    const workItems = caseManagement.workItems
+      .deleteMany(${workItemFilter}).deletedCount
+    print(JSON.stringify({ changeRequests, workItems, submissions }))
+  `)
+}
+
+/**
+ * RA-667: the status of the organisation's change request item for the ORS
+ * of the name given, read from the operator backend's own store (a
+ * registration-only organisation has no accreditation to read it through).
+ *
+ * @param {{ organisationId: string, siteName: string }} options
+ * @returns {Promise<string | null>}
+ */
+export async function changeRequestItemStatusFor({ organisationId, siteName }) {
+  const filter = JSON.stringify({ organisationId, 'sites.siteName': siteName })
+
+  return mongosh(`
+    const request = db.getSiblingDB('${OPERATOR_DATABASE}')
+      .accreditationChangeRequests.findOne(${filter})
+    // No optional-chained method call (request?.sites.find): mongosh's async
+    // rewriter fails it with 'TypeError: "this" is null or not defined'.
+    const sites = request ? request.sites : []
+    const item = sites.find((s) => s.siteName === ${JSON.stringify(siteName)})
+    print(JSON.stringify(item ? item.status : null))
+  `)
+}
+
 /** An item no longer being decided: granted, refused or withdrawn. */
 const FINAL_ITEM_STATUSES = ['Approved', 'Rejected', 'Withdrawn']
 
@@ -235,63 +294,134 @@ export async function changeRequestWorkItemIdsFor({ organisationId }) {
 }
 
 /**
- * RA-495: puts a granted ORS back to registered only on the organisation's
- * accreditation applications, as the dev seed leaves it, so a spec that
- * grants it can run again. Only the legacy application: the monorepo stack
- * runs without dual-write, so the domain model holds no grant.
+ * RA-495: puts granted ORSs back to registered only, as the dev seed leaves
+ * them, so a spec that grants one can run again:
  *
- * @param {{ organisationId: string, siteId: number, unanswered?: string[] }} site
+ * - on the organisation's accreditation applications, each site is no longer
+ *   selected and has no validFrom, and (3bb.29) the answers a grant wrote
+ *   from the request are cleared again for a site seeded without them;
+ * - in the domain model, when dual-write is on (as on the monorepo stack;
+ *   epr-register-enrol-bnb.29), each site's ORS versions and the
+ *   Accreditation's are rolled back to before the first grant. Nothing there
+ *   until the application has been migrated.
+ *
+ * The Accreditation holds every ORS's grant, so rolling it back un-grants
+ * them all: pass every ORS a spec may have granted (for org 50019,
+ * REGISTERED_ONLY_SITES in fixtures/in-year-change-org.js), or the
+ * application and the model disagree. Anything unexpected in the model, or
+ * any of the sites the two still disagree on, throws once the rollback has
+ * run, listing each, so the spec that left it fails rather than a later one.
+ *
+ * @param {{ organisationId: string,
+ *   sites: { siteId: number, unanswered?: string[] }[] }} org
  *   unanswered: the fields the seed leaves the site without (operationCodes,
- *   conditionsOfExport, coordinates, country), cleared again
- * @returns {Promise<{ applications: number }>} how many were changed
+ *   conditionsOfExport, coordinates, code1, repatriatedLoads, besEvidence),
+ *   cleared again
+ * @returns {Promise<{ applications: number, orsVersions: number,
+ *   accreditationVersions: number }>} how many applications were changed and
+ *   model versions deleted
  */
-export async function unaccreditOverseasSite({
-  organisationId,
-  siteId,
-  unanswered = []
-}) {
-  const filter = JSON.stringify({
-    organisationId,
-    'overseasSites.sites.siteId': siteId
-  })
-  // RA-495 (3bb.29): a grant also writes the answers the operator supplied on
-  // the request, so a site seeded without them is put back without them.
+export async function unaccreditOverseasSites({ organisationId, sites }) {
   // Operation codes are an empty list when unanswered; the others are absent.
   const field = (name) => `overseasSites.sites.$[site].${name}`
-  const update = JSON.stringify({
-    $set: {
-      [field('selected')]: false,
-      ...(unanswered.includes('operationCodes')
-        ? { [field('operationCodes')]: [] }
-        : {})
-    },
-    $unset: Object.fromEntries(
-      [
-        'validFrom',
-        ...unanswered.filter((name) => name !== 'operationCodes')
-      ].map((name) => [field(name), ''])
-    )
-  })
-  const arrayFilters = JSON.stringify([{ 'site.siteId': siteId }])
+  const updates = sites.map(({ siteId, unanswered = [] }) => ({
+    siteId,
+    update: {
+      $set: {
+        [field('selected')]: false,
+        ...(unanswered.includes('operationCodes')
+          ? { [field('operationCodes')]: [] }
+          : {})
+      },
+      $unset: Object.fromEntries(
+        [
+          'validFrom',
+          ...unanswered.filter((name) => name !== 'operationCodes')
+        ].map((name) => [field(name), ''])
+      )
+    }
+  }))
 
-  return mongosh(`
-    const applications = db.getSiblingDB('${OPERATOR_DATABASE}')
-      .accreditationApplications
-      .updateMany(${filter}, ${update}, { arrayFilters: ${arrayFilters} })
-      .modifiedCount
-    print(JSON.stringify({ applications }))
+  const result = await mongosh(`
+    const database = db.getSiblingDB('${OPERATOR_DATABASE}')
+    const organisationId = ${JSON.stringify(organisationId)}
+    const siteIds = ${JSON.stringify(sites.map((site) => site.siteId))}
+    const asNumber = (v) => (typeof v?.toNumber === 'function' ? v.toNumber() : Number(v))
+    ${ROLL_BACK_GRANTS}
+    let applications = 0
+    for (const { siteId, update } of ${JSON.stringify(updates)}) {
+      applications += database.accreditationApplications
+        .updateMany(
+          { organisationId, 'overseasSites.sites.siteId': siteId },
+          update,
+          { arrayFilters: [{ 'site.siteId': siteId }] }
+        )
+        .modifiedCount
+    }
+    let orsVersions = 0
+    let accreditationVersions = 0
+    database.accreditationApplications
+      .find({ organisationId, accreditationEntityId: { $exists: true } })
+      .forEach((application) => {
+        const reset = application.overseasSites.sites.filter((site) =>
+          siteIds.includes(asNumber(site.siteId))
+        )
+        if (application.registrationEntityId) {
+          for (const { orsId } of reset) {
+            orsVersions += rollBackGrants(
+              database.overseasSiteVersions,
+              { registrationId: application.registrationEntityId, orsId },
+              'ORS ' + orsId
+            )
+          }
+        }
+        accreditationVersions += rollBackGrants(
+          database.accreditationVersions,
+          { entityId: application.accreditationEntityId },
+          'Accreditation'
+        )
+        // The application and the model must now agree on each site.
+        const accreditation = database.accreditationVersions.findOne({
+          entityId: application.accreditationEntityId,
+          isCurrent: true
+        })
+        const entries = accreditation ? accreditation.accreditationOverseasSites || [] : []
+        const after = database.accreditationApplications.findOne({ _id: application._id })
+        for (const site of after.overseasSites.sites) {
+          if (!siteIds.includes(asNumber(site.siteId)) || !site.overseasSiteEntityId) continue
+          const inModel = entries.some((entry) =>
+            String(entry.overseasSiteId) === String(site.overseasSiteEntityId)
+          )
+          if (inModel !== (site.selected === true)) {
+            mismatches.push(
+              'ORS ' + site.orsId + ' is ' + (site.selected ? '' : 'not ') +
+                'selected on the application but ' + (inModel ? 'is' : 'is not') +
+                ' on the Accreditation'
+            )
+          }
+        }
+      })
+    print(JSON.stringify({ applications, orsVersions, accreditationVersions, mismatches }))
   `)
+  const { mismatches, ...counts } = result
+  if (mismatches.length > 0) {
+    throw new Error(
+      `unaccreditOverseasSites left org ${organisationId} with ${mismatches.length} mismatch(es) between the accreditation applications and the domain model, so later specs would start from stale grant state:\n  ${mismatches.join('\n  ')}`
+    )
+  }
+  return counts
 }
 
 /**
  * RA-676: puts an accredited ORS in the state a granted withdrawal leaves it
  * in on the organisation's accreditation applications: no longer selected,
- * with the date it was withdrawn, its active interim sites withdrawn on that
- * date and recorded as taken by the withdrawal (so adding the ORS again
- * restores them), and its BES evidence cleared, and everything else (its answers, ids) kept, so
- * a spec can add it again. Only the legacy application:
- * the monorepo stack runs without dual-write. A spec that does this restores
- * the site with `resetOverseasSites`.
+ * with the date it was withdrawn, and its BES evidence cleared, and everything
+ * else (its answers, ids and, since RA-667, its interim sites) kept, so a spec
+ * can add it again. Only the legacy application, which the pages read: the
+ * domain model keeps the ORS accredited, as nothing granted a withdrawal
+ * there. So a spec that does this must restore the site with
+ * `resetOverseasSites`, which puts the application back from its snapshot,
+ * and then the two agree again (epr-register-enrol-bnb.29).
  *
  * @param {{ organisationId: string, siteId: number, validTo?: string }} site
  * @returns {Promise<{ applications: number }>} how many were changed
@@ -306,28 +436,19 @@ export async function markOverseasSiteWithdrawn({
     'overseasSites.sites.siteId': siteId
   })
 
-  // Per document, because the interim sites it withdraws are the ORS's own
-  // active ones, as the grant takes them.
+  // Per document, as the grant writes each. RA-667: the interim sites are
+  // left alone.
   return mongosh(`
     const collection = db.getSiblingDB('${OPERATOR_DATABASE}')
       .accreditationApplications
-    const withdrawnAt = new Date('${validTo}')
     let applications = 0
     collection.find(${filter}).forEach((application) => {
       const site = application.overseasSites.sites.find(
         (candidate) => candidate.siteId === ${siteId}
       )
-      const taken = []
-      for (const interim of site.interimSites ?? []) {
-        if (!interim.removedAt) {
-          interim.removedAt = withdrawnAt
-          taken.push(interim.siteId)
-        }
-      }
       site.selected = false
       delete site.besEvidence
       site.validTo = '${validTo}'
-      site.withdrawnInterimSiteIds = taken
       applications += collection.updateOne(
         { _id: application._id },
         { $set: { 'overseasSites.sites': application.overseasSites.sites } }
@@ -420,6 +541,51 @@ export async function setOverseasSiteCountry({
             'overseasSites.sites.$[site].conditionsOfExport': conditionsOfExport
           })
     }
+  })
+  const arrayFilters = JSON.stringify([{ 'site.siteId': siteId }])
+
+  return mongosh(`
+    const applications = db.getSiblingDB('${OPERATOR_DATABASE}')
+      .accreditationApplications
+      .updateMany(${filter}, ${update}, { arrayFilters: ${arrayFilters} })
+      .modifiedCount
+    print(JSON.stringify({ applications }))
+  `)
+}
+
+/**
+ * RA-667: gives an ORS on the organisation's accreditation applications the
+ * interim sites given (each as the dev seed shapes one, with the mirrored
+ * singular `interimSite`), so a spec can manage a registered ORS's interim
+ * sites. Only the legacy application; `resetOverseasSites` puts the site back.
+ *
+ * @param {{ organisationId: string, siteId: number, interimSites: object[] }} site
+ * @returns {Promise<{ applications: number }>} how many were changed
+ */
+export async function setOverseasSiteInterimSites({
+  organisationId,
+  siteId,
+  interimSites
+}) {
+  const filter = JSON.stringify({
+    organisationId,
+    'overseasSites.sites.siteId': siteId
+  })
+  const shaped = interimSites.map((interim) => ({
+    isNewSite: false,
+    statusHistory: [],
+    ...interim
+  }))
+  const update = JSON.stringify({
+    $set: {
+      'overseasSites.sites.$[site].interimSites': shaped,
+      ...(shaped.length > 0
+        ? { 'overseasSites.sites.$[site].interimSite': shaped[0] }
+        : {})
+    },
+    ...(shaped.length === 0
+      ? { $unset: { 'overseasSites.sites.$[site].interimSite': '' } }
+      : {})
   })
   const arrayFilters = JSON.stringify([{ 'site.siteId': siteId }])
 
@@ -528,7 +694,8 @@ export async function setChangeRequestSite({
  *   siteId: number, orsId: string, operatorRequestId: string,
  *   applicationReference: string, submissionReference: string,
  *   submissionSize: number, chargePence: number | null, selected: boolean | null,
- *   proposed: object | null, interimSiteChanges: string[] }>>}
+ *   proposed: object | null, interimSiteChanges: string[],
+ *   addedInterimSiteNames: Array<string | null> }>>}
  */
 export async function orsWorkItemsFor({
   organisationId,
@@ -557,7 +724,10 @@ export async function orsWorkItemsFor({
           chargePence: w.payload.site.chargePence ?? null,
           selected: w.payload.site.selected ?? null,
           proposed: w.payload.site.proposed ?? null,
-          interimSiteChanges: (w.payload.site.interimSiteChanges ?? []).map((c) => c.action)
+          interimSiteChanges: (w.payload.site.interimSiteChanges ?? []).map((c) => c.action),
+          addedInterimSiteNames: (w.payload.site.interimSiteChanges ?? [])
+            .filter((c) => c.action === 'add')
+            .map((c) => c.proposed?.siteName ?? null)
         }))
     ))
   `)
@@ -821,11 +991,11 @@ async function readOverseasSites({ organisationId, siteIds }) {
  * - on the organisation's accreditation applications, each site is replaced
  *   by its snapshot, keeping the domain model id (`overseasSiteEntityId`) the
  *   site has now, if any: that id is never taken from the snapshot;
- * - in the domain model, when dual-write is on (it is off on the committed
- *   monorepo stack; only a local compose override turns it on), each ORS's
- *   versions and the Accreditation's versions are rolled back to before the
- *   first grant (a grant that adds BES evidence writes an Accreditation
- *   version too). Nothing there until the application has been migrated.
+ * - in the domain model, when dual-write is on (as on the monorepo stack),
+ *   each ORS's versions and the Accreditation's versions are rolled back to
+ *   before the first grant (a grant that adds BES evidence writes an
+ *   Accreditation version too). Nothing there until the application has been
+ *   migrated.
  *
  * The snapshot is the one an earlier call left on disk for this stack and
  * these applications within the last 24 hours, if any (a run killed before

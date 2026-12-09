@@ -41,6 +41,28 @@ export const ORS = {
   valencia: { siteId: 901913, orsId: '008' }
 }
 
+// The ORSs a grant can accredit (the registered-only ones), with the answers
+// each is seeded without, which a grant may have written: what
+// `unaccreditOverseasSites` (helpers/monorepo.js) puts back. All together,
+// as the domain model's Accreditation holds every grant (bnb.29); mgmt-tests
+// grants Rotterdam and Delhi on the same organisation.
+export const REGISTERED_ONLY_SITES = [
+  { ...ORS.lyon, unanswered: [] },
+  { ...ORS.rotterdam, unanswered: [] },
+  {
+    ...ORS.delhi,
+    unanswered: [
+      'coordinates',
+      'operationCodes',
+      'conditionsOfExport',
+      'code1',
+      'repatriatedLoads',
+      'besEvidence'
+    ]
+  },
+  { ...ORS.izmir, unanswered: ['operationCodes', 'conditionsOfExport'] }
+]
+
 // The seeded accreditation application's id, which the RA-492 change-request
 // routes and backend endpoints take: "a", the year, then the org id padded to
 // 19 digits (the backend's DevExporterAccreditationSeedService.ApplicationIdFor).

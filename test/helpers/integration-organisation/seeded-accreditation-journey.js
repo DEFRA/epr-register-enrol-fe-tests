@@ -10,11 +10,19 @@ import AddOrsBaselCodesPage from 'page-objects/add-ors-basel-codes.page'
 import AddOrsRepatriatedLoadsPage from 'page-objects/add-ors-repatriated-loads.page'
 import AddOrsCyaPage from 'page-objects/add-ors-cya.page'
 import AddOrsConditionsOfExportPage from 'page-objects/add-ors-conditions-of-export.page'
+import AccreditationRequestsPage from 'page-objects/accreditation-requests.page'
+import ManageOverseasSitesPage from 'page-objects/manage-overseas-sites.page'
+import SubmitApplicationPage from 'page-objects/submit-application.page'
+import UpdateOverseasSitePage from 'page-objects/update-overseas-site.page'
 
 import { accreditationYear } from '../../config.js'
 import { addInterimSite } from '../interim-site-journey.js'
 import { addOverseasSiteWithInterimSite } from '../query-response-journey.js'
-import { handOffToRegisterEnrol } from './register-enrol-sign-in.js'
+import { waitForPath } from '../wait-for-url.js'
+import {
+  handOffToRegisterEnrol,
+  openRegisterEnrolPage
+} from './register-enrol-sign-in.js'
 import { seededOrganisation } from './seeded-organisation.js'
 import { signInAsSeededOperator } from './sign-in.js'
 
@@ -459,95 +467,117 @@ export async function pauseBetweenStatusChanges(what) {
 }
 
 /**
- * Gives an application's interim sites each status history the accreditation
- * API tests check (RA-781), from what addNewSiteWithInterimSites added:
+ * The registration's "Manage registration and accreditation" page on
+ * epr-register-enrol-frontend at `origin`, by the organisation's number, the
+ * registration number and the material, as Re/Ex links to it (RA-739).
  *
- *   restored     the first: withdrawn, then restored. One interim site whose
- *                history reads approved, withdrawn, approved.
- *   withdrawn    the second: withdrawn and left so. Latest status withdrawn.
- *   replacement  a new interim site added on the withdrawn one's overseas
- *                site, named `${interimSite.name} ${interimSites.length + 1}`.
- *                A separate interim site, with a history of its own.
- *
- * Leaves the browser on the select-overseas-sites page.
- *
- * @param {string} applicationId
- * @param {object} options
- * @param {{orsId: string, interimSiteId: string, name: string}[]} options.interimSites
- *   at least two, as addNewSiteWithInterimSites returns them
- * @param {{name: string}} options.interimSite the name they are numbered from
- * @returns {Promise<{restored: object, withdrawn: object, replacement: object}>}
+ * @param {string} origin
+ * @param {import('./seeded-organisation.js').SeededRegistration} registration
+ * @param {import('./seeded-organisation.js').SeededOrganisation} [organisation]
  */
-export async function withdrawRestoreAndReplaceInterimSites(
-  applicationId,
-  { interimSites, interimSite, checkPage = noCheck }
-) {
-  if (interimSites.length < 2) {
+export const manageUrl = (
+  origin,
+  registration,
+  organisation = seededOrganisation()
+) =>
+  `${origin}/manage/${organisation.orgId}/${registration.registrationNumber}/${registration.material}`
+
+/**
+ * RA-682, for the accreditation API's interim site status tests (RA-781): on
+ * the registration's granted accreditation, asks in an "Update approved ORS"
+ * request for one of an approved overseas site's interim sites to be removed
+ * and another added in its place, and submits it. An update is never charged
+ * for, so the declaration goes straight on to the confirmation. Leaves the
+ * browser there.
+ *
+ * Approving the request withdraws the removed interim site, which the
+ * accreditation keeps, and adds the other as a separate one: the "withdrawn"
+ * and "replacement" histories (INTERIM_SITE_STATUSES).
+ *
+ * The /manage pages show the current year's accreditation: during 2026, on
+ * test, a 2027 one only with the frontend's CURRENT_YEAR_OVERRIDE set to 2027
+ * as well as inYearChangesEnabled on.
+ *
+ * @param {object} options
+ * @param {string} options.origin epr-register-enrol-frontend's origin
+ * @param {import('./seeded-organisation.js').SeededRegistration} options.registration
+ * @param {import('./seeded-organisation.js').SeededOrganisation} [options.organisation]
+ * @param {string} options.siteName the approved overseas site's name
+ * @param {string} options.remove the name of its interim site to remove
+ * @param {{name: string, country: string}} options.add the interim site to add
+ * @returns {Promise<{overseasSitesUrl: string, siteId: number, updateUrl: string, submissionReference: string}>}
+ *   the Manage overseas sites page, which a new frontend session has to open
+ *   before the update details page, as that page reads the organisation from
+ *   the session; the overseas site's id and its update details page; and the
+ *   request's SUB reference
+ */
+export async function requestInterimSiteReplacement({
+  origin,
+  registration,
+  organisation = seededOrganisation(),
+  siteName,
+  remove,
+  add
+}) {
+  const overseasSitesUrl = `${manageUrl(origin, registration, organisation)}/overseas-sites`
+  await openRegisterEnrolPage(overseasSitesUrl, organisation.email)
+  await ManageOverseasSitesPage.table.waitForDisplayed({
+    timeout: 30000,
+    timeoutMsg:
+      `${overseasSitesUrl} shows no overseas sites: are in-year changes ` +
+      '(and, during 2026, the 2027 fallback) on?'
+  })
+
+  const siteId = await ManageOverseasSitesPage.siteIdNamed(siteName)
+  if (siteId === undefined) {
     throw new Error(
-      'Two interim sites are needed: one to restore, one to withdraw'
+      `${siteName} is not on ${overseasSitesUrl}, so it shows another ` +
+        "accreditation than the one granted: is the frontend's 2027 " +
+        'fallback (RA-858) on?'
     )
   }
-  const [restored, withdrawn] = interimSites
-  // When each change was made, by this runner's clock, to compare with the
-  // recordedAt the API serves for it.
-  const changes = []
-  const changed = async (what) => {
-    changes.push({ change: what, at: new Date().toISOString() })
-    await pauseBetweenStatusChanges(`after: ${what}`)
-  }
-
-  const removeAndWait = async ({ orsId, interimSiteId }) => {
-    await openSelectOverseasSites(applicationId)
-    await OverseasReprocessingSitesPage.openInterimSiteDisclosure(orsId)
-    await OverseasReprocessingSitesPage.removeInterimSite(interimSiteId)
-    await OverseasReprocessingSitesPage.pageHeading.waitForDisplayed()
-    await OverseasReprocessingSitesPage.openWithdrawnInterimSitesDisclosure(
-      orsId
-    )
-    await expect(
-      OverseasReprocessingSitesPage.withdrawnInterimSiteRow(interimSiteId)
-    ).toBeDisplayed()
-  }
-
-  await pauseBetweenStatusChanges('before the first withdrawal')
-  await removeAndWait(restored)
-  await changed(`withdrew ${restored.name}`)
-  await OverseasReprocessingSitesPage.restoreInterimSite(
-    restored.orsId,
-    restored.interimSiteId
+  await expect(ManageOverseasSitesPage.orsStatusTag(siteId)).toHaveText(
+    'Approved'
   )
-  await OverseasReprocessingSitesPage.pageHeading.waitForDisplayed()
-  await OverseasReprocessingSitesPage.openInterimSiteDisclosure(restored.orsId)
-  expect(await interimSiteIds(restored.orsId)).toContain(restored.interimSiteId)
-  await changed(`restored ${restored.name}`)
-  await checkPage('Select overseas sites after restoring an interim site')
+  await ManageOverseasSitesPage.changeSite(siteId)
+  const updateUrl = await waitForPath(`/update/${siteId}`)
+  await expect(UpdateOverseasSitePage.statusTag).toHaveText('Approved')
 
-  await removeAndWait(withdrawn)
-  await changed(`withdrew ${withdrawn.name}`)
-  await checkPage('Select overseas sites with a withdrawn interim site')
-
-  // The replacement goes on the same overseas site, through its "Add another
-  // interim site" link, as addNewSiteWithInterimSites adds a second.
-  const host = withdrawn.orsId
-  const before = await interimSiteIds(host)
-  await OverseasReprocessingSitesPage.openInterimSiteDisclosure(host)
-  await OverseasReprocessingSitesPage.addAnotherInterimSite(host)
-  const name = `${interimSite.name} ${interimSites.length + 1}`
-  await addInterimSite({ siteName: name, operationCodes: ['R12'] })
-  await OverseasReprocessingSitesPage.openInterimSiteDisclosure(host)
-  const added = (await interimSiteIds(host)).filter(
-    (id) => !before.includes(id) && id !== withdrawn.interimSiteId
-  )
-  expect(added).toHaveLength(1)
-  await changed(`added ${name}`)
-  await checkPage('Select overseas sites with a replacement interim site')
-
-  return {
-    changes,
-    restored,
-    withdrawn,
-    replacement: { orsId: host, interimSiteId: added[0], name }
+  const removed = await UpdateOverseasSitePage.interimKeyNamed(remove)
+  if (!removed) {
+    throw new Error(`${siteName} has no interim site named ${remove}`)
   }
+  await UpdateOverseasSitePage.removeInterim(removed)
+  await waitForPath(`/update/${siteId}`)
+  await expect(UpdateOverseasSitePage.interimState(removed)).toHaveText(
+    'To be removed'
+  )
+
+  await UpdateOverseasSitePage.newInterimSite({
+    siteName: add.name,
+    country: add.country,
+    codes: ['R12']
+  })
+  await waitForPath(`/update/${siteId}`)
+  // Throws when the added site is not listed.
+  await UpdateOverseasSitePage.addedInterimKey(add.name)
+
+  await UpdateOverseasSitePage.saveAndContinue()
+  await waitForPath('/change-application')
+  await expect(AccreditationRequestsPage.requestRows).toBeElementsArrayOfSize(1)
+  await expect(AccreditationRequestsPage.chargeInset).not.toExist()
+  await AccreditationRequestsPage.continue()
+  await waitForPath('/declaration')
+  await SubmitApplicationPage.submitApplication()
+  // Reached once case management has accepted the request.
+  await waitForPath('/submitted', { timeout: 60000 })
+  await expect(UpdateOverseasSitePage.submittedReference).toHaveText(
+    /^SUB-\d{4}-\d{4,}$/
+  )
+  const submissionReference = (
+    await UpdateOverseasSitePage.submittedReference.getText()
+  ).trim()
+  return { overseasSitesUrl, siteId, updateUrl, submissionReference }
 }
 
 /**
