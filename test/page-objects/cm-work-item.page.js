@@ -23,8 +23,8 @@ class CmWorkItemPage extends Page {
 
   // RA-739. An add-ORS (in-year change) header: "Site name (ORS id)" as its
   // title and the site's charge. RA-495 dropped its reference caption, as the
-  // breadcrumb already shows the reference. RA-782: an ORS update's header
-  // has the application reference as its caption.
+  // breadcrumb already shows the reference; every other ORS header followed
+  // (user, 2026-12-09).
   get headerCaption() {
     return $('[data-testid="case-header-caption"]')
   }

@@ -343,15 +343,11 @@ describe('RA-782: an ORS update reviewed, approved and refused in case managemen
       await expect(CmWorkItemPage.headerTitle).toHaveText(
         `${ORS.a.siteName} (${ORS.a.orsId})`
       )
-      // RA-782 AC1 and AC4(a): the application reference (as the caption)
-      // and the location, and no charge or payment date, as an update is
-      // never paid for.
-      await expect(CmWorkItemPage.headerCaption).toHaveText(
-        progress.a.applicationReference
-      )
-      await expect(CmWorkItemPage.headerMeta('location')).toHaveText(
-        expect.stringContaining('Poland')
-      )
+      // RA-782 AC4(a): no charge or payment date, as an update is never
+      // paid for. No caption or location: the breadcrumb has the reference and
+      // the Application summary the location (user, 2026-12-09).
+      await expect(CmWorkItemPage.headerCaption).not.toExist()
+      await expect(CmWorkItemPage.headerMeta('location')).not.toExist()
       await expect(CmWorkItemPage.headerCharge).toHaveText('-')
       await expect(CmWorkItemPage.headerMeta('payment-date')).toHaveText('-')
       expect(await CmWorkItemPage.tabNames()).toEqual([
