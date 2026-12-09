@@ -144,10 +144,10 @@ describe('RA-823: migration conflicts on the admin API @docker-only', () => {
     keptApplicationId = applicationIds[0]
     otherApplicationId = applicationIds[1]
 
-    const applications = await searchOperatorJourney(
-      'accreditation-applications',
-      { year: years }
-    )
+    const applications = await searchOperatorJourney('applications', {
+      applicationType: 'Accreditation',
+      year: years
+    })
     expect(applications.status).toBe(200)
     expect(applications.body.items.map((row) => row.id).sort()).toEqual(
       [...applicationIds].sort()
@@ -439,7 +439,7 @@ describe('RA-823: migration conflicts on the admin API @docker-only', () => {
 
       for (const applicationId of [keptApplicationId, otherApplicationId]) {
         const application = await getOperatorJourneyVersions(
-          'accreditation-applications',
+          'applications',
           applicationId
         )
         expect(application.status).toBe(200)
