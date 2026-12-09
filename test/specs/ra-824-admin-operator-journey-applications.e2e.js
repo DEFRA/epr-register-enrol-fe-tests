@@ -34,10 +34,12 @@ import {
  * refuses a year sent with any other type, or with none, rather than
  * silently dropping the applications it cannot apply to. Material and nation
  * are an application's linked registration's, so an application with no
- * linked current registration has neither: every material or nation search
- * includes it (and, for nation, an application whose registration has no
- * nation), so neither filter drops a record it cannot check (Tom Halley's
- * decision of 8 December 2026, following the product owner). The record page's
+ * linked current registration has neither: the material and nation filters
+ * each take NotKnown ("Not known"), which matches it (and, for nation, an
+ * application whose registration has no nation), alone or as one of the
+ * values selected, while real values alone still do not match it. That way
+ * neither filter silently drops a record. Only the applications search takes
+ * NotKnown. The record page's
  * read by id and versions list take every type too. The Admin UI page itself
  * has no e2e suite; its own tests cover it, so this spec covers the HTTP
  * contract.
@@ -391,13 +393,11 @@ describe('RA-824: Operator journey applications of every type on the admin API @
       expect(found.body.items[0].registrationId).toBeNull()
     })
 
-    it('is found by a material search, a nation search and both together, whatever is chosen', async () => {
+    it('is found by a material of Not known, by a nation of Not known, and by both', async () => {
       for (const filter of [
-        { material: rows.Accreditation.material },
-        { material: 'Wood' },
-        { nation: rows.Accreditation.nation },
-        { nation: 'Wales' },
-        { material: 'Wood', nation: 'Wales' }
+        { material: 'NotKnown' },
+        { nation: 'NotKnown' },
+        { material: 'NotKnown', nation: 'NotKnown' }
       ]) {
         const response = await search({ ...byReference, ...filter })
         expect(response.status).toBe(200)
@@ -405,31 +405,46 @@ describe('RA-824: Operator journey applications of every type on the admin API @
       }
     })
 
-    it('is listed in a material search alongside the applications with that material, and a linked one without it is not', async () => {
-      // Across organisation 50003, whose number it keeps: it and this
-      // spec's linked applications are all among the rows of its material.
-      const sameMaterial = await searchAll({
-        q: String(rows.Accreditation.organisation.number),
-        searchFields: 'organisationNumber',
-        material: rows.Accreditation.material
-      })
-      expect(sameMaterial.map((row) => row.id)).toEqual(
-        expect.arrayContaining([id, ...newestFirst()])
-      )
+    it('is found when Not known is selected along with a real material or nation, as are the applications with that material or nation', async () => {
+      for (const filter of [
+        { material: [rows.Accreditation.material, 'NotKnown'] },
+        { nation: [rows.Accreditation.nation, 'NotKnown'] }
+      ]) {
+        const response = await search({ ...byReference, ...filter })
+        expect(response.status).toBe(200)
+        expect(ids(response)).toEqual([id])
 
-      // Another material: still it, but none of this spec's linked ones.
-      const otherMaterial =
-        rows.Accreditation.material === 'Wood' ? 'Steel' : 'Wood'
-      const other = await searchAll({
-        q: String(rows.Accreditation.organisation.number),
-        searchFields: 'organisationNumber',
-        material: otherMaterial
-      })
-      const otherIds = other.map((row) => row.id)
-      expect(otherIds).toContain(id)
-      for (const linked of newestFirst()) {
-        expect(otherIds).not.toContain(linked)
+        // Across organisation 50003, whose number it keeps: it and this
+        // spec's linked applications are all among the rows, so Not known
+        // adds to the real value rather than replacing it.
+        const all = await searchAll({
+          q: String(rows.Accreditation.organisation.number),
+          searchFields: 'organisationNumber',
+          ...filter
+        })
+        expect(all.map((row) => row.id)).toEqual(
+          expect.arrayContaining([id, ...newestFirst()])
+        )
       }
+    })
+
+    it("is not found by a real material or nation alone, since they are its registration's", async () => {
+      for (const filter of [
+        { material: rows.Accreditation.material },
+        { nation: rows.Accreditation.nation }
+      ]) {
+        const response = await search({ ...byReference, ...filter })
+        expect(response.status).toBe(200)
+        expect(response.body.totalItems).toBe(0)
+      }
+    })
+
+    it('is a value of the applications search alone: the registrations search answers 400 invalid_material for it', async () => {
+      expectProblem(
+        await searchOperatorJourney('registrations', { material: 'NotKnown' }),
+        400,
+        'invalid_material'
+      )
     })
   })
 
