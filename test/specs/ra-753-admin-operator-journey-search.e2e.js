@@ -26,7 +26,7 @@ import { nonAdminApiClient } from '../config.js'
  *
  * The Admin UI's Operator journey search reads five record types from the
  * backend's domain model collections, through
- * GET /admin/operator-journey/{accreditations | accreditation-applications |
+ * GET /admin/operator-journey/{accreditations | applications |
  * registrations | organisations | overseas-sites}, behind the admin-only
  * service client policy: q (an id, a number or reference, or an organisation
  * name, in part and in any case), each type's filters, and paging, most
@@ -89,7 +89,10 @@ describe('RA-753: Operator journey search on the admin API @docker-only', () => 
     ))
     expect(submittedReference).toEqual(expect.any(String))
 
-    const both = await search('accreditation-applications', { year: years })
+    const both = await search('applications', {
+      applicationType: 'Accreditation',
+      year: years
+    })
     expect(both.status).toBe(200)
     ;[submitted, started] = both.body.items
     expect(submitted?.year).toBe(Number(submittedYear))
@@ -100,9 +103,12 @@ describe('RA-753: Operator journey search on the admin API @docker-only', () => 
     await LoginPage.signOut()
   })
 
-  describe('accreditation applications', () => {
+  describe('applications, filtered to Accreditation', () => {
     it('lists every current application of the years selected, once each, most recently changed first', async () => {
-      const both = await search('accreditation-applications', { year: years })
+      const both = await search('applications', {
+        applicationType: 'Accreditation',
+        year: years
+      })
 
       expect(both.status).toBe(200)
       // Each has a version per save, and the submitted one more again, but
@@ -121,6 +127,7 @@ describe('RA-753: Operator journey search on the admin API @docker-only', () => 
     it('shows each application its reference, status, year, registration, organisation and last changed date', async () => {
       expect(submitted).toEqual({
         id: expect.stringMatching(/^[0-9a-f]{24}$/),
+        applicationType: 'Accreditation',
         applicationReference: submittedReference,
         accreditationNumber: submitted.accreditationNumber,
         status: 'Submitted',
@@ -147,14 +154,14 @@ describe('RA-753: Operator journey search on the admin API @docker-only', () => 
     })
 
     it('finds an application by its exact id or application reference (AC03)', async () => {
-      const byReference = await search('accreditation-applications', {
+      const byReference = await search('applications', {
         q: submitted.applicationReference
       })
       expect(byReference.status).toBe(200)
       expect(byReference.body.totalItems).toBe(1)
       expect(byReference.body.items).toEqual([submitted])
 
-      const byId = await search('accreditation-applications', {
+      const byId = await search('applications', {
         q: started.id,
         searchFields: 'id'
       })
@@ -162,25 +169,28 @@ describe('RA-753: Operator journey search on the admin API @docker-only', () => 
       expect(byId.body.items).toEqual([started])
 
       // An id only matches whole.
-      const byPartId = await search('accreditation-applications', {
+      const byPartId = await search('applications', {
         q: started.id.slice(0, 20),
         searchFields: 'id',
+        applicationType: 'Accreditation',
         year: years
       })
       expect(byPartId.body.totalItems).toBe(0)
     })
 
     it('finds applications by their exact registration and organisation numbers (AC03)', async () => {
-      const byRegistration = await search('accreditation-applications', {
+      const byRegistration = await search('applications', {
         q: submitted.registrationNumber,
         searchFields: 'registrationNumber',
+        applicationType: 'Accreditation',
         year: years
       })
       expect(ids(byRegistration)).toEqual([submitted.id, started.id])
 
-      const byOrganisation = await search('accreditation-applications', {
+      const byOrganisation = await search('applications', {
         q: String(submitted.organisation.number),
         searchFields: 'organisationNumber',
+        applicationType: 'Accreditation',
         year: years
       })
       expect(ids(byOrganisation)).toEqual([submitted.id, started.id])
@@ -188,23 +198,25 @@ describe('RA-753: Operator journey search on the admin API @docker-only', () => 
 
     it('finds applications by part of a reference or number (AC04)', async () => {
       // The reference without its first and last two characters.
-      const byPartReference = await search('accreditation-applications', {
+      const byPartReference = await search('applications', {
         q: submitted.applicationReference.slice(2, -2),
         searchFields: 'applicationReference'
       })
       expect(ids(byPartReference)).toEqual([submitted.id])
 
       const registrationNumber = submitted.registrationNumber
-      const byPartRegistration = await search('accreditation-applications', {
+      const byPartRegistration = await search('applications', {
         q: registrationNumber.slice(1, -1),
         searchFields: 'registrationNumber',
+        applicationType: 'Accreditation',
         year: years
       })
       expect(ids(byPartRegistration)).toEqual([submitted.id, started.id])
 
-      const byPartOrganisation = await search('accreditation-applications', {
+      const byPartOrganisation = await search('applications', {
         q: String(submitted.organisation.number).slice(1),
         searchFields: 'organisationNumber',
+        applicationType: 'Accreditation',
         year: years
       })
       expect(ids(byPartOrganisation)).toEqual([submitted.id, started.id])
@@ -224,23 +236,25 @@ describe('RA-753: Operator journey search on the admin API @docker-only', () => 
         part.toLowerCase(),
         mixed
       ]) {
-        const response = await search('accreditation-applications', {
+        const response = await search('applications', {
           q,
+          applicationType: 'Accreditation',
           year: years
         })
         expect(ids(response)).toEqual([submitted.id, started.id])
       }
 
-      const lowerReference = await search('accreditation-applications', {
+      const lowerReference = await search('applications', {
         q: submitted.applicationReference.toLowerCase()
       })
       expect(ids(lowerReference)).toEqual([submitted.id])
     })
 
     it('searches only the search fields given', async () => {
-      const response = await search('accreditation-applications', {
+      const response = await search('applications', {
         q: submitted.organisation.name,
         searchFields: ['applicationReference', 'registrationNumber'],
+        applicationType: 'Accreditation',
         year: years
       })
       expect(response.status).toBe(200)
@@ -249,7 +263,11 @@ describe('RA-753: Operator journey search on the admin API @docker-only', () => 
 
     it('matches any of one filter’s values, and every filter and the search together (AC07, AC08)', async () => {
       const withStatus = (status) =>
-        search('accreditation-applications', { year: years, status })
+        search('applications', {
+          applicationType: 'Accreditation',
+          year: years,
+          status
+        })
 
       expect(ids(await withStatus('Submitted'))).toEqual([submitted.id])
       expect(ids(await withStatus(['Submitted', started.status]))).toEqual([
@@ -257,8 +275,9 @@ describe('RA-753: Operator journey search on the admin API @docker-only', () => 
         started.id
       ])
 
-      const allFilters = await search('accreditation-applications', {
+      const allFilters = await search('applications', {
         q: submitted.organisation.name.toLowerCase(),
+        applicationType: 'Accreditation',
         year: years,
         status: 'Submitted',
         material: ['Glass', 'Plastic'],
@@ -266,8 +285,9 @@ describe('RA-753: Operator journey search on the admin API @docker-only', () => 
       })
       expect(allFilters.body.items).toEqual([submitted])
 
-      const otherMaterial = await search('accreditation-applications', {
+      const otherMaterial = await search('applications', {
         q: submitted.organisation.name,
+        applicationType: 'Accreditation',
         year: years,
         material: 'Glass'
       })
@@ -276,7 +296,8 @@ describe('RA-753: Operator journey search on the admin API @docker-only', () => 
 
     it('pages through the matches, with the total on every page (AC11)', async () => {
       const page = (pageNumber) =>
-        search('accreditation-applications', {
+        search('applications', {
+          applicationType: 'Accreditation',
           year: years,
           limit: 1,
           pageNumber
@@ -307,7 +328,8 @@ describe('RA-753: Operator journey search on the admin API @docker-only', () => 
         items: []
       })
 
-      const hundred = await search('accreditation-applications', {
+      const hundred = await search('applications', {
+        applicationType: 'Accreditation',
         year: years,
         limit: 100
       })
@@ -458,7 +480,8 @@ describe('RA-753: Operator journey search on the admin API @docker-only', () => 
       await OperatorPage.open()
       await OperatorPage.navigateToExporterAccreditationGlass()
       await openApplicationForYear(exporterYear)
-      const application = await search('accreditation-applications', {
+      const application = await search('applications', {
+        applicationType: 'Accreditation',
         year: exporterYear
       })
       expect(application.body.totalItems).toBe(1)
@@ -647,7 +670,7 @@ describe('RA-753: Operator journey search on the admin API @docker-only', () => 
   describe('a search it cannot run', () => {
     const invalidFilter = {
       accreditations: ['status', 'Submitted', 'invalid_status'],
-      'accreditation-applications': ['nation', 'Atlantis', 'invalid_nation'],
+      applications: ['nation', 'Atlantis', 'invalid_nation'],
       registrations: ['material', 'Gold', 'invalid_material'],
       organisations: ['hasRegistration', 'maybe', 'invalid_has_registration'],
       'overseas-sites': ['status', 'Approved', 'invalid_status']

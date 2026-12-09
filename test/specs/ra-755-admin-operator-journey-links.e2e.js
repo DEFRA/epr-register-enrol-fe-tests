@@ -28,7 +28,7 @@ import {
  * GET /admin/operator-journey/{type}:
  *
  * - accreditations: registrationId, applicationId, overseasSiteId
- * - accreditation-applications: registrationId, reExOrganisationId,
+ * - applications: registrationId, reExOrganisationId,
  *   caseManagementWorkItemId
  * - registrations: organisationId
  * - overseas-sites: registrationId, proposedByApplicationId,
@@ -164,10 +164,10 @@ describe('RA-755: Operator journey links on the admin API @docker-only', () => {
     expect(workItemId).toMatch(GUID)
     await approveApplication(organisationId, applicationId)
 
-    const applications = await searchOperatorJourney(
-      'accreditation-applications',
-      { year }
-    )
+    const applications = await searchOperatorJourney('applications', {
+      applicationType: 'Accreditation',
+      year
+    })
     expect(applications.status).toBe(200)
     expect(applications.body.totalItems).toBe(1)
     application = applications.body.items[0]
@@ -300,18 +300,19 @@ describe('RA-755: Operator journey links on the admin API @docker-only', () => {
     })
   })
 
-  describe('accreditation applications', () => {
+  describe('applications', () => {
     it('finds the application by its registration id, each row of that registration (AC01)', async () => {
       expect(
         ids(
-          await searchOperatorJourney('accreditation-applications', {
+          await searchOperatorJourney('applications', {
             registrationId: application.registrationId,
+            applicationType: 'Accreditation',
             year
           })
         )
       ).toEqual([application.id])
 
-      const rows = await searchAll('accreditation-applications', {
+      const rows = await searchAll('applications', {
         registrationId: application.registrationId
       })
       expect(rows.map((row) => row.id)).toContain(application.id)
@@ -323,14 +324,15 @@ describe('RA-755: Operator journey links on the admin API @docker-only', () => {
     it('finds the application by the ReEx organisation id it was made under, each row of that organisation (AC01)', async () => {
       expect(
         ids(
-          await searchOperatorJourney('accreditation-applications', {
+          await searchOperatorJourney('applications', {
             reExOrganisationId,
+            applicationType: 'Accreditation',
             year
           })
         )
       ).toEqual([application.id])
 
-      const rows = await searchAll('accreditation-applications', {
+      const rows = await searchAll('applications', {
         reExOrganisationId
       })
       expect(rows.map((row) => row.id)).toContain(application.id)
@@ -340,18 +342,17 @@ describe('RA-755: Operator journey links on the admin API @docker-only', () => {
     })
   })
 
-  describe('accreditation applications, by work item', () => {
+  describe('applications, by work item', () => {
     it('finds the application by its case management work item id, and only it (AC02)', async () => {
-      const response = await searchOperatorJourney(
-        'accreditation-applications',
-        { caseManagementWorkItemId: workItemId }
-      )
+      const response = await searchOperatorJourney('applications', {
+        caseManagementWorkItemId: workItemId
+      })
 
       expect(response.status).toBe(200)
       expect(ids(response)).toEqual([application.id])
       expect(
         ids(
-          await searchOperatorJourney('accreditation-applications', {
+          await searchOperatorJourney('applications', {
             caseManagementWorkItemId: [randomUUID(), workItemId]
           })
         )
@@ -359,7 +360,7 @@ describe('RA-755: Operator journey links on the admin API @docker-only', () => {
       // Parsed as a GUID, so its case makes no difference.
       expect(
         ids(
-          await searchOperatorJourney('accreditation-applications', {
+          await searchOperatorJourney('applications', {
             caseManagementWorkItemId: workItemId.toUpperCase()
           })
         )
@@ -509,7 +510,7 @@ describe('RA-755: Operator journey links on the admin API @docker-only', () => {
         others.push(reExOrganisationId.toUpperCase())
       }
       for (const other of others) {
-        for (const type of ['organisations', 'accreditation-applications']) {
+        for (const type of ['organisations', 'applications']) {
           const response = await searchOperatorJourney(type, {
             reExOrganisationId: other
           })
@@ -525,7 +526,7 @@ describe('RA-755: Operator journey links on the admin API @docker-only', () => {
     ['accreditations', 'registrationId', 'invalid_registration_id'],
     ['accreditations', 'applicationId', 'invalid_application_id'],
     ['accreditations', 'overseasSiteId', 'invalid_overseas_site_id'],
-    ['accreditation-applications', 'registrationId', 'invalid_registration_id'],
+    ['applications', 'registrationId', 'invalid_registration_id'],
     ['registrations', 'organisationId', 'invalid_organisation_id'],
     ['overseas-sites', 'registrationId', 'invalid_registration_id'],
     [
@@ -539,10 +540,7 @@ describe('RA-755: Operator journey links on the admin API @docker-only', () => {
       'invalid_interim_site_proposed_by_application_id'
     ]
   ]
-  const RE_EX_ORGANISATION_FILTERS = [
-    'accreditation-applications',
-    'organisations'
-  ]
+  const RE_EX_ORGANISATION_FILTERS = ['applications', 'organisations']
 
   describe('an id with no matching record', () => {
     it('answers an empty first page for every filter (AC05)', async () => {
@@ -560,10 +558,9 @@ describe('RA-755: Operator journey links on the admin API @docker-only', () => {
         expect(response.status).toBe(200)
         expect(response.body).toEqual(EMPTY_PAGE)
       }
-      const noWorkItem = await searchOperatorJourney(
-        'accreditation-applications',
-        { caseManagementWorkItemId: randomUUID() }
-      )
+      const noWorkItem = await searchOperatorJourney('applications', {
+        caseManagementWorkItemId: randomUUID()
+      })
       expect(noWorkItem.status).toBe(200)
       expect(noWorkItem.body).toEqual(EMPTY_PAGE)
     })
@@ -631,7 +628,7 @@ describe('RA-755: Operator journey links on the admin API @docker-only', () => {
         unknownObjectId()
       ]) {
         expectProblem(
-          await searchOperatorJourney('accreditation-applications', {
+          await searchOperatorJourney('applications', {
             caseManagementWorkItemId: id
           }),
           400,
@@ -663,7 +660,7 @@ describe('RA-755: Operator journey links on the admin API @docker-only', () => {
         'unknown_parameter'
       )
       expectProblem(
-        await searchOperatorJourney('accreditation-applications', {
+        await searchOperatorJourney('applications', {
           proposedByApplicationId: application.id
         }),
         400,

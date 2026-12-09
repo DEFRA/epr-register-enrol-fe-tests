@@ -102,13 +102,26 @@ export const getCaseManagementStatusMapping = (options) =>
 /**
  * RA-753: the Operator journey record types the Admin UI searches, each read
  * from its own domain model collection under /admin/operator-journey/.
+ * RA-824: `applications` is every application type, Accreditation or not.
  */
 export const OPERATOR_JOURNEY_RECORD_TYPES = [
   'accreditations',
-  'accreditation-applications',
+  'applications',
   'registrations',
   'organisations',
   'overseas-sites'
+]
+
+/**
+ * RA-824: the application types the applications record type holds, as the
+ * applicationType filter takes them: the backend's ApplicationType names.
+ */
+export const APPLICATION_TYPES = [
+  'Accreditation',
+  'OrsChange',
+  'TonnageChange',
+  'NewRegistration',
+  'AnnualCharge'
 ]
 
 /**
