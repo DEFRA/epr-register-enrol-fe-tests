@@ -25,7 +25,7 @@ import { nonAdminApiClient } from '../config.js'
  * RA-639).
  *
  * The Admin UI's record page lists every version of an accreditation,
- * accreditation application, registration or overseas reprocessing site, and
+ * application of any type, registration or overseas reprocessing site, and
  * shows any one of them, or an organisation, as stored. It does so through
  * GET /admin/operator-journey/{type}/{entityId}/versions and
  * GET /admin/operator-journey/{type}/{id} on the backend, behind the
@@ -73,7 +73,7 @@ describe('RA-754: Operator journey versions on the admin API @docker-only', () =
   // one version, and no flow this suite drives gives it another.
   const SEEDED = {
     accreditations: { oldestReason: 'ApplicationApproved', minVersions: 1 },
-    'accreditation-applications': { minVersions: 2 },
+    applications: { minVersions: 2 },
     registrations: { oldestReason: 'ReExImport', minVersions: 2 },
     'overseas-sites': { oldestReason: 'SiteProposed', minVersions: 2 }
   }
@@ -109,10 +109,10 @@ describe('RA-754: Operator journey versions on the admin API @docker-only', () =
       await submitApplicationForYear(approvedYear)
     await approveApplication(ownerId, applicationId)
 
-    const applications = await searchOperatorJourney(
-      'accreditation-applications',
-      { year: approvedYear }
-    )
+    const applications = await searchOperatorJourney('applications', {
+      applicationType: 'Accreditation',
+      year: approvedYear
+    })
     expect(applications.status).toBe(200)
     expect(applications.body.totalItems).toBe(1)
     application = applications.body.items[0]
@@ -142,10 +142,10 @@ describe('RA-754: Operator journey versions on the admin API @docker-only', () =
       orsName,
       interimSiteName: `RA-754 interim ${randomUUID()}`
     })
-    const orsApplication = await searchOperatorJourney(
-      'accreditation-applications',
-      { q: orsApplicationId, searchFields: 'id' }
-    )
+    const orsApplication = await searchOperatorJourney('applications', {
+      q: orsApplicationId,
+      searchFields: 'id'
+    })
     expect(orsApplication.status).toBe(200)
     expect(orsApplication.body.totalItems).toBe(1)
     const sites = await searchOperatorJourney('overseas-sites', {
@@ -159,7 +159,7 @@ describe('RA-754: Operator journey versions on the admin API @docker-only', () =
 
     records = {
       accreditations: accreditations.body.items[0].id,
-      'accreditation-applications': application.id,
+      applications: application.id,
       registrations: registrations.body.items[0].id,
       'overseas-sites': site.id
     }
@@ -332,7 +332,7 @@ describe('RA-754: Operator journey versions on the admin API @docker-only', () =
   describe('an application that has been saved, submitted and approved', () => {
     it('has one version for the draft and each change since, and its earlier versions differ from the current one (AC07, AC09)', async () => {
       const versions = await getOperatorJourneyVersions(
-        'accreditation-applications',
+        'applications',
         application.id
       )
       expect(versions.body.totalVersions).toBeGreaterThanOrEqual(2)
@@ -346,7 +346,7 @@ describe('RA-754: Operator journey versions on the admin API @docker-only', () =
 
       const read = await Promise.all(
         [current, earlier.at(-1)].map((item) =>
-          getOperatorJourneyRecord('accreditation-applications', item.id)
+          getOperatorJourneyRecord('applications', item.id)
         )
       )
       expect(current.status).toBe('Approved')

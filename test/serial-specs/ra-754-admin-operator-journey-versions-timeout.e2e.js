@@ -45,7 +45,7 @@ describe('RA-754: Operator journey versions when the database times out @docker-
   // find in; an organisation has the read-by-id alone.
   const COLLECTIONS = {
     accreditations: 'accreditationVersions',
-    'accreditation-applications': 'applicationVersions',
+    applications: 'applicationVersions',
     registrations: 'registrationVersions',
     'overseas-sites': 'overseasSiteVersions',
     organisations: 'organisations'

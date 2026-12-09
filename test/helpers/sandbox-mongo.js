@@ -427,3 +427,100 @@ export async function deleteMigrationConflicts(ids) {
     )
   }
 }
+
+const APPLICATION_VERSIONS = `db.getSiblingDB('${OPERATOR_DATABASE}').applicationVersions`
+
+// RA-824: the details each application type stores (RA-745), as the
+// backend's class maps write them: camelCase, `_t` the type's name. Each holds
+// the fields the applicationVersions validator requires of that type and no
+// more. Mongosh expressions, built in the script.
+const DETAILS = {
+  OrsChange: `(() => { const overseasSiteId = new ObjectId(); return { _t: 'OrsChange', schemaVersion: 1, targetAccreditationId: new ObjectId(), overseasSiteId, changeKinds: ['AddNewSite'], site: { siteId: 1, overseasSiteId, selected: true, isNewSite: false, registeredNowAccredited: false, previousSites: [], interimSites: [] } } })()`,
+  TonnageChange: `({ _t: 'TonnageChange', schemaVersion: 1, targetAccreditationId: new ObjectId(), fromBand: 'up_to_500', toBand: 'up_to_5000' })`,
+  NewRegistration: `({ _t: 'NewRegistration', schemaVersion: 1, sections: [] })`,
+  AnnualCharge: `({ _t: 'AnnualCharge', schemaVersion: 1, chargeYear: 2031 })`
+}
+
+/**
+ * RA-824: inserts an application of a type no journey in this stack writes
+ * yet (ORS change, tonnage change, new registration, annual charge: RA-745
+ * types with no create endpoint), as the current and only version of a new
+ * record. It copies the envelope of an Accreditation application's current
+ * version, so it is the same organisation's and registration's and the
+ * search joins them in as for that one, and replaces its type, details,
+ * reference and status. It holds no exclusivity key, case management work
+ * item, submission or query, so it collides with nothing, and it was last
+ * changed now, after every record written before it.
+ *
+ * @param {string} sourceEntityId the Accreditation application's record id
+ * @param {object} application
+ * @param {'OrsChange' | 'TonnageChange' | 'NewRegistration' | 'AnnualCharge'} application.applicationType
+ * @param {string} application.applicationReference
+ * @param {string} application.status an ApplicationStatus name
+ * @returns {Promise<string>} the new application's record id
+ */
+export async function insertApplicationOfType(
+  sourceEntityId,
+  { applicationType, applicationReference, status }
+) {
+  if (!/^[0-9a-f]{24}$/.test(sourceEntityId)) {
+    throw new Error(`${sourceEntityId} is not an application id`)
+  }
+  const details = DETAILS[applicationType]
+  if (!details) {
+    throw new Error(`${applicationType} is not a type this helper inserts`)
+  }
+  const fields = JSON.stringify({
+    applicationType,
+    applicationReference,
+    status
+  })
+  const { entityId } = await sandboxMongosh(
+    `const source = ${APPLICATION_VERSIONS}.findOne({ entityId: ObjectId('${sourceEntityId}'), isCurrent: true });
+if (!source || source.applicationType !== 'Accreditation') { throw new Error('No current Accreditation application ${sourceEntityId}') }
+const { _id, exclusivityKey, caseManagementWorkItemId, caseManagementStatusUpdatedAt, submissionReference, paymentReference, query, ...envelope } = source;
+const entityId = new ObjectId();
+const now = new Date();
+${APPLICATION_VERSIONS}.insertOne({ ...envelope, ...${fields}, _id: new ObjectId(), entityId, version: NumberLong(1), validFrom: now, dateLastEdited: now, createdAt: now, details: ${details} });
+print(JSON.stringify({ entityId: entityId.toHexString() }))`
+  )
+  return entityId
+}
+
+/**
+ * RA-824: deletes the applications insertApplicationOfType inserted, every
+ * version of each, so a search of their organisation finds none of them on
+ * a later run. Throws, deleting nothing, unless every one of them is there.
+ *
+ * @param {string[]} entityIds the applications' record ids
+ */
+export async function deleteApplicationVersions(entityIds) {
+  const { found } = await sandboxMongosh(
+    `const filter = { entityId: { $in: [${entityIds.map(objectIdLiteral).join(', ')}] } };
+const found = ${APPLICATION_VERSIONS}.distinct('entityId', filter).length;
+if (found === ${entityIds.length}) { ${APPLICATION_VERSIONS}.deleteMany(filter) }
+print(JSON.stringify({ found }))`
+  )
+  if (found !== entityIds.length) {
+    throw new Error(
+      `Found ${found} of ${entityIds.length} applications to delete, so deleted none`
+    )
+  }
+}
+
+/**
+ * RA-824: unlinks an application from its registration, as one is until the
+ * migration or dual-write links it (the backend's ApplicationEntity: its
+ * registrationId is null until then). Removes registrationId from every
+ * version of the record, and throws unless the record has a current version.
+ *
+ * @param {string} entityId the application's record id
+ */
+export async function unlinkApplicationFromRegistration(entityId) {
+  const { matchedCount } = await sandboxMongosh(
+    `print(JSON.stringify(${APPLICATION_VERSIONS}.updateMany({ entityId: ${objectIdLiteral(entityId)} }, { $unset: { registrationId: '' } })))`
+  )
+  if (matchedCount < 1) {
+    throw new Error(`No application ${entityId} to unlink`)
+  }
+}
