@@ -24,6 +24,16 @@ aws --endpoint-url=$ENDPOINT sqs create-queue --queue-name mock-clamav --region 
 aws --endpoint-url=$ENDPOINT sqs create-queue --queue-name cdp-uploader-scan-results-callback.fifo \
   --attributes FifoQueue=true,ContentBasedDeduplication=true --region eu-west-2
 
+# DynamoDB table cdp-uploader (1.33.0 on) keeps its upload sessions in
+# (config aws.dynamoDb.session.tableName). Without it every POST /initiate
+# fails with a 500. Matches cdp-uploader's own compose/01-start-localstack.sh.
+aws --endpoint-url=$ENDPOINT dynamodb create-table --table-name cdp-uploader-session \
+  --attribute-definitions AttributeName=id,AttributeType=S \
+  --key-schema AttributeName=id,KeyType=HASH \
+  --provisioned-throughput ReadCapacityUnits=1,WriteCapacityUnits=1 --region eu-west-2
+aws --endpoint-url=$ENDPOINT dynamodb update-time-to-live --table-name cdp-uploader-session \
+  --time-to-live-specification Enabled=true,AttributeName=expiresAt --region eu-west-2
+
 # cdp-uploader's mock virus scanner (server/test-harness/mock-virus-scanner.js)
 # is a listener on the mock-clamav queue that expects real S3 event
 # notifications (Records[].s3.object.key) for newly-uploaded objects — it
