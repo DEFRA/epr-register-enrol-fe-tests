@@ -69,8 +69,9 @@ import {
 //   5 AC04       A is pending, and reads only Submitted until the regulator
 //                decides; E can still be withdrawn
 //   6            case management raised one free ORS withdrawal work item
-//   6a RA-812    the regulator duly makes and approves it with a valid to
-//                date, which goes straight on to Confirm applicant contact;
+//   6a RA-812    the regulator duly makes it (no payment date, RA-813) and
+//                approves it with a valid to date, which goes straight on to
+//                Confirm applicant contact;
 //                changes the date before contacting the applicant, then
 //                confirms contact: the operator's request shows Granted,
 //                valid to the changed date, with no valid from date (AC07)
@@ -401,7 +402,7 @@ describe('RA-676: withdraw an accredited ORS from the accreditation @monorepo', 
     expect(progress.workItemId).toBeTruthy()
     await signInToCaseManagement()
     await openWorkItem()
-    await dulyMakeWorkItem()
+    await dulyMakeWorkItem({ paymentDate: null })
     await expect(CmWorkItemPage.stateTag).toHaveText(WORK_ITEM_STATES.dulyMade)
 
     await openWorkItem()
