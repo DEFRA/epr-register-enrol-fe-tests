@@ -127,15 +127,46 @@ export async function queryWorkItem({ sections, reason }) {
  * Approving mints the accreditation and moves the work item to Approved, where
  * it waits for confirmApplicantContact; it cannot be undone. An add-ORS
  * approval also enters effectiveDate (yyyy-MM-dd, today's UK date when not
- * given).
+ * given), as does an ORS withdrawal's (its valid to date).
+ *
+ * Leaves the browser on the work item, except for an ORS withdrawal, whose
+ * approval goes straight on to "Confirm applicant contact" (RA-812 AC04). It
+ * asserts it landed on `expectLanding`, so a type that starts landing
+ * elsewhere fails here rather than later.
+ *
+ * @param {object} [options]
+ * @param {'work-item'|'confirm-contact'} [options.expectLanding] where the
+ *   approval should land, the work item by default
+ * @returns {Promise<'work-item'|'confirm-contact'>} where it landed
  */
-export async function approveWorkItem({ note, effectiveDate } = {}) {
+export async function approveWorkItem({
+  note,
+  effectiveDate,
+  expectLanding = 'work-item'
+} = {}) {
   await CmWorkItemPage.startDetermination()
   await expect(browser).toHaveUrl(expect.stringContaining('/decision'))
 
   await CmDecisionPage.approve({ note, effectiveDate })
 
-  await CmWorkItemPage.waitUntilLoaded()
+  let landed
+  await browser.waitUntil(
+    async () => {
+      if ((await browser.getUrl()).includes('/confirm-contact')) {
+        landed = 'confirm-contact'
+      } else if (await CmWorkItemPage.stateTag.isDisplayed()) {
+        landed = 'work-item'
+      }
+      return Boolean(landed)
+    },
+    {
+      timeout: 30000,
+      timeoutMsg:
+        'Approving landed on neither the work item nor Confirm applicant contact'
+    }
+  )
+  expect(landed).toBe(expectLanding)
+  return landed
 }
 
 /**

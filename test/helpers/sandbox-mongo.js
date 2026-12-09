@@ -269,6 +269,14 @@ export async function clearSandboxChangeRequests(organisationId) {
 
 const APPLICATIONS = `db.getSiblingDB('${OPERATOR_DATABASE}').accreditationApplications`
 const GUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
+const OBJECT_ID = /^[0-9a-f]{24}$/
+
+function objectIdLiteral(id) {
+  if (!OBJECT_ID.test(id)) {
+    throw new Error(`${id} is not an object id`)
+  }
+  return `ObjectId('${id}')`
+}
 
 /**
  * RA-751: inserts a Legacy application linked to case management work item
@@ -297,11 +305,8 @@ export async function insertApplicationWithoutStatus(workItemId) {
  * @param {string} applicationId
  */
 export async function deleteApplication(applicationId) {
-  if (!/^[0-9a-f]{24}$/.test(applicationId)) {
-    throw new Error(`${applicationId} is not an application id`)
-  }
   const { deletedCount } = await sandboxMongosh(
-    `print(JSON.stringify(${APPLICATIONS}.deleteOne({ _id: ObjectId('${applicationId}') })))`
+    `print(JSON.stringify(${APPLICATIONS}.deleteOne({ _id: ${objectIdLiteral(applicationId)} })))`
   )
   if (deletedCount !== 1) {
     throw new Error(
@@ -362,9 +367,7 @@ export async function clearFindTimeout() {
  * @returns {Promise<{ matched: number, modified: number }>}
  */
 export async function markInterimSiteCarriedOver(applicationId, interimSiteId) {
-  if (!/^[0-9a-f]{24}$/.test(applicationId)) {
-    throw new Error(`${applicationId} is not an application id`)
-  }
+  const objectId = objectIdLiteral(applicationId)
   const id = Number(interimSiteId)
   if (!Number.isInteger(id)) {
     throw new Error(`${interimSiteId} is not an interim site id`)
@@ -375,7 +378,7 @@ export async function markInterimSiteCarriedOver(applicationId, interimSiteId) {
   const arrayFilters = JSON.stringify([{ 'interim.siteId': id }])
   return sandboxMongosh(`
     const result = ${APPLICATIONS}.updateOne(
-      { _id: ObjectId('${applicationId}') },
+      { _id: ${objectId} },
       ${update},
       { arrayFilters: ${arrayFilters} }
     )
@@ -384,4 +387,76 @@ export async function markInterimSiteCarriedOver(applicationId, interimSiteId) {
       modified: result.modifiedCount
     }))
   `)
+}
+
+const MIGRATION_CONFLICTS = `db.getSiblingDB('${OPERATOR_DATABASE}').migrationConflicts`
+/**
+ * RA-823: inserts migration conflicts, as the Operator journey migration
+ * records them in `migrationConflicts` (the backend's
+ * DomainModel/Migration/MigrationConflict.cs: camel-case elements, the kind as
+ * its name, ids as object ids). The migration is the only writer, and no
+ * journey a browser can drive runs it, so a spec seeds the conflicts it
+ * searches for. Remove them with deleteMigrationConflicts.
+ *
+ * @param {Array<{
+ *   kind: string,
+ *   reExRegistrationId: string,
+ *   registrationId?: string,
+ *   orsId?: string,
+ *   siteNumber?: string,
+ *   winnerApplicationId?: string,
+ *   applicationIds: string[],
+ *   recordedAt: Date
+ * }>} conflicts an optional field left out is left out of the document, as
+ *   the backend leaves out a null (its IgnoreIfNullConvention)
+ * @returns {Promise<string[]>} each conflict's id, in the order given
+ */
+export async function insertMigrationConflicts(conflicts) {
+  const documents = conflicts.map((conflict) => {
+    const fields = [
+      `kind: ${JSON.stringify(conflict.kind)}`,
+      `reExRegistrationId: ${JSON.stringify(conflict.reExRegistrationId)}`
+    ]
+    for (const name of ['registrationId', 'winnerApplicationId']) {
+      if (conflict[name] !== undefined) {
+        fields.push(`${name}: ${objectIdLiteral(conflict[name])}`)
+      }
+    }
+    for (const name of ['orsId', 'siteNumber']) {
+      if (conflict[name] !== undefined) {
+        fields.push(`${name}: ${JSON.stringify(conflict[name])}`)
+      }
+    }
+    fields.push(
+      `applicationIds: [${conflict.applicationIds.map(objectIdLiteral).join(', ')}]`,
+      `recordedAt: ISODate(${JSON.stringify(conflict.recordedAt.toISOString())})`
+    )
+    return `{ ${fields.join(', ')} }`
+  })
+  const { insertedIds } = await sandboxMongosh(
+    `const { insertedIds } = ${MIGRATION_CONFLICTS}.insertMany([${documents.join(', ')}]); print(JSON.stringify({ insertedIds: Object.values(insertedIds).map((id) => id.toHexString()) }))`
+  )
+  if (insertedIds.length !== conflicts.length) {
+    throw new Error(
+      `Inserted ${insertedIds.length} migration conflicts, not ${conflicts.length}`
+    )
+  }
+  return insertedIds
+}
+
+/**
+ * RA-823: deletes migration conflicts by their ids, and throws unless every
+ * one went.
+ *
+ * @param {string[]} ids
+ */
+export async function deleteMigrationConflicts(ids) {
+  const { deletedCount } = await sandboxMongosh(
+    `print(JSON.stringify(${MIGRATION_CONFLICTS}.deleteMany({ _id: { $in: [${ids.map(objectIdLiteral).join(', ')}] } })))`
+  )
+  if (deletedCount !== ids.length) {
+    throw new Error(
+      `Deleted ${deletedCount} migration conflicts, not ${ids.length}`
+    )
+  }
 }
