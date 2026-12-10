@@ -156,6 +156,15 @@ async function expectRows(items, year) {
     await expect(ChangeRequestsPage.type(item.itemId(year))).toHaveText(
       item.type
     )
+    // RA-875: a draft's rows Continue it. No seeded submission is still to
+    // pay for (its charged requests are refused or withdrawn, and the others
+    // aren't charged), so no row has View and pay: the return-to-pay spec
+    // covers that.
+    await expect(ChangeRequestsPage.viewLink(item.itemId(year))).toHaveText(
+      expect.stringMatching(
+        item.status === 'Draft' ? /^Continue/ : /^View(?! and pay)/
+      )
+    )
   }
 }
 
@@ -435,6 +444,13 @@ describe(`RA-697: view in-year change requests ${DOCKER_ONLY_TAG}`, () => {
       await expect(ChangeRequestsPage.viewLink(queriedId)).toHaveAttribute(
         'href',
         urlEndingWith(`${LIST_PATH}/${queriedId}`)
+      )
+      // RA-875: the draft's row goes back to the draft submission page.
+      await expect(
+        ChangeRequestsPage.viewLink(dragonNewInProgress.itemId(year))
+      ).toHaveAttribute(
+        'href',
+        urlEndingWith(`${MANAGE_PATH}/change-application`)
       )
       await expect(ChangeRequestsPage.backLink).toHaveAttribute(
         'href',

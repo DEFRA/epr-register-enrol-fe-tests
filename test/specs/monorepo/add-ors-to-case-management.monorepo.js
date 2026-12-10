@@ -344,9 +344,9 @@ describe('RA-739: an add-ORS change request reaches case management @monorepo', 
         async () => {
           await browser.url(`${MANAGE_PATH}/change-requests`)
           await ChangeRequestsPage.viewLink(item.itemId).waitForDisplayed()
-          await ChangeRequestsPage.clickReliably(
-            ChangeRequestsPage.viewLink(item.itemId)
-          )
+          // RA-875: opened by URL, as its row's action is View and pay while
+          // the bank transfer is still owed.
+          await browser.url(`${MANAGE_PATH}/change-requests/${item.itemId}`)
           await waitForPath(`/change-requests/${item.itemId}`)
           await expect(ChangeRequestDetailPage.requestReference).toHaveText(
             item.reference

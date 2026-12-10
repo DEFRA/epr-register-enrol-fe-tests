@@ -166,9 +166,9 @@ describe('RA-495: an add-ORS change request decided in case management @monorepo
   async function expectOperatorStatus(text) {
     await browser.url(`${MANAGE_PATH}/change-requests`)
     await expect(ChangeRequestsPage.status(progress.itemId)).toHaveText(text)
-    await ChangeRequestsPage.clickReliably(
-      ChangeRequestsPage.viewLink(progress.itemId)
-    )
+    // RA-875: opened by URL, as its row's action is View and pay while the
+    // bank transfer is still owed.
+    await browser.url(`${MANAGE_PATH}/change-requests/${progress.itemId}`)
     await waitForPath(`/change-requests/${progress.itemId}`)
     await expect(ChangeRequestDetailPage.statusTag).toHaveText(text)
   }
