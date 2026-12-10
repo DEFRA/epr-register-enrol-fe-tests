@@ -206,10 +206,10 @@ export function timelineFromHistory(history) {
   }, [])
 }
 
-// The shape of a statusTimeline on its own, for a record served without its
-// statusHistory, such as a search item's accreditation (RA-831): periods in
-// order with no gaps or overlaps, adjacent periods of one status merged, only
-// the last open-ended, and ending on latestStatus's status.
+// The shape of a statusTimeline on its own: periods in order with no gaps or
+// overlaps, adjacent periods of one status merged, only the last open-ended,
+// and ending on latestStatus's status. assertStatusTimeline runs it first,
+// then checks the timeline against the statusHistory served with it.
 export function assertTimelinePeriods(record, what) {
   const { statusTimeline: timeline } = record
   assert.ok(
