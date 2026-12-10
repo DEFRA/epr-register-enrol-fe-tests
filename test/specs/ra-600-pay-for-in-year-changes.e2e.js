@@ -146,6 +146,25 @@ describe(`RA-600: pay for an in-year change ${DOCKER_ONLY_TAG}`, () => {
     await expect(InYearChangeApplicationPage.outstandingTotal).toHaveText(
       '£656.00'
     )
+
+    // RA-875: Cancel and Back return to where it was opened from, the
+    // manage page when it isn't said (as from this ORS link).
+    const applicationPath = `${MANAGE_PATH}/change-applications/${requestId}`
+    for (const [from, exit] of [
+      ['', MANAGE_PATH],
+      ['?from=change-requests', `${MANAGE_PATH}/change-requests`],
+      ['?from=https%3A%2F%2Fexample.com', MANAGE_PATH]
+    ]) {
+      await InYearChangeApplicationPage.open(`${applicationPath}${from}`)
+      await expect(InYearChangeApplicationPage.backLink).toHaveAttribute(
+        'href',
+        exit
+      )
+      await expect(InYearChangeApplicationPage.cancelLink).toHaveAttribute(
+        'href',
+        exit
+      )
+    }
     await InYearChangeApplicationPage.payApplicationCharge()
 
     // Back to the choice, without the submitted panel (Figma: "How would you

@@ -2,7 +2,8 @@ import { Page } from 'page-objects/page'
 
 // RA-600 (RA-777): a submitted in-year change application, its sites and
 // charges, and the way back to paying what it owes (Figma: "In year change
-// application").
+// application"). RA-875: Cancel and Back return to the page it was opened
+// from (`?from=manage` or `?from=change-requests`), else the manage page.
 class InYearChangeApplicationPage extends Page {
   get pageHeading() {
     return $('[data-testid="page-heading"]')
@@ -18,6 +19,14 @@ class InYearChangeApplicationPage extends Page {
 
   get payApplicationChargeButton() {
     return $('[data-testid="pay-application-charge"]')
+  }
+
+  get backLink() {
+    return $('[data-testid="back-link"]')
+  }
+
+  get cancelLink() {
+    return $('[data-testid="return-home"]')
   }
 
   async payApplicationCharge() {
