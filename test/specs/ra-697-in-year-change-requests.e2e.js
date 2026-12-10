@@ -10,6 +10,7 @@ import {
   skipDockerOnlyOnDeployedEnvironment
 } from '../helpers/docker-only.js'
 import { readSeededYear } from '../helpers/seeded-year.js'
+import { STATUS_TAG_CLASSES } from '../helpers/status-tags.js'
 import {
   ORGANISATION_NAME,
   MATERIAL,
@@ -153,6 +154,11 @@ async function expectRows(items, year) {
     await expect(ChangeRequestsPage.status(item.itemId(year))).toHaveText(
       item.status
     )
+    if (STATUS_TAG_CLASSES[item.status]) {
+      await expect(
+        ChangeRequestsPage.status(item.itemId(year))
+      ).toHaveElementClass(STATUS_TAG_CLASSES[item.status])
+    }
     await expect(ChangeRequestsPage.type(item.itemId(year))).toHaveText(
       item.type
     )
@@ -338,6 +344,9 @@ describe(`RA-697: view in-year change requests ${DOCKER_ONLY_TAG}`, () => {
       await expect(managePage.changeRequestsCharge(queried)).toHaveText('-')
       await expect(managePage.changeRequestsStatus(queried)).toHaveText(
         'Queried'
+      )
+      await expect(managePage.changeRequestsStatus(queried)).toHaveElementClass(
+        STATUS_TAG_CLASSES.Queried
       )
       await expect(managePage.changeRequestsAction(queried)).toHaveAttribute(
         'href',
@@ -654,6 +663,9 @@ describe(`RA-697: view in-year change requests ${DOCKER_ONLY_TAG}`, () => {
       )
       await expect(detail.headerSiteId).toHaveText(item.orsId)
       await expect(detail.statusTag).toHaveText('Queried')
+      await expect(detail.statusTag).toHaveElementClass(
+        STATUS_TAG_CLASSES.Queried
+      )
       // The date the request was started.
       await expect(detail.headerDateAdded).toHaveText(item.sent(year))
       await expect(detail.headerBesExpiry).toHaveText('Not applicable')
@@ -852,6 +864,9 @@ describe(`RA-697: view in-year change requests ${DOCKER_ONLY_TAG}`, () => {
       )
       await expect(detail.pageHeading).toHaveText('Tonnage band upgrade')
       await expect(detail.statusTag).toHaveText('Submitted')
+      await expect(detail.statusTag).toHaveElementClass(
+        STATUS_TAG_CLASSES.Submitted
+      )
       await expect(detail.requestedBandLabel).toHaveText('Tonnage band')
       await expect(detail.requestedBand).toHaveText(tonnageSubmitted.band)
       await expect(detail.queryRaisedBanner).not.toBeExisting()
@@ -958,6 +973,9 @@ describe(`RA-697: view in-year change requests ${DOCKER_ONLY_TAG}`, () => {
       await expect(managePage.changeRequestsStatus(queriedKey)).toHaveText(
         'Queried'
       )
+      await expect(
+        managePage.changeRequestsStatus(queriedKey)
+      ).toHaveElementClass(STATUS_TAG_CLASSES.Queried)
       await expect(managePage.changeRequestsAction(queriedKey)).toHaveAttribute(
         'href',
         `${REGISTRATION_ONLY_LIST_PATH}/${queried.itemId(year)}`
@@ -1108,6 +1126,9 @@ describe(`RA-697: view in-year change requests ${DOCKER_ONLY_TAG}`, () => {
       await expect(detail.headerLocation).toHaveText(item.detailAddress)
       await expect(detail.headerSiteId).toHaveText(item.orsId)
       await expect(detail.statusTag).toHaveText('Submitted')
+      await expect(detail.statusTag).toHaveElementClass(
+        STATUS_TAG_CLASSES.Submitted
+      )
       await expect(detail.headerDateAdded).toHaveText(item.sent(year))
       await expect(detail.headerBesExpiry).toHaveText('Not applicable')
 

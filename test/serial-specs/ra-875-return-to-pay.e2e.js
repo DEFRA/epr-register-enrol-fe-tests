@@ -20,6 +20,7 @@ import {
   recordCardPayment
 } from '../helpers/sandbox-mongo.js'
 import { readSeededYear } from '../helpers/seeded-year.js'
+import { STATUS_TAG_CLASSES } from '../helpers/status-tags.js'
 import { waitForPath } from '../helpers/wait-for-url.js'
 import {
   ORGANISATION_ID,
@@ -126,6 +127,9 @@ describe(`RA-875: return to pay for an in-year change ${DOCKER_ONLY_TAG}`, () =>
     await expect(
       ManageRegistrationAccreditationPage.changeRequestsStatus(key)
     ).toHaveText('Submitted')
+    await expect(
+      ManageRegistrationAccreditationPage.changeRequestsStatus(key)
+    ).toHaveElementClass(STATUS_TAG_CLASSES.Submitted)
     await expect(
       ManageRegistrationAccreditationPage.changeRequestsAction(key)
     ).toHaveText(expect.stringContaining('View and pay'))
