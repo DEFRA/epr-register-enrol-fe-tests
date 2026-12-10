@@ -1,6 +1,8 @@
 import { browser, expect } from '@wdio/globals'
 import AccreditationRequestsPage from 'page-objects/accreditation-requests.page'
 import AddOrsSiteNamePage from 'page-objects/add-ors-site-name.page'
+import ChangeRequestDetailPage from 'page-objects/change-request-detail.page'
+import ChangeRequestsPage from 'page-objects/change-requests.page'
 import ManageOverseasSitesPage from 'page-objects/manage-overseas-sites.page'
 import NewOrsCheckAnswersPage from 'page-objects/new-ors-check-answers.page'
 import SubmitApplicationPage from 'page-objects/submit-application.page'
@@ -40,6 +42,8 @@ import {
 //              work item for a registered ORS (selected false), with no
 //              accreditation application
 //   AC06       Submitted on the manage ORS page, with no Change link
+//   RA-683     View on the in-year change applications list shows the
+//              details the operator changed, not the ORS's own
 //
 // The run first deletes 50025's change requests (and their case management
 // work items), so check nobody is testing on 50025 by hand before running it.
@@ -126,5 +130,29 @@ describe('RA-683: update a registered ORS and submit it @monorepo', () => {
     expect(workItem.selected).toBe(false)
     expect(workItem.chargePence).toBe(0)
     expect(workItem.submissionReference).toMatch(SUBMISSION_REFERENCE)
+  })
+
+  it('View on the in-year change applications list shows the changed details', async function () {
+    requireStage(this, progress, 'submitted')
+    await browser.url(`${MANAGE_PATH}/change-requests`)
+    let itemId
+    for (const id of await ChangeRequestsPage.rowItemIds()) {
+      if (
+        (await ChangeRequestsPage.orsId(id).getText()).trim() === ORS.c.orsId
+      ) {
+        itemId = id
+        break
+      }
+    }
+    expect(itemId, `a row for ORS ${ORS.c.orsId}`).toBeDefined()
+
+    await ChangeRequestsPage.openItem(itemId)
+    await waitForPath(`/change-requests/${itemId}`)
+    await expect(ChangeRequestDetailPage.pageHeading).toHaveText(
+      expect.stringContaining(RENAMED)
+    )
+    await expect(ChangeRequestDetailPage.rowValue('site-name')).toHaveText(
+      RENAMED
+    )
   })
 })
