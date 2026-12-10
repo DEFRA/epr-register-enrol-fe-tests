@@ -279,7 +279,7 @@ describe(`RA-697: view in-year change requests ${DOCKER_ONLY_TAG}`, () => {
       ).toHaveText('Tonnage band upgrade')
       await expect(
         managePage.changeRequestsSummaryStatus('add-overseas-site')
-      ).toHaveText('In progress')
+      ).toHaveText('Draft')
       await expect(
         managePage.changeRequestsSummaryStatus('update-approved-ors')
       ).toHaveText('Queried')
@@ -609,7 +609,7 @@ describe(`RA-697: view in-year change requests ${DOCKER_ONLY_TAG}`, () => {
       await expect(detail.headerLocation).toHaveText(
         '8 Harbour Avenue, Port, Vietnam'
       )
-      await expect(detail.statusTag).toHaveText('In progress')
+      await expect(detail.statusTag).toHaveText('Draft')
       await expectRequestDetails(item, year, { submitted: false })
     })
 

@@ -15,9 +15,9 @@ import { MANAGE_PATH as NO_OVERSEAS_SITES_MANAGE_PATH } from '../fixtures/no-ove
  * ORS, Status and Actions - instead of the Accredited and Registered
  * tabs. Rows are ordered by ORS ID, tagged Approved (on the accreditation,
  * green) or Registered (grey), with a "Showing {start}-{end} of {total}" line
- * above them. Approved rows keep RA-682's Change, "Submitted", "Ready to submit"
+ * above them. Approved rows keep RA-682's Change, "Submitted", "Draft"
  * and View; registered rows keep RA-492's "Add to accreditation", "Submitted",
- * "Ready to submit" and "View this application". The Add buttons, Remove and a
+ * "Draft" and "View this application". The Add buttons, Remove and a
  * registered site's Change in the design are for later tickets, so must not
  * show. RA-676's Withdraw shows only on an approved ORS with no active item
  * (see monorepo/withdraw-accredited-ors.monorepo.js).
@@ -96,7 +96,7 @@ describe(`RA-814: one table of overseas reprocessing sites ${DOCKER_ONLY_TAG}`, 
         )
         await expect(page.orsStatusTag(siteId)).not.toBeExisting()
       }
-      await expect(page.siteStatusTag(ORS.dragon)).toHaveText('Ready to submit')
+      await expect(page.siteStatusTag(ORS.dragon)).toHaveText('Draft')
       await expect(page.siteStatusTag(ORS.dragon)).toHaveElementClass(
         'govuk-tag--blue'
       )
@@ -119,7 +119,7 @@ describe(`RA-814: one table of overseas reprocessing sites ${DOCKER_ONLY_TAG}`, 
       }
 
       // Dragon is in the accreditation's in-progress request.
-      await expect(page.siteStatusTag(ORS.dragon)).toHaveText('Ready to submit')
+      await expect(page.siteStatusTag(ORS.dragon)).toHaveText('Draft')
       // Its hidden text names the site for screen readers.
       await expect(page.viewRequestLink(ORS.dragon)).toHaveText(
         expect.stringContaining('View this application')

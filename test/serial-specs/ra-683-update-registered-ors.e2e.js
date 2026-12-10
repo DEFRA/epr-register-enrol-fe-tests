@@ -30,7 +30,7 @@ import {
 //   2       changing the name from the page goes to check your answers
 //   3 AC03  the change application lists it as "Update registered ORS", with
 //           charge "-" and nothing to pay
-//   4       the manage ORS page shows it Ready to submit, View on its check
+//   4       the manage ORS page shows it Draft, View on its check
 //           your answers, and no Change link (AC02)
 //   5       Remove takes it out and the Change link comes back
 //
@@ -116,12 +116,12 @@ describe(`RA-683: update a registered ORS's details ${DOCKER_ONLY_TAG}`, () => {
     await expect(AccreditationRequestsPage.chargeInset).not.toExist()
   })
 
-  it('AC02: the manage ORS page shows it Ready to submit, with View and no Change', async () => {
+  it('AC02: the manage ORS page shows it Draft, with View and no Change', async () => {
     await browser.url(OVERSEAS_SITES_PATH)
 
     await expect(
       ManageOverseasSitesPage.siteStatusCell(ORS.c.siteId)
-    ).toHaveText(expect.stringContaining('Ready to submit'))
+    ).toHaveText(expect.stringContaining('Draft'))
     await expect(
       ManageOverseasSitesPage.viewRequestLink(ORS.c.siteId)
     ).toExist()

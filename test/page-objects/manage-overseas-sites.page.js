@@ -98,7 +98,7 @@ class ManageOverseasSitesPage extends withInterimSiteDisclosure(Page) {
 
   // "-", shown only when the Status cell has no tag at all. A new ORS is
   // neither Approved nor Registered until granted, so its Status holds only
-  // its Ready to submit or Submitted tag.
+  // its Draft or Submitted tag.
   orsStatusEmpty(siteId) {
     return $(`[data-testid="ors-status-empty-${siteId}"]`)
   }
@@ -154,7 +154,7 @@ class ManageOverseasSitesPage extends withInterimSiteDisclosure(Page) {
     return $('[data-testid="pending-change-banner"]')
   }
 
-  // In the Status cell: "Ready to submit" while the ORS is in the in-progress
+  // In the Status cell: "Draft" while the ORS is in the in-progress
   // request, "Submitted" once that request is submitted.
   siteStatusTag(siteId) {
     return $(`[data-testid="site-status-tag-${siteId}"]`)
@@ -172,7 +172,7 @@ class ManageOverseasSitesPage extends withInterimSiteDisclosure(Page) {
     return $('[data-testid^="add-to-accreditation-"]')
   }
 
-  // "View this application": beside the "Ready to submit" tag on a site already
+  // "View this application": beside the "Draft" tag on a site already
   // in the in-progress request, to the change application (RA-659).
   viewRequestLink(siteId) {
     return $(`[data-testid="view-request-${siteId}"]`)
@@ -211,7 +211,7 @@ class ManageOverseasSitesPage extends withInterimSiteDisclosure(Page) {
     await this.clickAndWaitForNextPage(this.withdrawSiteLink(siteId))
   }
 
-  // A site already in the draft shows "Ready to submit" and View instead, which
+  // A site already in the draft shows "Draft" and View instead, which
   // goes to the change application, where its own View opens its details page.
   async changeSite(siteId) {
     const change = this.changeSiteLink(siteId)
