@@ -53,6 +53,7 @@ import {
 describe(`RA-875: return to pay for an in-year change ${DOCKER_ONLY_TAG}`, () => {
   const [CARD_SITE_ID, BANK_TRANSFER_SITE_ID] = registeredSiteIds(20, 2)
   const CHARGE = '£328.00'
+  const SUBMISSION_REFERENCE = /^SUB-\d{4}-\d{4,}$/
 
   let applicationId
   let changePath
@@ -84,7 +85,8 @@ describe(`RA-875: return to pay for an in-year change ${DOCKER_ONLY_TAG}`, () =>
 
   // Adds the site to the draft and submits it through the declaration, as an
   // operator would (the manage pages first, for the session the in-year
-  // change pages read). Returns the submitted request's id.
+  // change pages read). Returns the submitted request's id and the submission
+  // reference Case Management gave it (this stack's stub gives one too).
   async function submitSite(siteId) {
     expect(
       await addSiteToChangeRequest(ORGANISATION_ID, applicationId, siteId)
@@ -103,21 +105,39 @@ describe(`RA-875: return to pay for an in-year change ${DOCKER_ONLY_TAG}`, () =>
     await waitForPath('/pay')
     await expect(PayPage.submittedPanel).toBeDisplayed()
     await expect(PayPage.total).toHaveText(CHARGE)
-    return draft.requestId
+
+    const submitted = (
+      await getAccreditationChanges(ORGANISATION_ID, applicationId)
+    ).requests.find((r) => r.requestId === draft.requestId)
+    const reference = submitted?.submissionReference
+    if (!SUBMISSION_REFERENCE.test(reference ?? '')) {
+      throw new Error(
+        `Submitted request ${draft.requestId} has no submission reference ` +
+          `(got ${JSON.stringify(reference)}): the backend should get one ` +
+          'from Case Management, or its stub (CaseWorking__UseStub=true)'
+      )
+    }
+    return { requestId: draft.requestId, reference }
   }
 
   const submissionKey = (requestId) => `submission-${requestId}`
   const applicationHref = (requestId, from) =>
     `${MANAGE_PATH}/change-applications/${requestId}?from=${from}`
 
-  // The manage page's row for the unpaid submission: its type, charge, blue
-  // Submitted tag and "View and pay" to its application page.
-  async function expectUnpaidRow(requestId) {
+  // The manage page's row for the unpaid submission: its bold submission
+  // reference, type, charge, blue Submitted tag and "View and pay" to its
+  // application page.
+  async function expectUnpaidRow({ requestId, reference }) {
     const key = submissionKey(requestId)
     await ManageRegistrationAccreditationPage.open(MANAGE_PATH)
     expect(
       await ManageRegistrationAccreditationPage.changeRequestsRowKeys()
     ).toContain(key)
+    await expect(
+      ManageRegistrationAccreditationPage.changeRequestsApplication(key).$(
+        'strong'
+      )
+    ).toHaveText(reference)
     await expect(
       ManageRegistrationAccreditationPage.changeRequestsType(key)
     ).toHaveText('Overseas reprocessing sites')
@@ -193,10 +213,11 @@ describe(`RA-875: return to pay for an in-year change ${DOCKER_ONLY_TAG}`, () =>
   }
 
   it('returns to pay by card from "View and pay", and the paid submission leaves the manage page table', async () => {
-    const requestId = await submitSite(CARD_SITE_ID)
+    const submission = await submitSite(CARD_SITE_ID)
+    const { requestId, reference } = submission
     await PayPage.payLater()
 
-    await expectUnpaidRow(requestId)
+    await expectUnpaidRow(submission)
     await expect(
       ManageRegistrationAccreditationPage.changeRequestsAction('draft')
     ).not.toBeExisting()
@@ -220,7 +241,7 @@ describe(`RA-875: return to pay for an in-year change ${DOCKER_ONLY_TAG}`, () =>
 
     // RA-876: the ORS's row now offers "View change application", to the
     // In-year change applications list filtered to the submission's
-    // reference (unfiltered without case management, which gives none).
+    // reference.
     await ManageRegistrationAccreditationPage.openManageOverseasSites()
     await ManageOverseasSitesPage.goToSite(CARD_SITE_ID)
     await expect(ManageOverseasSitesPage.orsStatusTag(CARD_SITE_ID)).toHaveText(
@@ -232,51 +253,40 @@ describe(`RA-875: return to pay for an in-year change ${DOCKER_ONLY_TAG}`, () =>
     await expect(
       ManageOverseasSitesPage.viewRequestLink(CARD_SITE_ID)
     ).toHaveText(expect.stringContaining('View change application'))
-    const { requests } = await getAccreditationChanges(
-      ORGANISATION_ID,
-      applicationId
-    )
-    const reference = requests.find(
-      (r) => r.requestId === requestId
-    )?.submissionReference
-    const listPath = `${MANAGE_PATH}/change-requests`
     await expect(
       ManageOverseasSitesPage.viewRequestLink(CARD_SITE_ID)
     ).toHaveAttribute(
       'href',
-      reference
-        ? `${listPath}?reference=${encodeURIComponent(reference)}`
-        : listPath
+      `${MANAGE_PATH}/change-requests?reference=${encodeURIComponent(reference)}`
     )
     await ManageOverseasSitesPage.clickAndWaitForNextPage(
       ManageOverseasSitesPage.viewRequestLink(CARD_SITE_ID)
     )
     await waitForPath('/change-requests')
     await expect(ChangeRequestsPage.pageHeading).toBeDisplayed()
-    if (reference) {
-      expect(
-        await ChangeRequestsPage.selectedFilterText(
-          ChangeRequestsPage.referenceFilter
-        )
-      ).toBe(reference)
-    }
+    expect(
+      await ChangeRequestsPage.selectedFilterText(
+        ChangeRequestsPage.referenceFilter
+      )
+    ).toBe(reference)
   })
 
   it('keeps "View and pay" after choosing to pay by bank transfer, and still offers card', async () => {
-    const requestId = await submitSite(BANK_TRANSFER_SITE_ID)
+    const submission = await submitSite(BANK_TRANSFER_SITE_ID)
+    const { requestId } = submission
     await PayPage.payByBankTransfer(PAYMENT_OPTIONS.cardOrBankTransfer)
     await waitForPath('/bank-transfer')
     await expect(InYearBankTransferPage.bankAmount).toHaveText(CHARGE)
 
     // A bank transfer counts only once the regulator duly makes the
     // application, so the submission is still there to pay for.
-    await expectUnpaidRow(requestId)
+    await expectUnpaidRow(submission)
     await expectOrsViewAndPay(BANK_TRANSFER_SITE_ID, requestId)
 
     await returnToPayFromManagePage(requestId)
     await PayPage.payByBankTransfer(PAYMENT_OPTIONS.cardOrBankTransfer)
     await waitForPath('/bank-transfer')
     await expect(InYearBankTransferPage.bankAmount).toHaveText(CHARGE)
-    await expectUnpaidRow(requestId)
+    await expectUnpaidRow(submission)
   })
 })
