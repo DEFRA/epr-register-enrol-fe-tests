@@ -220,7 +220,7 @@ describe('RA-676: withdraw an accredited ORS from the accreditation @monorepo', 
     await page.cancel()
     await waitForPath('/overseas-sites')
     await expect(
-      ManageOverseasSitesPage.siteStatusTag(ORS.a.siteId)
+      ManageOverseasSitesPage.viewRequestLink(ORS.a.siteId)
     ).not.toExist()
     await expect(
       ManageOverseasSitesPage.withdrawSiteLink(ORS.a.siteId)
@@ -243,22 +243,20 @@ describe('RA-676: withdraw an accredited ORS from the accreditation @monorepo', 
     await expect(AccreditationRequestsPage.chargeInset).not.toExist()
 
     await browser.url(OVERSEAS_SITES_PATH)
-    await expect(
-      ManageOverseasSitesPage.siteStatusTag(ORS.a.siteId)
-    ).toHaveText('Draft')
+    // RA-876: "View change application", to the draft submission page.
     await expect(
       ManageOverseasSitesPage.viewRequestLink(ORS.a.siteId)
-    ).toBeDisplayed()
+    ).toHaveAttribute('href', expect.stringMatching(/\/change-application$/))
     await expect(
       ManageOverseasSitesPage.changeSiteLink(ORS.a.siteId)
     ).not.toExist()
     await expect(
       ManageOverseasSitesPage.withdrawSiteLink(ORS.a.siteId)
     ).not.toExist()
-    // RA-659: one tag per row, so Draft takes Approved's place.
-    await expect(
-      ManageOverseasSitesPage.orsStatusTag(ORS.a.siteId)
-    ).not.toExist()
+    // RA-876: it keeps its own status.
+    await expect(ManageOverseasSitesPage.orsStatusTag(ORS.a.siteId)).toHaveText(
+      'Approved'
+    )
     progress.a = true
   })
 
@@ -327,16 +325,21 @@ describe('RA-676: withdraw an accredited ORS from the accreditation @monorepo', 
     progress.submitted = true
   })
 
-  it('AC04: A shows only Submitted until the regulator decides; E can still be withdrawn', async function () {
+  it('AC04: A shows only View change application until the regulator decides; E can still be withdrawn', async function () {
     requireStage(this, progress, 'submitted')
     await browser.url(OVERSEAS_SITES_PATH)
+    // RA-876: A keeps its own status; the withdrawal is free, so paid, and
+    // its one action goes to the In-year change applications list filtered
+    // to its reference.
+    await expect(ManageOverseasSitesPage.orsStatusTag(ORS.a.siteId)).toHaveText(
+      'Approved'
+    )
     await expect(
-      ManageOverseasSitesPage.siteStatusTag(ORS.a.siteId)
-    ).toHaveText('Submitted')
-    // RA-659: one tag per row, so Submitted takes Approved's place.
-    await expect(
-      ManageOverseasSitesPage.orsStatusTag(ORS.a.siteId)
-    ).not.toExist()
+      ManageOverseasSitesPage.viewRequestLink(ORS.a.siteId)
+    ).toHaveAttribute(
+      'href',
+      expect.stringMatching(/\/change-requests\?reference=.+$/)
+    )
     await expect(
       ManageOverseasSitesPage.withdrawSiteLink(ORS.a.siteId)
     ).not.toExist()

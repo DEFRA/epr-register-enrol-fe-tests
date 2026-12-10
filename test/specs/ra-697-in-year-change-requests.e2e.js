@@ -1001,19 +1001,25 @@ describe(`RA-697: view in-year change requests ${DOCKER_ONLY_TAG}`, () => {
         await expect(sitesPage.siteAddress(site.siteId)).toHaveText(
           site.address
         )
+        // RA-876: its own status only. A registration is never charged, so
+        // a held ORS's submission is paid: "View change application" to the
+        // In-year change applications list.
+        await expect(sitesPage.orsStatusTag(site.siteId)).toHaveText(
+          'Registered'
+        )
+        await expect(sitesPage.payRequestLink(site.siteId)).not.toBeExisting()
         if (heldOrsIds.has(site.orsId)) {
-          await expect(sitesPage.siteStatusTag(site.siteId)).toHaveText(
-            'Submitted'
+          await expect(sitesPage.viewRequestLink(site.siteId)).toHaveAttribute(
+            'href',
+            expect.stringMatching(/\/change-requests(\?reference=.+)?$/)
           )
-          await expect(sitesPage.orsStatusTag(site.siteId)).not.toBeExisting()
         } else {
-          await expect(sitesPage.orsStatusTag(site.siteId)).toHaveText(
-            'Registered'
-          )
-          await expect(sitesPage.siteStatusTag(site.siteId)).not.toBeExisting()
+          await expect(
+            sitesPage.viewRequestLink(site.siteId)
+          ).not.toBeExisting()
         }
-        await expect(sitesPage.viewRequestLink(site.siteId)).not.toBeExisting()
       }
+      await expect(sitesPage.anyChangeStatusTag).not.toBeExisting()
       await expect(sitesPage.anyAddToAccreditationButton).not.toBeExisting()
       await expect(sitesPage.requestsBanner).not.toBeExisting()
 

@@ -40,8 +40,9 @@ import {
 //   2       check your answers, changing the contact email from it
 //   3       the change application lists it as "New registered ORS", charge
 //           "-", and nothing to pay
-//   4       save and come back: the manage ORS page lists it Draft, and
-//           its View opens the change application, whose row opens its answers
+//   4       save and come back: the manage ORS page lists it "-", and its
+//           View change application opens the change application, whose row
+//           opens its answers
 //   5       add registered C: C is charged, the new ORS still "-"
 //   6       remove the new ORS: C stays
 //   7 AC03  a new ORS left after its name step cannot be submitted
@@ -205,7 +206,7 @@ describe(`RA-659: add a new registered ORS to the change application ${DOCKER_ON
     progress.listed = true
   })
 
-  it('save and come back: the manage ORS page lists it Draft', async function () {
+  it('save and come back: the manage ORS page lists it, with View change application', async function () {
     requireStage(this, progress, 'listed')
     await browser.url(OVERSEAS_SITES_PATH)
     const rowId = ManageOverseasSitesPage.newSiteRowId(itemId)
@@ -213,17 +214,15 @@ describe(`RA-659: add a new registered ORS to the change application ${DOCKER_ON
     await expect(ManageOverseasSitesPage.siteName(rowId)).toHaveText(
       NEW_ORS.siteName
     )
-    // RA-659: no ORS status until granted, so Status holds only its tag.
-    await expect(
-      ManageOverseasSitesPage.orsStatusEmpty(rowId)
-    ).not.toBeExisting()
-    await expect(ManageOverseasSitesPage.siteStatusCell(rowId)).toHaveText(
-      'Draft'
+    // RA-876: no ORS status until granted, so Status is "-".
+    await expect(ManageOverseasSitesPage.orsStatusEmpty(rowId)).toHaveText('-')
+    await expect(ManageOverseasSitesPage.viewRequestLink(rowId)).toHaveText(
+      expect.stringContaining('View change application')
     )
     await ManageOverseasSitesPage.clickAndWaitForNextPage(
       ManageOverseasSitesPage.viewRequestLink(rowId)
     )
-    // RA-659: View goes to the change application, as the banner does; its
+    // RA-659: it goes to the change application, as the banner does; its
     // row opens the new ORS's answers.
     await waitForPath('/change-application')
     await AccreditationRequestsPage.clickAndWaitForNextPage(

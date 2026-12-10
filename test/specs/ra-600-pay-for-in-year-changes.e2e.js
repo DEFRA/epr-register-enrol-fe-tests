@@ -28,8 +28,8 @@ import {
 } from '../fixtures/payment-journeys-org.js'
 
 // RA-600: after the declaration a charged in-year change asks how to pay;
-// the operator can pay later and come back to pay through the Submitted rows'
-// link on the manage ORS page (RA-659); over the
+// the operator can pay later and come back to pay through the rows' "View and
+// pay" link on the manage ORS page (RA-659, RA-876); over the
 // card limit only bank transfer is offered; and a free change has no payment
 // step. Card payment itself goes to GOV.UK Pay, which this stack has no key
 // for, so it is left to the backend's and frontend's own tests and to manual
@@ -97,7 +97,7 @@ describe(`RA-600: pay for an in-year change ${DOCKER_ONLY_TAG}`, () => {
     await SubmitApplicationPage.submitApplication()
   }
 
-  it('asks how to pay, and an application paid later is returned to from its rows on the manage ORS page (RA-718, RA-659)', async () => {
+  it('asks how to pay, and an application paid later is returned to from its rows on the manage ORS page (RA-718, RA-659, RA-876)', async () => {
     const siteIds = registeredSiteIds(2, 2)
     await addSites(siteIds)
     const requestId = await currentRequestId()
@@ -116,29 +116,43 @@ describe(`RA-600: pay for an in-year change ${DOCKER_ONLY_TAG}`, () => {
     await expect(PayPage.total).toHaveText('£656.00')
     await PayPage.expectPaymentOptions(PAYMENT_OPTIONS.cardOrBankTransfer)
 
-    // Pay later: nothing is paid, so each of the application's Submitted rows
-    // links to it to pay (RA-659).
+    // Pay later: nothing is paid, so each of the application's rows offers
+    // "View and pay" (RA-659), keeping its own Registered status (RA-876).
     await PayPage.payLater()
     await ManageRegistrationAccreditationPage.open(MANAGE_PATH)
     await ManageRegistrationAccreditationPage.openManageOverseasSites()
     for (const siteId of siteIds) {
-      await expect(ManageOverseasSitesPage.siteStatusTag(siteId)).toHaveText(
-        'Submitted'
+      await expect(ManageOverseasSitesPage.orsStatusTag(siteId)).toHaveText(
+        'Registered'
       )
       await expect(ManageOverseasSitesPage.payRequestLink(siteId)).toHaveText(
-        expect.stringContaining('Pay for this application')
+        expect.stringContaining('View and pay')
       )
       await expect(
         ManageOverseasSitesPage.payRequestLink(siteId)
       ).toHaveAttribute(
         'href',
-        expect.stringContaining(`/change-applications/${requestId}`)
+        expect.stringContaining(
+          `/change-applications/${requestId}?from=overseas-sites`
+        )
       )
+      await expect(
+        ManageOverseasSitesPage.viewRequestLink(siteId)
+      ).not.toBeExisting()
     }
     await ManageOverseasSitesPage.clickAndWaitForNextPage(
       ManageOverseasSitesPage.payRequestLink(siteIds[0])
     )
     await waitForPath(`/change-applications/${requestId}`)
+    // RA-876 (Q29): Cancel and Back return to the manage ORS page.
+    await expect(InYearChangeApplicationPage.backLink).toHaveAttribute(
+      'href',
+      `${MANAGE_PATH}/overseas-sites`
+    )
+    await expect(InYearChangeApplicationPage.cancelLink).toHaveAttribute(
+      'href',
+      `${MANAGE_PATH}/overseas-sites`
+    )
     await expect(InYearChangeApplicationPage.pageHeading).toHaveText(
       'In-year change application'
     )
@@ -148,11 +162,12 @@ describe(`RA-600: pay for an in-year change ${DOCKER_ONLY_TAG}`, () => {
     )
 
     // RA-875: Cancel and Back return to where it was opened from, the
-    // manage page when it isn't said (as from this ORS link).
+    // manage page when it isn't said.
     const applicationPath = `${MANAGE_PATH}/change-applications/${requestId}`
     for (const [from, exit] of [
       ['', MANAGE_PATH],
       ['?from=change-requests', `${MANAGE_PATH}/change-requests`],
+      ['?from=overseas-sites', `${MANAGE_PATH}/overseas-sites`],
       ['?from=https%3A%2F%2Fexample.com', MANAGE_PATH]
     ]) {
       await InYearChangeApplicationPage.open(`${applicationPath}${from}`)
@@ -225,5 +240,26 @@ describe(`RA-600: pay for an in-year change ${DOCKER_ONLY_TAG}`, () => {
     const submitted = requests.find((r) => r.requestId === requestId)
     expect(submitted?.status).toBe('Submitted')
     expect(submitted.charge.totalPence).toBe(0)
+
+    // RA-876: nothing to pay, so the manage ORS page's row offers "View
+    // change application", to the In-year change applications list filtered
+    // to its reference (unfiltered without case management, which gives it
+    // none), not "View and pay".
+    await ManageRegistrationAccreditationPage.open(MANAGE_PATH)
+    await ManageRegistrationAccreditationPage.openManageOverseasSites()
+    await expect(
+      ManageOverseasSitesPage.payRequestLink(ACCREDITED_SITE_ID)
+    ).not.toBeExisting()
+    await expect(
+      ManageOverseasSitesPage.viewRequestLink(ACCREDITED_SITE_ID)
+    ).toHaveText(expect.stringContaining('View change application'))
+    await expect(
+      ManageOverseasSitesPage.viewRequestLink(ACCREDITED_SITE_ID)
+    ).toHaveAttribute(
+      'href',
+      expect.stringMatching(
+        new RegExp(`${MANAGE_PATH}/change-requests(\\?reference=.+)?$`)
+      )
+    )
   })
 })

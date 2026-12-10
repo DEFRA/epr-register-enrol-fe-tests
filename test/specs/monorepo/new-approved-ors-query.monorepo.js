@@ -192,17 +192,24 @@ describe('RA-667: querying a New approved ORS @monorepo', () => {
       await waitForPath('/bank-transfer')
     })
 
-    await reportStep('Operator: the ORS list shows it Submitted', async () => {
-      // RA-667 AC10: not registered or approved until granted, so the row
-      // holds only its request's Submitted tag.
-      await browser.url(OVERSEAS_SITES_PATH)
-      await expect(
-        ManageOverseasSitesPage.siteStatusTag(`new-${progress.itemId}`)
-      ).toHaveText(expect.stringContaining('Submitted'))
-      await expect(
-        ManageOverseasSitesPage.orsStatusTag(`new-${progress.itemId}`)
-      ).not.toExist()
-    })
+    await reportStep(
+      'Operator: the ORS list shows it, still to pay for',
+      async () => {
+        // RA-667 AC10: not registered or approved until granted, so its Status
+        // is "-" (RA-876). A bank transfer choice records no payment, so it
+        // offers "View and pay".
+        await browser.url(OVERSEAS_SITES_PATH)
+        await expect(
+          ManageOverseasSitesPage.orsStatusEmpty(`new-${progress.itemId}`)
+        ).toHaveText('-')
+        await expect(
+          ManageOverseasSitesPage.payRequestLink(`new-${progress.itemId}`)
+        ).toExist()
+        await expect(
+          ManageOverseasSitesPage.orsStatusTag(`new-${progress.itemId}`)
+        ).not.toExist()
+      }
+    )
 
     const workItem = await newApprovedWorkItem()
     reportDetails('Work item', workItem)

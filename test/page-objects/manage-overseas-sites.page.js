@@ -21,9 +21,13 @@ import AccreditationRequestsPage from 'page-objects/accreditation-requests.page'
 // site.
 //
 // RA-492 adds the in-year change request to it: an "Add to accreditation"
-// button on each registered site not yet in a request, a status tag (and, for
-// the in-progress request, a "View this application" link) on each site that
-// is, and banners for the in-progress and submitted requests.
+// button on each registered site not yet in a request, and banners for the
+// in-progress and submitted requests. RA-876: each row shows only its ORS's
+// own status, and a site a change holds has one action, by where the change
+// stands: "View change application" (viewRequestLink) to the draft
+// submission page for the draft, "View and pay" (payRequestLink) for a
+// submission still to pay for, or "View change application" to the In-year
+// change applications list filtered to its reference.
 class ManageOverseasSitesPage extends withInterimSiteDisclosure(Page) {
   get backLink() {
     return $('[data-testid="back-link"]')
@@ -90,21 +94,18 @@ class ManageOverseasSitesPage extends withInterimSiteDisclosure(Page) {
     return $(`[data-testid="site-address-${siteId}"]`)
   }
 
-  // "Approved" (green) or "Registered" (grey). RA-659: shown only when the
-  // ORS has no change tag (siteStatusTag).
+  // "Approved" (green) or "Registered" (grey), whatever change holds the ORS
+  // (RA-876).
   orsStatusTag(siteId) {
     return $(`[data-testid="ors-status-tag-${siteId}"]`)
   }
 
-  // "-", shown only when the Status cell has no tag at all. A new ORS is
-  // neither Approved nor Registered until granted, so its Status holds only
-  // its Draft or Submitted tag.
+  // "-": a new ORS is neither Approved nor Registered until granted.
   orsStatusEmpty(siteId) {
     return $(`[data-testid="ors-status-empty-${siteId}"]`)
   }
 
-  // RA-659: one tag, its change's (siteStatusTag) or else the ORS's own
-  // (orsStatusTag), or "-" (orsStatusEmpty).
+  // The ORS's own tag (orsStatusTag), or "-" (orsStatusEmpty).
   siteStatusCell(siteId) {
     return $(`[data-testid="site-status-${siteId}"]`)
   }
@@ -141,6 +142,8 @@ class ManageOverseasSitesPage extends withInterimSiteDisclosure(Page) {
   }
 
   // RA-492 (f12): shown while the in-progress request has sites in it.
+  // RA-876 (Figma): "In-year change application", "There’s currently a
+  // change application ready to submit." and "View change application".
   get requestsBanner() {
     return $('[data-testid="requests-banner"]')
   }
@@ -149,15 +152,16 @@ class ManageOverseasSitesPage extends withInterimSiteDisclosure(Page) {
     return $('[data-testid="view-requests-link"]')
   }
 
-  // RA-492 AC09: shown once a request is Submitted and awaiting the regulator.
+  // RA-492 AC09: shown once a request is Submitted and awaiting the
+  // regulator, unless the requests banner shows.
   get pendingChangeBanner() {
     return $('[data-testid="pending-change-banner"]')
   }
 
-  // In the Status cell: "Draft" while the ORS is in the in-progress
-  // request, "Submitted" once that request is submitted.
-  siteStatusTag(siteId) {
-    return $(`[data-testid="site-status-tag-${siteId}"]`)
+  // RA-876 removed the change's own tag (Draft or Submitted) from the Status
+  // cell, so any such tag would mean it is back.
+  get anyChangeStatusTag() {
+    return $('[data-testid^="site-status-tag-"]')
   }
 
   // A link-styled button in a POST form: it adds the registered site to the
@@ -172,15 +176,16 @@ class ManageOverseasSitesPage extends withInterimSiteDisclosure(Page) {
     return $('[data-testid^="add-to-accreditation-"]')
   }
 
-  // "View this application": beside the "Draft" tag on a site already
-  // in the in-progress request, to the change application (RA-659).
+  // RA-876: "View change application", on a site in the draft (to the draft
+  // submission page) or in a paid submission (to the In-year change
+  // applications list filtered to its reference).
   viewRequestLink(siteId) {
     return $(`[data-testid="view-request-${siteId}"]`)
   }
 
-  // RA-659: "Pay for this application": beside the "Submitted" tag on a site
-  // whose submitted application still owes its charge, to RA-600's
-  // application page.
+  // RA-876: "View and pay", on a site whose submitted application still owes
+  // its charge, to RA-600's application page, whose Cancel and Back return
+  // here.
   payRequestLink(siteId) {
     return $(`[data-testid="pay-request-${siteId}"]`)
   }
@@ -211,8 +216,9 @@ class ManageOverseasSitesPage extends withInterimSiteDisclosure(Page) {
     await this.clickAndWaitForNextPage(this.withdrawSiteLink(siteId))
   }
 
-  // A site already in the draft shows "Draft" and View instead, which
-  // goes to the change application, where its own View opens its details page.
+  // A site already in the draft shows "View change application" instead,
+  // which goes to the change application, where its own View opens its
+  // details page.
   async changeSite(siteId) {
     const change = this.changeSiteLink(siteId)
     const view = $(`[data-testid="view-request-${siteId}"]`)

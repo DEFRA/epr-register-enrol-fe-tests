@@ -116,12 +116,14 @@ describe(`RA-683: update a registered ORS's details ${DOCKER_ONLY_TAG}`, () => {
     await expect(AccreditationRequestsPage.chargeInset).not.toExist()
   })
 
-  it('AC02: the manage ORS page shows it Draft, with View and no Change', async () => {
+  // RA-876: its own status only, and "View change application" to the draft
+  // submission page, as for every kind of change.
+  it('AC02: the manage ORS page shows it Registered, with View change application and no Change', async () => {
     await browser.url(OVERSEAS_SITES_PATH)
 
     await expect(
       ManageOverseasSitesPage.siteStatusCell(ORS.c.siteId)
-    ).toHaveText(expect.stringContaining('Draft'))
+    ).toHaveText('Registered')
     await expect(
       ManageOverseasSitesPage.viewRequestLink(ORS.c.siteId)
     ).toExist()
@@ -132,8 +134,6 @@ describe(`RA-683: update a registered ORS's details ${DOCKER_ONLY_TAG}`, () => {
     await ManageOverseasSitesPage.clickAndWaitForNextPage(
       ManageOverseasSitesPage.viewRequestLink(ORS.c.siteId)
     )
-    await waitForPath(
-      `/update-registered-ors/${ORS.c.orsId}/check-your-answers`
-    )
+    await waitForPath('/change-application')
   })
 })

@@ -15,9 +15,12 @@ import { MANAGE_PATH as NO_OVERSEAS_SITES_MANAGE_PATH } from '../fixtures/no-ove
  * ORS, Status and Actions - instead of the Accredited and Registered
  * tabs. Rows are ordered by ORS ID, tagged Approved (on the accreditation,
  * green) or Registered (grey), with a "Showing {start}-{end} of {total}" line
- * above them. Approved rows keep RA-682's Change, "Submitted", "Draft"
- * and View; registered rows keep RA-492's "Add to accreditation", "Submitted",
- * "Draft" and "View this application". The Add buttons, Remove and a
+ * above them. Approved rows keep RA-682's Change and registered rows RA-492's
+ * "Add to accreditation". RA-876: each row shows only its ORS's own status,
+ * and a row a change holds has one action instead: "View change application"
+ * to the draft submission page for the draft, "View and pay" for a
+ * submission still to pay for, or "View change application" to the In-year
+ * change applications list filtered to its reference. The Add buttons, Remove and a
  * registered site's Change in the design are for later tickets, so must not
  * show. RA-676's Withdraw shows only on an approved ORS with no active item
  * (see monorepo/withdraw-accredited-ors.monorepo.js).
@@ -85,44 +88,57 @@ describe(`RA-814: one table of overseas reprocessing sites ${DOCKER_ONLY_TAG}`, 
       expect(await page.rowOrsIds()).toEqual(['001', '002', '003', '004'])
     })
 
-    // RA-659: one tag per row. Every site here is in a change, so its change
-    // tag takes the place of Approved or Registered.
-    it('tags each site with its change, in place of Approved or Registered', async () => {
+    // RA-876: every site here is in a change, but shows only its own status.
+    it('tags each site with its own status only, though each is in a change', async () => {
       const page = ManageOverseasSitesPage
       for (const siteId of APPROVED) {
-        await expect(page.siteStatusTag(siteId)).toHaveText('Submitted')
-        await expect(page.siteStatusTag(siteId)).toHaveElementClass(
-          'govuk-tag--yellow'
+        await expect(page.orsStatusTag(siteId)).toHaveText('Approved')
+        await expect(page.orsStatusTag(siteId)).toHaveElementClass(
+          'govuk-tag--green'
         )
-        await expect(page.orsStatusTag(siteId)).not.toBeExisting()
+        await expect(page.siteStatusCell(siteId)).toHaveText('Approved')
       }
-      await expect(page.siteStatusTag(ORS.dragon)).toHaveText('Draft')
-      await expect(page.siteStatusTag(ORS.dragon)).toHaveElementClass(
-        'govuk-tag--blue'
+      await expect(page.orsStatusTag(ORS.dragon)).toHaveText('Registered')
+      await expect(page.orsStatusTag(ORS.dragon)).toHaveElementClass(
+        'govuk-tag--grey'
       )
-      await expect(page.orsStatusTag(ORS.dragon)).not.toBeExisting()
+      await expect(page.anyChangeStatusTag).not.toBeExisting()
     })
 
     it('offers each row its own actions, and none the page does not support yet', async () => {
       const page = ManageOverseasSitesPage
-      // Approved rows: each is in a submitted ORS update, so RA-682 shows
-      // "Submitted" and no Change or Withdraw (RA-676: only an ORS with no
-      // active item offers it). RA-659: the tag alone fills the Status
-      // column, leaving Actions empty.
+      // Approved rows: each is in a submitted ORS update, so no Change or
+      // Withdraw (RA-676: only an ORS with no active item offers it). The
+      // seed's submissions are all paid, so RA-876's one action is "View
+      // change application", to the In-year change applications list
+      // filtered to the submission's reference. Without case management (this
+      // repo's sandbox) a submission may have no reference, and then the list
+      // is unfiltered.
       for (const siteId of APPROVED) {
-        await expect(page.siteStatusTag(siteId)).toHaveText('Submitted')
-        await expect(page.siteStatusCell(siteId)).toHaveText('Submitted')
-        await expect(page.siteActionsCell(siteId)).toHaveText('')
+        await expect(page.viewRequestLink(siteId)).toHaveText(
+          expect.stringContaining('View change application')
+        )
+        await expect(page.viewRequestLink(siteId)).toHaveAttribute(
+          'href',
+          expect.stringMatching(
+            new RegExp(`${MANAGE_PATH}/change-requests(\\?reference=.+)?$`)
+          )
+        )
+        await expect(page.payRequestLink(siteId)).not.toBeExisting()
         await expect(page.changeSiteLink(siteId)).not.toBeExisting()
         await expect(page.withdrawSiteLink(siteId)).not.toBeExisting()
         await expect(page.addToAccreditationButton(siteId)).not.toBeExisting()
       }
 
-      // Dragon is in the accreditation's in-progress request.
-      await expect(page.siteStatusTag(ORS.dragon)).toHaveText('Draft')
-      // Its hidden text names the site for screen readers.
+      // Dragon is in the accreditation's in-progress request: "View change
+      // application" to the draft submission page. Its hidden text names the
+      // site for screen readers.
       await expect(page.viewRequestLink(ORS.dragon)).toHaveText(
-        expect.stringContaining('View this application')
+        expect.stringContaining('View change application')
+      )
+      await expect(page.viewRequestLink(ORS.dragon)).toHaveAttribute(
+        'href',
+        urlEndingWith(`${MANAGE_PATH}/change-application`)
       )
       await expect(page.addToAccreditationButton(ORS.dragon)).not.toBeExisting()
       // A registered site's Change is RA-683's.
@@ -131,15 +147,27 @@ describe(`RA-814: one table of overseas reprocessing sites ${DOCKER_ONLY_TAG}`, 
       // Remove is for a later ticket. RA-659: Add a new overseas reprocessing
       // site shows.
       for (const text of await page.controlTexts()) {
-        expect(text).not.toMatch(/^(Withdraw|Remove)\b/)
+        expect(text).not.toMatch(
+          /^(Withdraw|Remove|Pay for this application|View this application)\b/
+        )
       }
     })
 
     // User, 2026-11-27: with sites pending and a request ready to submit, the
     // requests banner shows instead of the pending banner, not beside it.
+    // RA-876: the banner's copy is Figma's.
     it('shows the requests banner, not the pending banner as well', async () => {
       const page = ManageOverseasSitesPage
       await expect(page.requestsBanner).toBeDisplayed()
+      await expect(page.requestsBanner).toHaveText(
+        expect.stringContaining('In-year change application')
+      )
+      await expect(page.requestsBanner).toHaveText(
+        expect.stringContaining(
+          'There’s currently a change application ready to submit.'
+        )
+      )
+      await expect(page.viewRequestsLink).toHaveText('View change application')
       await expect(page.pendingChangeBanner).not.toBeExisting()
     })
   })
