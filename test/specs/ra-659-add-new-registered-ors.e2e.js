@@ -46,6 +46,8 @@ import {
 //   5       add registered C: C is charged, the new ORS still "-"
 //   6       remove the new ORS: C stays
 //   7 AC03  a new ORS left after its name step cannot be submitted
+//   8       RA-875: remove C from the change application: it comes back
+//           there, leaving the incomplete new ORS
 //
 // Submitting it, and the case management work item that raises, need the
 // real case management services: test/specs/monorepo/add-new-registered-ors.monorepo.js.
@@ -72,6 +74,7 @@ describe(`RA-659: add a new registered ORS to the change application ${DOCKER_ON
 
   const progress = {}
   let itemId
+  let incompleteItemId
 
   before(async () => {
     reportDetails(
@@ -278,7 +281,7 @@ describe(`RA-659: add a new registered ORS to the change application ${DOCKER_ON
     await AddOrsSiteNamePage.enterSiteName('Braga Plastics Lda')
     await AddOrsSiteNamePage.continue()
     await waitForPath('/location')
-    const incompleteItemId = NEW_SITE_ITEM_PATH.exec(await browser.getUrl())[1]
+    incompleteItemId = NEW_SITE_ITEM_PATH.exec(await browser.getUrl())[1]
     await AddOrsSiteLocationPage.clickAndWaitForNextPage(
       AddOrsSiteLocationPage.cancelLink
     )
@@ -299,6 +302,33 @@ describe(`RA-659: add a new registered ORS to the change application ${DOCKER_ON
     // C is complete, so only the new ORS is named.
     await expect(
       AccreditationRequestsPage.errorRequest(ORS.c.orsId)
+    ).not.toExist()
+    progress.incomplete = true
+  })
+
+  // RA-875: adding a registered ORS to the accreditation has the same red
+  // Remove as the other items, and comes back to the change application, not
+  // to Manage overseas reprocessing sites.
+  it('removes C, returning to the change application', async function () {
+    requireStage(this, progress, 'incomplete')
+    await browser.url(`${MANAGE_PATH}/change-application`)
+    await expect(
+      AccreditationRequestsPage.requestRemoveButton(ORS.c.orsId)
+    ).toHaveText(expect.stringContaining('Remove'))
+
+    await AccreditationRequestsPage.removeRequest(ORS.c.orsId)
+
+    expect(new URL(await browser.getUrl()).pathname).toBe(
+      `${MANAGE_PATH}/change-application`
+    )
+    await expect(AccreditationRequestsPage.requestRows).toBeElementsArrayOfSize(
+      1
+    )
+    await expect(
+      AccreditationRequestsPage.requestRow(incompleteItemId)
+    ).toExist()
+    await expect(
+      AccreditationRequestsPage.requestRow(ORS.c.orsId)
     ).not.toExist()
   })
 })
