@@ -1,5 +1,6 @@
 import { browser, expect } from '@wdio/globals'
 import AccreditationRequestsPage from 'page-objects/accreditation-requests.page'
+import AddOrsSiteContactPage from 'page-objects/add-ors-site-contact.page'
 import AddOrsSiteNamePage from 'page-objects/add-ors-site-name.page'
 import ChangeRequestDetailPage from 'page-objects/change-request-detail.page'
 import ChangeRequestsPage from 'page-objects/change-requests.page'
@@ -13,6 +14,7 @@ import {
   discardOverseasSitesSnapshot,
   orsWorkItemsFor,
   resetOverseasSites,
+  setOverseasSiteContact,
   skipUnlessMonorepoRun
 } from '../../helpers/monorepo.js'
 import { signInAsOperator } from '../../helpers/monorepo-journey.js'
@@ -43,12 +45,19 @@ import {
 //              accreditation application
 //   AC06       Submitted on the manage ORS page, with no Change link
 //   RA-683     View on the in-year change applications list shows the
-//              details the operator changed, not the ORS's own
+//              details the operator changed, not the ORS's own: the ORS
+//              starts with no contact name, email or phone, and the
+//              operator fills in all three
 //
 // The run first deletes 50025's change requests (and their case management
 // work items), so check nobody is testing on 50025 by hand before running it.
 
 const RENAMED = 'Ghent Recycling Renamed NV'
+const CONTACT = {
+  name: 'Reproduction Contact',
+  email: 'reproduction.contact@example.com',
+  phone: '+32 9 555 0100'
+}
 const UPDATE_OVERSEAS_SITE_TYPE_ID = 'update-overseas-site'
 const SUBMISSION_REFERENCE = /^SUB-\d{4}-\d{4,}$/
 
@@ -68,6 +77,14 @@ describe('RA-683: update a registered ORS and submit it @monorepo', () => {
       siteIds: [ORS.c.siteId]
     })
     await discardOverseasSitesSnapshot(ORGANISATION_ID)
+    // QA's reproduction: the contact details go from blank to a value.
+    await setOverseasSiteContact({
+      organisationId: ORGANISATION_ID,
+      siteId: ORS.c.siteId,
+      contactName: null,
+      contactEmail: null,
+      contactPhone: null
+    })
     reportDetails(`Cleared organisation ${ORGANISATION_ID}`, {
       ...cleared,
       ...reset,
@@ -90,6 +107,15 @@ describe('RA-683: update a registered ORS and submit it @monorepo', () => {
     await UpdateRegisteredOrsDetailsPage.change('site-name')
     await AddOrsSiteNamePage.enterSiteName(RENAMED)
     await AddOrsSiteNamePage.continue()
+    await waitForPath('/check-your-answers')
+    await NewOrsCheckAnswersPage.change('contact-name')
+    await waitForPath('/site-contact-details')
+    await AddOrsSiteContactPage.enterContactDetails({
+      name: CONTACT.name,
+      email: CONTACT.email,
+      phone: CONTACT.phone
+    })
+    await AddOrsSiteContactPage.continue()
     await waitForPath('/check-your-answers')
     await NewOrsCheckAnswersPage.continue()
     await waitForPath('/change-application')
@@ -153,6 +179,15 @@ describe('RA-683: update a registered ORS and submit it @monorepo', () => {
     )
     await expect(ChangeRequestDetailPage.rowValue('site-name')).toHaveText(
       RENAMED
+    )
+    await expect(ChangeRequestDetailPage.rowValue('contact-name')).toHaveText(
+      CONTACT.name
+    )
+    await expect(ChangeRequestDetailPage.rowValue('contact-phone')).toHaveText(
+      CONTACT.phone
+    )
+    await expect(ChangeRequestDetailPage.rowValue('contact-email')).toHaveText(
+      CONTACT.email
     )
   })
 })
