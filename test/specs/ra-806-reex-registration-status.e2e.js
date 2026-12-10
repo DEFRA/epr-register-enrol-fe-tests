@@ -21,8 +21,9 @@ import { skipDockerOnlyOnDeployedEnvironment } from '../helpers/docker-only.js'
 // stack as in test and prod), from the status the stub ReEx gives.
 // Unit tests cover the mapping. This spec proves the status reaches the
 // pages: an approved ReEx registration opens the manage pages and their
-// change requests; a created one gets the service-problem page that the
-// frontend shows for a registration that isn't Approved.
+// change requests; a created one gets the 404 page that the frontend shows
+// for a registration that isn't Approved (RA-885: Re/Ex only links to the
+// manage pages for an Approved registration, so this is not a fault).
 //
 // Each org is used once, by its own test, so they don't race other specs.
 describe('RA-806: a registration takes its status from ReEx when its application is seeded @docker-only', () => {
@@ -71,17 +72,15 @@ describe('RA-806: a registration takes its status from ReEx when its application
     )
   })
 
-  it('a created ReEx registration gets the service-problem page, not the manage pages', async () => {
+  it('a created ReEx registration gets the 404 page, not the manage pages', async () => {
     const org = CREATED_REGISTRATION_ORG
 
     await OperatorAccreditationPage.openLanding(org.accreditationPath)
 
     for (const path of [org.managePath, `${org.managePath}/change-requests`]) {
       await ManageRegistrationAccreditationPage.open(path)
-      await expect(ErrorPage.serviceProblemHeading).toHaveText(
-        'Sorry, there is a problem with the service'
-      )
-      await expect(ErrorPage.tryAgainLink).toHaveAttribute('href', path)
+      await expect(ErrorPage.statusCode).toHaveText('404')
+      await expect(ErrorPage.message).toHaveText('Page not found')
       await expect(
         ManageRegistrationAccreditationPage.registrationStatusTag
       ).not.toBeExisting()
