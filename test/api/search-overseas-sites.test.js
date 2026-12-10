@@ -405,7 +405,7 @@ describe(
     // compared strictly; and a sample of OTHERS_SAMPLE of other teams', whose
     // data can change mid-run.
     it(
-      'serves items as getting the accreditation does: statusTimeline, overseasSites and every summary field',
+      'serves items as getting the accreditation does: statusHistory, statusTimeline, overseasSites and every summary field',
       { timeout: 5 * 60 * 1000 },
       async () => {
         const owned = organisationSearch.items
@@ -468,6 +468,7 @@ describe(
     })
 
     it("keeps the fields search returned before, and adds only statusHistory, statusTimeline and an exporter's overseasSites", () => {
+      assert.ok(yearSearch.items.length > 0, 'search returned no items')
       for (const item of yearSearch.items) {
         const what = describeItem(item)
         for (const field of [

@@ -137,6 +137,11 @@ describe(
         const detail = await getAccreditationApi(context.reprocessor.path)
         assert.equal(detail.status, 200)
         assert.deepStrictEqual(
+          reprocessor.statusHistory,
+          detail.body.statusHistory,
+          "the search item's statusHistory is the accreditation's"
+        )
+        assert.deepStrictEqual(
           reprocessor.statusTimeline,
           detail.body.statusTimeline,
           "the search item's statusTimeline is the accreditation's"
@@ -169,6 +174,11 @@ describe(
           exporter.overseasSites,
           detail.body.overseasSites,
           "the search item's overseas sites are the accreditation's"
+        )
+        assert.deepStrictEqual(
+          exporter.statusHistory,
+          detail.body.statusHistory,
+          "the search item's statusHistory is the accreditation's"
         )
         assert.deepStrictEqual(
           exporter.statusTimeline,
