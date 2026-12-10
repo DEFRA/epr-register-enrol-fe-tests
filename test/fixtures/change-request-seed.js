@@ -66,3 +66,8 @@ export const requestIdOf = (item, year) =>
     .split('-')
     .map((part, index) => (index === 2 ? '0000' : part))
     .join('-')
+
+// RA-875: the submission reference of the request holding a seeded item: the
+// item's reference without its item number, e.g. CR26050018A008.
+export const submissionReferenceOf = (item, year) =>
+  item.reference(year).replace(/-\d+$/, '')

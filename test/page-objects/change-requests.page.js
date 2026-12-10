@@ -78,6 +78,11 @@ class ChangeRequestsPage extends Page {
     return $('[data-testid="type-filter"]')
   }
 
+  // RA-875: "Filter by reference", the submission references.
+  get referenceFilter() {
+    return $('[data-testid="reference-filter"]')
+  }
+
   get viewLinks() {
     return $$('[data-testid^="change-request-view-"]')
   }
@@ -104,6 +109,10 @@ class ChangeRequestsPage extends Page {
 
   type(itemId) {
     return $(`[data-testid="change-request-type-${itemId}"]`)
+  }
+
+  charge(itemId) {
+    return $(`[data-testid="change-request-charge-${itemId}"]`)
   }
 
   status(itemId) {

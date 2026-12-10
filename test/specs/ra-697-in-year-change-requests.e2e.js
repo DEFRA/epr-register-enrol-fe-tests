@@ -38,14 +38,17 @@ import {
   PORTO_INTERIM_SITES,
   registrationNumber as registrationOnlyRegistrationNumber
 } from '../fixtures/registration-only-org.js'
-import { SUBMITTER_NAME } from '../fixtures/change-request-seed.js'
+import {
+  SUBMITTER_NAME,
+  submissionReferenceOf
+} from '../fixtures/change-request-seed.js'
 
 /**
  * RA-697: an operator views the in-year change requests on its current
  * accreditation - the dashboard's "In-year change requests" section on
  * "Manage registration and accreditation", the list behind it at
  * {manage page}/change-requests (sorted most urgent first, 10 a page,
- * filtered by status and type) and each item's read-only detail page. The
+ * filtered by status, type and submission reference) and each item's read-only detail page. The
  * operator test page stands in for Re/Ex's material page as the way in.
  *
  * Runs against the backend's dev seed only (DevExporterAccreditationSeedService
@@ -156,14 +159,42 @@ async function expectRows(items, year) {
   }
 }
 
-async function expectSelectedFilters(status, type) {
+async function expectSelectedFilters(
+  status,
+  type,
+  reference = 'Select reference'
+) {
   expect(
     await ChangeRequestsPage.selectedFilterText(ChangeRequestsPage.statusFilter)
   ).toBe(status)
   expect(
     await ChangeRequestsPage.selectedFilterText(ChangeRequestsPage.typeFilter)
   ).toBe(type)
+  expect(
+    await ChangeRequestsPage.selectedFilterText(
+      ChangeRequestsPage.referenceFilter
+    )
+  ).toBe(reference)
 }
+
+// RA-875: the exporter's submitted requests, newest submitted first, each by
+// one of its items; the draft (request 11) has no reference yet.
+const SUBMISSIONS_NEWEST_FIRST = [
+  dragonUpdateRefusedRegistrationOnly,
+  tonnageDulyMade,
+  berlinUpdateUpdated,
+  rotterdamUpdateQueried,
+  tonnageRefused,
+  rotterdamUpdateWithdrawn,
+  berlinUpdateRefused,
+  berlinWithdrawalRefused,
+  dragonNewWithdrawn,
+  tonnageGranted,
+  dragonNewRefused,
+  rotterdamUpdateGranted
+]
+
+const CHARGE = /^£[\d,]+\.\d{2}$/
 
 const REGISTERED_ONLY_TYPES = new Set([
   'New registered ORS',
@@ -392,6 +423,15 @@ describe(`RA-697: view in-year change requests ${DOCKER_ONLY_TAG}`, () => {
       await expect(
         ChangeRequestsPage.siteName(tonnageDulyMade.itemId(year))
       ).toHaveText('Not applicable')
+      // RA-875: each chargeable item (adding an ORS to the accreditation)
+      // shows its charge; an update or a tonnage band upgrade has none.
+      await expect(
+        ChangeRequestsPage.charge(dragonNewInProgress.itemId(year))
+      ).toHaveText(expect.stringMatching(CHARGE))
+      await expect(ChangeRequestsPage.charge(queriedId)).toHaveText('-')
+      await expect(
+        ChangeRequestsPage.charge(tonnageDulyMade.itemId(year))
+      ).toHaveText('-')
       await expect(ChangeRequestsPage.viewLink(queriedId)).toHaveAttribute(
         'href',
         urlEndingWith(`${LIST_PATH}/${queriedId}`)
@@ -467,6 +507,48 @@ describe(`RA-697: view in-year change requests ${DOCKER_ONLY_TAG}`, () => {
       await expect(ChangeRequestsPage.countLine).toHaveText('Showing 1-3 of 3')
     })
 
+    it('filters by submission reference, newest submission first, together with status', async () => {
+      await ChangeRequestsPage.open(LIST_PATH)
+
+      expect(
+        await ChangeRequestsPage.filterOptionTexts(
+          ChangeRequestsPage.referenceFilter
+        )
+      ).toEqual([
+        'Select reference',
+        ...SUBMISSIONS_NEWEST_FIRST.map((item) =>
+          submissionReferenceOf(item, year)
+        )
+      ])
+
+      const reference = submissionReferenceOf(rotterdamUpdateQueried, year)
+      await ChangeRequestsPage.referenceFilter.selectByVisibleText(reference)
+
+      await waitForListQuery(LIST_PATH, `?reference=${reference}`)
+      await expectSelectedFilters('Select status', 'Select type', reference)
+      await expectRows([rotterdamUpdateQueried, bharatUpdateSubmitted], year)
+      await expect(ChangeRequestsPage.countLine).toHaveText('Showing 1-2 of 2')
+
+      await ChangeRequestsPage.statusFilter.selectByVisibleText('Submitted')
+
+      await waitForListQuery(
+        LIST_PATH,
+        `?status=Submitted&reference=${reference}`
+      )
+      await expectSelectedFilters('Submitted', 'Select type', reference)
+      await expectRows([bharatUpdateSubmitted], year)
+    })
+
+    it('ignores a reference that is not one of the submissions', async () => {
+      await ChangeRequestsPage.open(`${LIST_PATH}?reference=CR00000000A999`)
+
+      await expectSelectedFilters('Select status', 'Select type')
+      await expect(ChangeRequestsPage.countLine).toHaveText(
+        'Showing 1-10 of 15'
+      )
+      await expectRows(FIRST_PAGE, year)
+    })
+
     it('starts a filtered list on its first page', async () => {
       await ChangeRequestsPage.open(`${LIST_PATH}?page=2`)
       await expectRows(SECOND_PAGE, year)
@@ -479,8 +561,9 @@ describe(`RA-697: view in-year change requests ${DOCKER_ONLY_TAG}`, () => {
     })
 
     it('clears the filters back to the whole list', async () => {
+      const reference = submissionReferenceOf(rotterdamUpdateGranted, year)
       await ChangeRequestsPage.open(
-        `${LIST_PATH}?status=Approved&type=update-approved-ors`
+        `${LIST_PATH}?status=Approved&type=update-approved-ors&reference=${reference}`
       )
       await expectRows([rotterdamUpdateGranted, bharatUpdateGranted], year)
 
