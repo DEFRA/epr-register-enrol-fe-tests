@@ -15,10 +15,9 @@ import AccreditationRequestsPage from 'page-objects/accreditation-requests.page'
 // Paging: no org the specs use reaches a second page. The seeds give org
 // 50018 four ORSs, 50019 six (one never registered, so not listed) and 50021
 // four, and no spec adds an ORS to any of them: they only move registered
-// sites onto the accreditation. So every site is on page 1, and paging is
-// covered by the frontend's page tests instead. A spec that takes an org past
-// ten sites would need this page object to follow the pagination to find a
-// site.
+// sites onto the accreditation. So their sites are all on page 1, and paging
+// is covered by the frontend's page tests instead. Org 50044 has 21 ORSs, so
+// a spec reading one past ORS 010 finds its page with goToSite.
 //
 // RA-492 adds the in-year change request to it: an "Add to accreditation"
 // button on each registered site not yet in a request, and banners for the
@@ -112,6 +111,20 @@ class ManageOverseasSitesPage extends withInterimSiteDisclosure(Page) {
 
   siteActionsCell(siteId) {
     return $(`[data-testid="site-actions-${siteId}"]`)
+  }
+
+  get nextPageLink() {
+    return this.pagination.$('.govuk-pagination__next a')
+  }
+
+  // Follows Next from this page until the site's row is on the page.
+  async goToSite(siteId) {
+    while (!(await this.siteRow(siteId).isExisting())) {
+      if (!(await this.nextPageLink.isExisting())) {
+        throw new Error(`No page lists site ${siteId}`)
+      }
+      await this.clickAndWaitForNextPage(this.nextPageLink)
+    }
   }
 
   // The site id of the row on this page whose site name includes `name`, or
