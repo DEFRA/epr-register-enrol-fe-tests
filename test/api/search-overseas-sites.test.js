@@ -12,7 +12,7 @@ import {
   assertOverseasSite,
   assertSummary
 } from './shapes.js'
-import { assertAbsent, assertTimelinePeriods } from './status-history.js'
+import { assertAbsent, assertStatusTimeline } from './status-history.js'
 import {
   loadApiContext,
   log,
@@ -31,9 +31,13 @@ import {
 // data the run owns) and on every accreditation the year has on test
 // (searched without it, other teams' data included).
 
-// RA-831: every item has the accreditation's statusTimeline; only an
-// exporter's has overseasSites.
-const REPROCESSOR_ITEM_FIELDS = [...SUMMARY_FIELDS, 'statusTimeline']
+// RA-831 and RA-886: every item has the accreditation's statusTimeline and
+// statusHistory; only an exporter's has overseasSites.
+const REPROCESSOR_ITEM_FIELDS = [
+  ...SUMMARY_FIELDS,
+  'statusHistory',
+  'statusTimeline'
+]
 const SEARCH_ITEM_FIELDS = [...REPROCESSOR_ITEM_FIELDS, 'overseasSites']
 
 const PAGE_LIMIT = 100
@@ -180,10 +184,10 @@ function assertSearchItemSites(item, { fullShape = true } = {}) {
 }
 
 /**
- * The shape of each search item's statusTimeline (RA-831): periods in order,
- * no gaps or overlaps, the last open-ended, and the last period's status
- * latestStatus.status. That it is there at all, and that statusHistory is
- * not, is the "keeps the fields" test's to check.
+ * Each search item's statusTimeline (RA-831) against the statusHistory served
+ * with it (RA-886): periods in order, no gaps or overlaps, the last
+ * open-ended, ending on latestStatus.status, and the history flattened. That
+ * both are there at all is the "keeps the fields" test's to check.
  * Returns a message for each item that fails, empty when all pass, so one
  * bad record does not hide the rest. Each names its item: an assertion's
  * message already does, and anything else (a TypeError on an item with no
@@ -194,7 +198,7 @@ function statusTimelineFailures(items) {
   for (const item of items) {
     const what = describeItem(item)
     try {
-      assertTimelinePeriods(item, what)
+      assertStatusTimeline(item, what)
     } catch (error) {
       failures.push(
         error instanceof assert.AssertionError
@@ -208,8 +212,8 @@ function statusTimelineFailures(items) {
 
 /**
  * The search item against getting the same accreditation: the same
- * statusTimeline (RA-831), the same overseasSites (sites, order, fields,
- * interim sites, status histories), or none on both, and the same value, or
+ * statusHistory (RA-886) and statusTimeline (RA-831), the same overseasSites
+ * (sites, order, fields, interim sites, status histories), or none on both, and the same value, or
  * absence, for every summary field.
  * Returns what differs, empty when they agree.
  */
@@ -401,7 +405,7 @@ describe(
     // compared strictly; and a sample of OTHERS_SAMPLE of other teams', whose
     // data can change mid-run.
     it(
-      'serves items as getting the accreditation does: statusTimeline, overseasSites and every summary field',
+      'serves items as getting the accreditation does: statusHistory, statusTimeline, overseasSites and every summary field',
       { timeout: 5 * 60 * 1000 },
       async () => {
         const owned = organisationSearch.items
@@ -463,10 +467,15 @@ describe(
       }
     })
 
-    it("keeps the fields search returned before, and adds only statusTimeline and an exporter's overseasSites", () => {
+    it("keeps the fields search returned before, and adds only statusHistory, statusTimeline and an exporter's overseasSites", () => {
+      assert.ok(yearSearch.items.length > 0, 'search returned no items')
       for (const item of yearSearch.items) {
         const what = describeItem(item)
-        for (const field of [...REQUIRED_SUMMARY_FIELDS, 'statusTimeline']) {
+        for (const field of [
+          ...REQUIRED_SUMMARY_FIELDS,
+          'statusHistory',
+          'statusTimeline'
+        ]) {
           assert.ok(field in item, `${what} has no ${field}`)
         }
         const allowed = isExporter(item)
@@ -477,11 +486,12 @@ describe(
       }
     })
 
-    // RA-831: the test above checks every item has a statusTimeline; this
-    // checks its shape on every accreditation search serves for the year,
-    // reprocessors and exporters, other teams' included.
+    // RA-831, RA-886: the test above checks every item has a statusHistory
+    // and statusTimeline; this checks the timeline is the history flattened on
+    // every accreditation search serves for the year, reprocessors and
+    // exporters, other teams' included.
     for (const type of ['reprocessor', 'exporter']) {
-      it(`gives every ${type} in the year a well-formed statusTimeline that ends on latestStatus.status (RA-831)`, (t) => {
+      it(`gives every ${type} in the year a statusTimeline that is its statusHistory flattened and ends on latestStatus.status (RA-831, RA-886)`, (t) => {
         const items = ofType(yearSearch.items, type)
         if (items.length === 0) {
           t.skip(`no ${type}s in ${year} on test`)
@@ -560,7 +570,8 @@ describe(
       for (const item of body.items) {
         assertSearchItemSites(item, { fullShape: false })
       }
-      // RA-831: the page of 500 carries every item's statusTimeline.
+      // RA-831, RA-886: the page of 500 carries every item's statusHistory
+      // and the statusTimeline built from it.
       const failures = statusTimelineFailures(body.items)
       assert.deepStrictEqual(failures, [], failures.join('\n'))
 
