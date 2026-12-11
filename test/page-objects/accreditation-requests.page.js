@@ -89,11 +89,14 @@ class AccreditationRequestsPage extends Page {
     await this.clickAndWaitForNextPage(this.continueButton)
   }
 
-  // RA-682: an ORS update's Remove, which takes it out of the request.
+  // RA-682, RA-875: every item's red Remove, which takes it out of the
+  // request and stays on this page.
+  requestRemoveButton(rowId) {
+    return $(`[data-testid="request-remove-${rowId}"]`)
+  }
+
   async removeRequest(rowId) {
-    await this.clickAndWaitForNextPage(
-      $(`[data-testid="request-remove-${rowId}"]`)
-    )
+    await this.clickAndWaitForNextPage(this.requestRemoveButton(rowId))
   }
 }
 

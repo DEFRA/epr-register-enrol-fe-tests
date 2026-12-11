@@ -271,6 +271,125 @@ export async function clearSandboxChangeRequests(organisationId) {
   )
 }
 
+/**
+ * RA-875: records a paid GOV.UK Pay card payment for every charged item of a
+ * submitted in-year change request, as the backend does when the operator
+ * comes back from GOV.UK Pay with a successful payment (PaymentRecords.New,
+ * then the return's success). The sandbox has no GOV.UK Pay to take the card
+ * (its API keys are placeholders), so a spec stands in for it here once the
+ * operator has chosen to pay by card. The request's payment state is then
+ * Paid. Case Management is marked as told, so the backend's follow-up leaves
+ * it alone.
+ *
+ * @param {string} requestId
+ * @returns {Promise<{ paymentId: string, items: number, amountPence: number }>}
+ */
+export async function recordCardPayment(requestId) {
+  return sandboxMongosh(`
+    const db0 = db.getSiblingDB('${OPERATOR_DATABASE}')
+    const request = db0.accreditationChangeRequests.findOne({ _id: ${JSON.stringify(requestId)} })
+    if (!request) throw new Error('No change request ' + ${JSON.stringify(requestId)})
+    const charged = (request.sites ?? []).filter(
+      (site) => site.chargePence > 0 &&
+        !['Rejected', 'Withdrawn', 'InProgress'].includes(site.status)
+    )
+    if (charged.length === 0) throw new Error('Nothing to pay for on ' + request._id)
+    const now = new Date()
+    const paymentId = UUID().toString('hex')
+    const amountPence = charged.reduce((sum, site) => sum + site.chargePence, 0)
+    db0.payments.insertOne({
+      paymentId,
+      schemaVersion: 1,
+      version: 1,
+      organisationId: request.organisationId,
+      purpose: 'OrsChange',
+      regulator: { code: 'EA', nation: 'GB-ENG' },
+      submissionReference: request.submissionReference ?? null,
+      attempt: 1,
+      applications: charged.map((site) => ({
+        legacy: { requestId: request._id, itemId: site.itemId, requestVersion: request.version },
+        model: null,
+        applicationReference: site.caseManagementReference ?? null,
+        workItemId: site.caseManagementWorkItemId ?? null,
+        label: site.siteName ?? null,
+        chargePence: site.chargePence,
+        caseManagementNotifiedAt: now,
+        caseManagementRejectedAt: null
+      })),
+      amountPence,
+      currency: 'GBP',
+      paymentReference: null,
+      description: 'e2e: paid by card',
+      method: 'GovUkPay',
+      status: 'Succeeded',
+      finished: true,
+      paid: true,
+      paidAmountPence: amountPence,
+      paidAt: now,
+      govUkPay: {
+        paymentId: 'e2e-' + paymentId,
+        service: 'EA',
+        account: 'test',
+        returnTokenHash: 'e2e-' + paymentId,
+        createdDate: now,
+        state: { status: 'success', finished: true, code: null, message: null },
+        walletType: null,
+        lastResponse: null,
+        lastCheckedAt: now
+      },
+      offline: null,
+      history: [],
+      initiatedBy: null,
+      updatedBy: null,
+      createdAt: now,
+      updatedAt: now
+    })
+    print(JSON.stringify({ paymentId, items: charged.length, amountPence }))
+  `)
+}
+
+/**
+ * RA-875: marks every charged item of a submitted in-year change request duly
+ * made, as the backend does when Case Management pushes DulyMade for it
+ * (ChangeRequestStatusEndpoints' ApplyPushAsync), once the regulator has the
+ * operator's bank transfer. The sandbox runs no case management to push it.
+ * A duly made item counts as paid with no payment record (PaymentRules'
+ * IsItemPaid), so the request's payment state is then Paid.
+ *
+ * @param {string} requestId
+ * @returns {Promise<{ items: number }>} how many items were marked
+ */
+export async function markChangeRequestDulyMade(requestId) {
+  return sandboxMongosh(`
+    const requests = db.getSiblingDB('${OPERATOR_DATABASE}').accreditationChangeRequests
+    const request = requests.findOne({ _id: ${JSON.stringify(requestId)} })
+    if (!request) throw new Error('No change request ' + ${JSON.stringify(requestId)})
+    const charged = (request.sites ?? []).filter(
+      (site) => site.chargePence > 0 &&
+        !['Rejected', 'Withdrawn', 'InProgress'].includes(site.status)
+    )
+    if (charged.length === 0) throw new Error('Nothing to duly make on ' + request._id)
+    const now = new Date()
+    const result = requests.updateOne(
+      { _id: request._id, version: request.version },
+      {
+        $set: {
+          'sites.$[site].status': 'DulyMade',
+          'sites.$[site].caseManagementStatusUpdatedAt': now
+        },
+        $inc: { version: 1 }
+      },
+      {
+        arrayFilters: [{
+          'site.itemId': { $in: charged.map((site) => site.itemId) }
+        }]
+      }
+    )
+    if (result.modifiedCount !== 1) throw new Error('Did not update ' + request._id)
+    print(JSON.stringify({ items: charged.length }))
+  `)
+}
+
 const APPLICATIONS = `db.getSiblingDB('${OPERATOR_DATABASE}').accreditationApplications`
 
 /**
