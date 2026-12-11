@@ -554,6 +554,43 @@ export async function setOverseasSiteCountry({
 }
 
 /**
+ * RA-683: gives an ORS contact details as given, null for none, so a spec can
+ * start from an ORS whose contact name, email and phone are blank. Only the
+ * legacy application; `resetOverseasSites` puts the site back.
+ *
+ * @param {{ organisationId: string, siteId: number, contactName: string|null, contactEmail: string|null, contactPhone: string|null }} site
+ * @returns {Promise<{ applications: number }>} how many were changed
+ */
+export async function setOverseasSiteContact({
+  organisationId,
+  siteId,
+  contactName,
+  contactEmail,
+  contactPhone
+}) {
+  const filter = JSON.stringify({
+    organisationId,
+    'overseasSites.sites.siteId': siteId
+  })
+  const update = JSON.stringify({
+    $set: {
+      'overseasSites.sites.$[site].contactName': contactName,
+      'overseasSites.sites.$[site].contactEmail': contactEmail,
+      'overseasSites.sites.$[site].contactPhone': contactPhone
+    }
+  })
+  const arrayFilters = JSON.stringify([{ 'site.siteId': siteId }])
+
+  return mongosh(`
+    const applications = db.getSiblingDB('${OPERATOR_DATABASE}')
+      .accreditationApplications
+      .updateMany(${filter}, ${update}, { arrayFilters: ${arrayFilters} })
+      .modifiedCount
+    print(JSON.stringify({ applications }))
+  `)
+}
+
+/**
  * RA-667: gives an ORS on the organisation's accreditation applications the
  * interim sites given (each as the dev seed shapes one, with the mirrored
  * singular `interimSite`), so a spec can manage a registered ORS's interim
