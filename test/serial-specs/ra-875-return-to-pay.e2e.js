@@ -17,6 +17,7 @@ import {
 } from '../helpers/docker-only.js'
 import {
   clearSandboxChangeRequests,
+  markChangeRequestDulyMade,
   recordCardPayment
 } from '../helpers/sandbox-mongo.js'
 import { readSeededYear } from '../helpers/seeded-year.js'
@@ -36,14 +37,16 @@ import {
 // opens its in-year change application page, whose "Pay application charge"
 // asks how to pay, card or bank transfer. Paid by card, the submission is off
 // the manage page's table at once; chosen to pay by bank transfer, it stays
-// there to pay for until the regulator marks it duly made. RA-876: the Manage
-// overseas reprocessing sites page offers the same "View and pay" on the
-// ORS's row while unpaid, and "View change application", to the In-year
-// change applications list, once paid.
+// there to pay for until the regulator marks it duly made, then leaves the
+// table too. RA-876: the Manage overseas reprocessing sites page offers the
+// same "View and pay" on the ORS's row while unpaid, and "View change
+// application", to the In-year change applications list, once paid.
 //
 // Card payment itself goes to GOV.UK Pay, which this stack has no key for, so
 // once the operator has chosen card, recordCardPayment records the paid card
-// payment the backend records when GOV.UK Pay's success comes back.
+// payment the backend records when GOV.UK Pay's success comes back. Nor does
+// it run Case Management, so markChangeRequestDulyMade stands in for its
+// DulyMade push once the regulator has the bank transfer.
 //
 // Serial: it drives org 50044 (test/fixtures/payment-journeys-org.js) with
 // ra-600-pay-for-in-year-changes.e2e.js, whose change requests would share
@@ -271,9 +274,9 @@ describe(`RA-875: return to pay for an in-year change ${DOCKER_ONLY_TAG}`, () =>
     ).toBe(reference)
   })
 
-  it('keeps "View and pay" after choosing to pay by bank transfer, and still offers card', async () => {
+  it('keeps "View and pay" after choosing to pay by bank transfer, and still offers card, until the application is duly made', async () => {
     const submission = await submitSite(BANK_TRANSFER_SITE_ID)
-    const { requestId } = submission
+    const { requestId, reference } = submission
     await PayPage.payByBankTransfer(PAYMENT_OPTIONS.cardOrBankTransfer)
     await waitForPath('/bank-transfer')
     await expect(InYearBankTransferPage.bankAmount).toHaveText(CHARGE)
@@ -288,5 +291,29 @@ describe(`RA-875: return to pay for an in-year change ${DOCKER_ONLY_TAG}`, () =>
     await waitForPath('/bank-transfer')
     await expect(InYearBankTransferPage.bankAmount).toHaveText(CHARGE)
     await expectUnpaidRow(submission)
+
+    // The regulator has the bank transfer and duly makes the application: the
+    // backend counts a duly made item as paid, so nothing is left to pay.
+    expect(await markChangeRequestDulyMade(requestId)).toEqual({ items: 1 })
+    await ManageRegistrationAccreditationPage.open(MANAGE_PATH)
+    expect(
+      await ManageRegistrationAccreditationPage.changeRequestsRowKeys()
+    ).not.toContain(submissionKey(requestId))
+
+    // RA-876: the ORS's row now offers "View change application" instead.
+    await ManageRegistrationAccreditationPage.openManageOverseasSites()
+    await ManageOverseasSitesPage.goToSite(BANK_TRANSFER_SITE_ID)
+    await expect(
+      ManageOverseasSitesPage.payRequestLink(BANK_TRANSFER_SITE_ID)
+    ).not.toBeExisting()
+    await expect(
+      ManageOverseasSitesPage.viewRequestLink(BANK_TRANSFER_SITE_ID)
+    ).toHaveText(expect.stringContaining('View change application'))
+    await expect(
+      ManageOverseasSitesPage.viewRequestLink(BANK_TRANSFER_SITE_ID)
+    ).toHaveAttribute(
+      'href',
+      `${MANAGE_PATH}/change-requests?reference=${encodeURIComponent(reference)}`
+    )
   })
 })
