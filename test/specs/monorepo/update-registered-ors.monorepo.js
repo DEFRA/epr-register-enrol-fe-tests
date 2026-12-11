@@ -170,7 +170,10 @@ describe('RA-683: update a registered ORS and submit it @monorepo', () => {
         break
       }
     }
-    expect(itemId, `a row for ORS ${ORS.c.orsId}`).toBeDefined()
+    // wdio's expect takes no message argument, so name the ORS in the failure.
+    if (!itemId) {
+      throw new Error(`No in-year change row for ORS ${ORS.c.orsId}`)
+    }
 
     await ChangeRequestsPage.openItem(itemId)
     await waitForPath(`/change-requests/${itemId}`)
