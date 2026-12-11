@@ -109,7 +109,7 @@ describe('RA-683: update a registered ORS and submit it @monorepo', () => {
     await AddOrsSiteNamePage.continue()
     await waitForPath('/check-your-answers')
     await NewOrsCheckAnswersPage.change('contact-name')
-    await waitForPath('/site-contact-details')
+    await waitForPath('/contact-details')
     await AddOrsSiteContactPage.enterContactDetails({
       name: CONTACT.name,
       email: CONTACT.email,
