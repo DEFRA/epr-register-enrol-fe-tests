@@ -11,8 +11,12 @@ import UpdateOverseasSitePage from 'page-objects/update-overseas-site.page'
 
 import {
   WORK_ITEM_STATES,
+  approveWorkItem,
+  confirmApplicantContact,
+  dulyMakeWorkItem,
   signInToCaseManagement
 } from '../../helpers/case-management-journey.js'
+
 import { getAccreditationChanges } from '../../helpers/case-management.js'
 import {
   UPDATE_OVERSEAS_SITE_TYPE_ID,
@@ -22,6 +26,7 @@ import {
   resetOverseasSites,
   skipUnlessMonorepoRun
 } from '../../helpers/monorepo.js'
+import { continueReview } from '../../helpers/monorepo-case-management.js'
 import { signInAsOperator } from '../../helpers/monorepo-journey.js'
 import { reportDetails, reportStep } from '../../helpers/report-step.js'
 import { requireStage } from '../../helpers/require-stage.js'
@@ -45,14 +50,18 @@ import {
 //
 //   1 operator    (org 50025) changes approved ORS B's town and submits; no
 //                 charge, no payment page
-//   2 regulator   queries the update before duly making it (a reason only)
+//   2 regulator   duly makes it, starts the assessment and queries it (a
+//                 reason only)
 //   3 operator    renames the ORS in the response and resubmits
 //   4 regulator   sees the item Updated with the operator response: the new
 //                 name next to the town the update proposed
+//   5 regulator   continues the review, approves it and confirms contact:
+//                 Granted
+//   6 operator    the ORS has the corrected name and the town the update proposed
 //
 // The run first deletes 50025's change requests and their work items, so check
-// nobody is testing on 50025 by hand. Continue review and approval after the
-// response are covered by management-be's UpdateOverseasSiteQueryEndpointTests.
+// nobody is testing on 50025 by hand. Approving changes the ORS for good, so
+// the hooks put it back (see resetOverseasSites).
 
 const NEW_TOWN = 'Vila Nova de Gaia'
 const CORRECTED_NAME = 'Porto Recycling Lda'
@@ -102,7 +111,6 @@ describe('RA-856: querying an update to an approved ORS @monorepo', () => {
       organisationId: ORGANISATION_ID,
       siteIds: [ORS.b.siteId]
     })
-    await discardOverseasSitesSnapshot(ORGANISATION_ID)
     progress.prepared = true
     await browser.deleteCookies()
     await signInAsOperator()
@@ -119,6 +127,12 @@ describe('RA-856: querying an update to an approved ORS @monorepo', () => {
       return
     }
     await clearChangeRequests({ organisationId: ORGANISATION_ID })
+    // Approving changes the ORS for good: put it back, then drop the snapshot.
+    await resetOverseasSites({
+      organisationId: ORGANISATION_ID,
+      siteIds: [ORS.b.siteId]
+    })
+    await discardOverseasSitesSnapshot(ORGANISATION_ID)
   })
 
   it("Operator: changes approved ORS B's town and submits it, with no payment page", async () => {
@@ -153,11 +167,16 @@ describe('RA-856: querying an update to an approved ORS @monorepo', () => {
     progress.submitted = true
   })
 
-  it('Regulator: queries the update before duly making it', async function () {
+  it('Regulator: duly makes it, starts the assessment and queries it', async function () {
     requireStage(this, progress, 'submitted')
     await signInToCaseManagement()
     await CmWorkItemPage.open(progress.workItemId)
     await CmWorkItemPage.waitUntilLoaded()
+    // Continue review is only offered once an assessment is under way, so duly
+    // make it and start the assessment ("Assign to yourself" does both once
+    // it is duly made) before querying.
+    await dulyMakeWorkItem({ paymentDate: null })
+    await CmWorkItemPage.assignToYourself()
     await CmWorkItemPage.startQuery()
     await waitForPath('/query')
     await expect($('[data-testid="query-scope"]')).toHaveText(
@@ -219,6 +238,49 @@ describe('RA-856: querying an update to an approved ORS @monorepo', () => {
     ).toHaveText(CORRECTED_NAME)
     // The town the update proposed is still shown as submitted.
     await expect($('[data-testid="update-ors-row-location"]')).toHaveText(
+      expect.stringContaining(NEW_TOWN)
+    )
+  })
+
+  it('Regulator: continues the review, approves it and confirms contact', async function () {
+    requireStage(this, progress, 'updated')
+    await signInToCaseManagement()
+    await CmWorkItemPage.open(progress.workItemId)
+    await CmWorkItemPage.waitUntilLoaded()
+
+    await reportStep('Regulator: continue review', async () => {
+      await continueReview()
+    })
+    await reportStep('Regulator: approve it and confirm contact', async () => {
+      await approveWorkItem({ note: 'RA-856 e2e: the response is fine.' })
+      await expect(CmWorkItemPage.stateTag).toHaveText(
+        WORK_ITEM_STATES.approved
+      )
+      await confirmApplicantContact()
+      await expect(CmWorkItemPage.stateTag).toHaveText(WORK_ITEM_STATES.granted)
+    })
+    progress.granted = true
+  })
+
+  it('Operator: the ORS has the details as the operator corrected them', async function () {
+    requireStage(this, progress, 'granted')
+    await signInAsOperator()
+    await browser.url(OVERSEAS_SITES_PATH)
+    // Confirming contact pushes the decision in the background.
+    await browser.waitUntil(
+      async () =>
+        (
+          await ManageOverseasSitesPage.siteName(ORS.b.siteId).getText()
+        ).includes(CORRECTED_NAME),
+      {
+        timeout: 30000,
+        interval: 1000,
+        timeoutMsg: 'The ORS never took the corrected name'
+      }
+    )
+    await ManageOverseasSitesPage.changeSite(ORS.b.siteId)
+    await waitForPath(`/update/${ORS.b.siteId}`)
+    await expect(UpdateOverseasSitePage.rowValue('location')).toHaveText(
       expect.stringContaining(NEW_TOWN)
     )
   })
