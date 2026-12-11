@@ -171,7 +171,7 @@ describe('RA-682: change accredited ORSs alongside adding one @monorepo', () => 
       await waitForPath(`/update/${ORS.a.siteId}`)
     })
 
-    await expect(UpdateOverseasSitePage.statusTag).toHaveText('Ready to submit')
+    await expect(UpdateOverseasSitePage.statusTag).toHaveText('Draft')
     await expect(UpdateOverseasSitePage.rowValue('site-name')).toHaveText(
       'Gdansk Recycling'
     )

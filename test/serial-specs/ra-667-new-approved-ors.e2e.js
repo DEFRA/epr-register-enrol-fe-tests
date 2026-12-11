@@ -377,16 +377,15 @@ describe(`RA-667: add a new ORS to the accreditation ${DOCKER_ONLY_TAG}`, () => 
 
     await browser.url(OVERSEAS_SITES_PATH)
     // RA-667 AC07, AC10: pending until granted, not approved or registered,
-    // so each new row's Status holds only its request's Submitted tag.
+    // so each new row's Status is "-" (RA-876). A bank transfer choice records
+    // no payment, so each still offers "View and pay".
     for (const itemId of [lisbonItemId, portoItemId]) {
       const siteId = `new-${itemId}`
-      await expect(ManageOverseasSitesPage.siteStatusTag(siteId)).toHaveText(
-        'Submitted'
-      )
       await expect(ManageOverseasSitesPage.siteStatusCell(siteId)).toHaveText(
-        'Submitted'
+        '-'
       )
       await expect(ManageOverseasSitesPage.orsStatusTag(siteId)).not.toExist()
+      await expect(ManageOverseasSitesPage.payRequestLink(siteId)).toExist()
     }
 
     await reportStep(

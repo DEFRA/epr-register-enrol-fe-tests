@@ -203,6 +203,7 @@ Steps:
 1. Edit the compose.yml to include your services.
 2. Modify the scripts in docker/scripts to pre-populate the database, if required and create any localstack resources.
 3. Test the setup locally with `docker compose up`, `npm run test:github` and then `npm run test:github:serial`, which runs `test/serial-specs` alone, as CI does. Both load the test runner's environment from `docker/config/journey-tests.env`.
+   To run the suite in this repo's Docker image instead (on Windows `npx wdio` can't run on the host), follow the epr-register-enrol monorepo README's "Running the frontend E2E journey tests locally". It covers the runner's environment, the Docker host and compose project the `@docker-only` specs' MongoDB helpers need, the serial run, and starting the stack without host ports.
 4. Set up the workflow trigger in `.github/workflows/journey-tests`.
 
 By default, the provided workflow will run when triggered manually from GitHub or when triggered by another workflow.

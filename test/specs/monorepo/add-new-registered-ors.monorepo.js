@@ -164,15 +164,17 @@ describe('RA-659: add a new registered ORS to the change application @monorepo',
     await expect(ManageOverseasSitesPage.siteName(rowId)).toHaveText(
       NEW_ORS.siteName
     )
-    // RA-659: no ORS status until granted, so Status holds only its tag;
-    // nothing is owed, so Actions is empty.
+    // RA-876: no ORS status until granted, so Status is "-"; nothing is owed,
+    // so its one action is "View change application", to the In-year change
+    // applications list filtered to its reference.
+    await expect(ManageOverseasSitesPage.orsStatusEmpty(rowId)).toHaveText('-')
+    await expect(ManageOverseasSitesPage.payRequestLink(rowId)).not.toExist()
     await expect(
-      ManageOverseasSitesPage.orsStatusEmpty(rowId)
-    ).not.toBeExisting()
-    await expect(ManageOverseasSitesPage.siteStatusCell(rowId)).toHaveText(
-      'Submitted'
+      ManageOverseasSitesPage.viewRequestLink(rowId)
+    ).toHaveAttribute(
+      'href',
+      expect.stringMatching(/\/change-requests\?reference=.+$/)
     )
-    await expect(ManageOverseasSitesPage.siteActionsCell(rowId)).toHaveText('')
     await expect(ManageOverseasSitesPage.siteOrsId(rowId)).toHaveText(ORS_ID)
     const orsId = await ManageOverseasSitesPage.siteOrsId(rowId).getText()
     // AC02: its own ID, not one of the seeded ORSs'.
