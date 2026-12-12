@@ -1,5 +1,9 @@
 import { browser, expect } from '@wdio/globals'
 import AccreditationRequestsPage from 'page-objects/accreditation-requests.page'
+import {
+  enterAutocompleteValue,
+  waitForAutocomplete
+} from 'page-objects/accessible-autocomplete'
 import AddOrsSiteNamePage from 'page-objects/add-ors-site-name.page'
 import ChangeRequestDetailPage from 'page-objects/change-request-detail.page'
 import CmQueryPage from 'page-objects/cm-query.page'
@@ -220,8 +224,10 @@ describe('RA-856: querying an update to an approved ORS @monorepo', () => {
       await $('[data-testid="siteName-input"]').setValue(INTERIM_NAME)
       await $('[data-testid="addressLine1-input"]').setValue('5 Dock Road')
       await $('[data-testid="townOrCity-input"]').setValue('Ghent')
-      await $('[data-testid="country-input"]').selectByVisibleText('Belgium')
-      await $('[data-testid="operation-R13"]').click()
+      const country = $('[data-testid="country-input"]')
+      await waitForAutocomplete(country, { label: 'Country field' })
+      await enterAutocompleteValue(country, 'Belgium')
+      await $('label[for="operation-R13"]').click()
       await $('[data-testid="contactName-input"]').setValue('Els Peeters')
       await $('[data-testid="contactEmail-input"]').setValue(
         'els@ghent.example'
