@@ -52,9 +52,11 @@ import {
 //                 charge, no payment page
 //   2 regulator   duly makes it, starts the assessment and queries it (a
 //                 reason only)
-//   3 operator    renames the ORS in the response and resubmits
+//   3 operator    renames the ORS in the response, adds an interim site (AC02B)
+//                 and resubmits
 //   4 regulator   sees the item Updated with the operator response: the new
-//                 name next to the town the update proposed
+//                 name next to the town the update proposed, and the new
+//                 interim site
 //   5 regulator   continues the review, approves it and confirms contact:
 //                 Granted
 //   6 operator    the ORS has the corrected name and the town the update proposed
@@ -66,6 +68,7 @@ import {
 const NEW_TOWN = 'Vila Nova de Gaia'
 const CORRECTED_NAME = 'Porto Recycling Lda'
 const QUERY_NOTE = 'Please confirm the name of the site.'
+const INTERIM_NAME = 'Ghent Transfer Yard'
 
 describe('RA-856: querying an update to an approved ORS @monorepo', () => {
   const progress = {}
@@ -210,6 +213,27 @@ describe('RA-856: querying an update to an approved ORS @monorepo', () => {
       await waitForPath(itemPath)
     })
 
+    // AC02B: an approved ORS update has interim sites, so the response can add one.
+    await reportStep('Operator: add an interim site', async () => {
+      await $('[data-testid="add-interim-site-link"]').click()
+      await waitForPath(`${itemPath}/response/interim-sites/new`)
+      await $('[data-testid="siteName-input"]').setValue(INTERIM_NAME)
+      await $('[data-testid="addressLine1-input"]').setValue('5 Dock Road')
+      await $('[data-testid="townOrCity-input"]').setValue('Ghent')
+      await $('[data-testid="country-input"]').selectByVisibleText('Belgium')
+      await $('[data-testid="operation-R13"]').click()
+      await $('[data-testid="contactName-input"]').setValue('Els Peeters')
+      await $('[data-testid="contactEmail-input"]').setValue(
+        'els@ghent.example'
+      )
+      await $('[data-testid="contactPhone-input"]').setValue('+32 9 123 45 67')
+      await $('[data-testid="continue-button"]').click()
+      await waitForPath(itemPath)
+      await expect($('[data-testid="interim-sites"]')).toHaveText(
+        expect.stringContaining(INTERIM_NAME)
+      )
+    })
+
     await reportStep('Operator: send the response', async () => {
       await ChangeRequestDetailPage.saveAndContinue()
       await waitForPath(`${itemPath}/declaration`)
@@ -236,6 +260,9 @@ describe('RA-856: querying an update to an approved ORS @monorepo', () => {
     await expect(
       $('[data-testid="operator-response-new-siteName"]')
     ).toHaveText(CORRECTED_NAME)
+    await expect(
+      $('[data-testid="operator-response-interim-structure"]')
+    ).toHaveText(expect.stringContaining(INTERIM_NAME))
     // The town the update proposed is still shown as submitted.
     await expect($('[data-testid="update-ors-row-location"]')).toHaveText(
       expect.stringContaining(NEW_TOWN)
