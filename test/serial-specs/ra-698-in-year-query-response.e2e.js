@@ -451,7 +451,7 @@ describe(`RA-698: answer a regulator's query on an in-year change request ${DOCK
     ).toHaveText(CHANGED.loads)
   })
 
-  it("changes an interim site's name, address and contact details from its Change link, with its country and recycling operations locked", async () => {
+  it("changes an interim site's name, address and contact details from its Change link, with its country and recycling operations open to change (AC02B)", async () => {
     await openItem()
     await ChangeRequestDetailPage.changeInterimSite(INTERIM.calais)
     const interimPath = itemPath(itemId, `interim-sites/${INTERIM.calais}`)
@@ -460,13 +460,13 @@ describe(`RA-698: answer a regulator's query on an in-year change request ${DOCK
     const detail = ChangeRequestDetailPage
     await expect(detail.pageHeading).toHaveText('Calais Storage SARL')
     await expect(detail.interimSiteSummary).toBeDisplayed()
-    // Country and recycling operations are shown with no Change link ...
+    // Country and recycling operations are shown with a Change link too (AC02B) ...
     await expect(detail.rowValue('country')).toHaveText('France')
     await expect(detail.rowValue('operation-codes')).toHaveText('R13')
-    await expect(detail.interimRowChange('country')).not.toBeExisting()
-    await expect(detail.interimRowChange('operation-codes')).not.toBeExisting()
-    // ... and everything else has one.
-    await expect(detail.interimChangeActions).toBeElementsArrayOfSize(5)
+    await expect(detail.interimRowChange('country')).toBeExisting()
+    await expect(detail.interimRowChange('operation-codes')).toBeExisting()
+    // ... as does everything else.
+    await expect(detail.interimChangeActions).toBeElementsArrayOfSize(7)
 
     // Name.
     await detail.changeInterimRow('site-name')
@@ -572,12 +572,16 @@ describe(`RA-698: answer a regulator's query on an in-year change request ${DOCK
       expect((await answers(body)).statusCode).toBe(422)
     }
 
-    // An interim site's country and recycling operations are locked too, and
-    // only an active interim site of the queried ORS can be answered.
-    for (const body of [{ country: 'Belgium' }, { operationCodes: ['R4'] }]) {
-      expect(
+    // An interim site's country and recycling operations are open to change
+    // (AC02B) but must be valid, and only an active interim site of the
+    // queried ORS can be answered.
+    for (const body of [
+      { country: 'x'.repeat(101) },
+      { operationCodes: ['R99'] }
+    ]) {
+      expect([400, 422]).toContain(
         (await answers(body, { interimSiteId: INTERIM.calais })).statusCode
-      ).toBe(422)
+      )
     }
     const removedInterimSite = await answers(
       { siteName: 'Removed depot' },
