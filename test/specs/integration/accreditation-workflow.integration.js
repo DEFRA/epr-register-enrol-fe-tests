@@ -6,6 +6,7 @@ import OperatorAccreditationPage from 'page-objects/operator-accreditation.page'
 import QueryTaskListPage from 'page-objects/query-task-list.page'
 import TaskListPage from 'page-objects/tasklist.page'
 import { QUERY_SECTIONS } from 'page-objects/cm-query.page'
+import { ukToday } from 'page-objects/cm-decision.page'
 
 import { accreditationYear, caseManagementFrontendUrl } from '../../config.js'
 import { createAccessibilityAudit } from '../../helpers/accessibility.js'
@@ -30,13 +31,9 @@ import {
   openSeededAccreditation,
   pauseBetweenStatusChanges,
   seededRegistrations,
-  startFirstApplicableAccreditation,
-  withdrawRestoreAndReplaceInterimSites
+  startFirstApplicableAccreditation
 } from '../../helpers/integration-organisation/seeded-accreditation-journey.js'
-import {
-  INTERIM_SITE_STATUSES,
-  SUBMISSION_INTERIM_SITE_NAME
-} from '../../helpers/integration-organisation/interim-site-statuses.js'
+import { SUBMISSION_INTERIM_SITE_NAME } from '../../helpers/integration-organisation/interim-site-statuses.js'
 import {
   COMBINED_ORS_BES_TASK,
   addOverseasSiteWithInterimSite,
@@ -64,10 +61,10 @@ import { reportDetails, reportStep } from '../../helpers/report-step.js'
 //   Test 1         apply for reprocessor accreditation, record the application
 //   Test 2         apply for exporter accreditation: keep the accredited
 //                  overseas sites, add the registered one, and add a new site
-//                  with two interim sites; withdraw and restore the first,
-//                  withdraw the second and add a third in its place, for the
-//                  accreditation API's interim site status tests (RA-781);
-//                  record the application
+//                  with two interim sites; record the application.
+//                  Withdrawing and restoring interim sites is
+//                  interim-site-withdrawal.integration.js, so a failure there
+//                  does not stop the accreditation workflow
 //   Accessibility  every page Tests 1 and 2 reached, checked as they reached
 //                  it, has no WCAG 2.1 A/AA violations: one test for each
 //                  journey, so a violation does not stop the journey itself
@@ -315,25 +312,6 @@ describe(`Accreditation workflow ${accreditationYear} on the run's organisation 
         `${interimSites.map(({ name, orsId }) => `${name} (ORS ${orsId})`).join(', ')}\n`
     )
 
-    // RA-781: a restored, a withdrawn and a replacement interim site, for the
-    // accreditation API tests to find by name once Test 4 grants it.
-    const statuses = await reportStep(
-      'Operator: withdraw and restore an interim site, withdraw another and add one in its place',
-      () =>
-        withdrawRestoreAndReplaceInterimSites(applicationId, {
-          interimSites,
-          interimSite: SUBMISSION_INTERIM_SITE,
-          checkPage
-        })
-    )
-    expect(statuses.restored.name).toBe(INTERIM_SITE_STATUSES.restored)
-    expect(statuses.withdrawn.name).toBe(INTERIM_SITE_STATUSES.withdrawn)
-    expect(statuses.replacement.name).toBe(INTERIM_SITE_STATUSES.replacement)
-    reportDetails('Interim site statuses', statuses)
-    process.stdout.write(
-      `Interim site changes: ${JSON.stringify(statuses.changes)}\n`
-    )
-
     await confirmOverseasSites({ checkPage })
     await expect(browser).toHaveUrl(
       expect.stringContaining('/accreditation/task-list/')
@@ -344,12 +322,11 @@ describe(`Accreditation workflow ${accreditationYear} on the run's organisation 
 
     return {
       material,
-      // What case management should show: the withdrawn interim site is not
-      // one of them.
+      // What case management should show: the new site and its interim
+      // sites.
       overseasSiteNames: [
         SUBMISSION_SITE.name,
-        statuses.restored.name,
-        statuses.replacement.name
+        ...interimSites.map(({ name }) => name)
       ]
     }
   }
@@ -481,7 +458,12 @@ describe(`Accreditation workflow ${accreditationYear} on the run's organisation 
   async function approveAndConfirmContact() {
     await pauseBetweenStatusChanges('before approving the work item')
     await reportStep('Case management: approve the work item', async () => {
-      await approveWorkItem({ note: APPROVAL_NOTE })
+      // Case management refuses a valid-from date before the accreditation
+      // year starts, so a next-year accreditation starts on 1 January.
+      const effectiveDate = [ukToday(), `${accreditationYear}-01-01`]
+        .sort()
+        .at(-1)
+      await approveWorkItem({ note: APPROVAL_NOTE, effectiveDate })
       process.stdout.write(
         `Approved the work item at ${new Date().toISOString()}\n`
       )

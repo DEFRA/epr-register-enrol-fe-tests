@@ -1,6 +1,4 @@
 import { browser, expect, $, $$ } from '@wdio/globals'
-import ReexHomePage from 'page-objects/reex-home.page'
-import ReexRegistrationPage from 'page-objects/reex-registration.page'
 import OperatorAccreditationPage from 'page-objects/operator-accreditation.page'
 import OverseasReprocessingSitesPage from 'page-objects/overseas-reprocessing-sites.page'
 import AddOrsSiteContactPage from 'page-objects/add-ors-site-contact.page'
@@ -14,9 +12,9 @@ import AddOrsConditionsOfExportPage from 'page-objects/add-ors-conditions-of-exp
 import { accreditationYear } from '../../config.js'
 import { addInterimSite } from '../interim-site-journey.js'
 import { addOverseasSiteWithInterimSite } from '../query-response-journey.js'
-import { handOffToRegisterEnrol } from './register-enrol-sign-in.js'
+import { operatorAccreditationLinks } from './accreditation-links.js'
+import { openRegisterEnrolPage } from './register-enrol-sign-in.js'
 import { seededOrganisation } from './seeded-organisation.js'
-import { signInAsSeededOperator } from './sign-in.js'
 
 // Steps the test-environment scenarios share, on the organisation seeded for
 // the run: opening one particular registration's accreditation, and working
@@ -61,47 +59,57 @@ export function seededRegistrations(
 }
 
 /**
- * Signs in to the Re-Ex frontend as the seeded operator, opens one
- * registration from the home page and follows its hand-off into its
- * accreditation. Leaves the browser on the accreditation landing page.
+ * The register-enrol accreditation page for one of the organisation's
+ * registrations:
+ *
+ *   /operator-accreditation/{organisation id}/{registration id}/{material}/{year}
+ *
+ * @param {import('./seeded-organisation.js').SeededRegistration} registration
+ * @param {import('./seeded-organisation.js').SeededOrganisation} organisation
+ * @param {number} [year]
+ */
+export function seededAccreditationUrl(
+  registration,
+  organisation,
+  year = accreditationYear
+) {
+  const link = operatorAccreditationLinks(organisation, { year }).find(
+    (candidate) =>
+      candidate.registrationNumber === registration.registrationNumber
+  )
+  if (!link) {
+    throw new Error(
+      `Registration ${registration.registrationNumber} is not organisation ${organisation.orgId}'s`
+    )
+  }
+  return link.url
+}
+
+/**
+ * Opens one registration's accreditation in epr-register-enrol-frontend
+ * directly (seededAccreditationUrl), signing in as the seeded operator if it
+ * asks, for reprocessors and exporters alike. Re-Ex's registration page no
+ * longer links to the next year's accreditation (it links to the /manage page
+ * instead), so the journey no longer starts there. Leaves the browser on the
+ * accreditation landing page.
  *
  * @param {import('./seeded-organisation.js').SeededRegistration} registration
  * @param {import('./seeded-organisation.js').SeededOrganisation} [organisation]
  *   the organisation it belongs to, when not the one seeded for the run
  * @returns {Promise<string | null>} the application's status there, or null
- *   when the registration offers no accreditation for accreditationYear
+ *   when the page shows no accreditation for accreditationYear
  */
 export async function openSeededAccreditation(
   registration,
   organisation = seededOrganisation()
 ) {
-  await signInAsSeededOperator(organisation)
-  if (registration.wasteProcessingType === 'exporter') {
-    await ReexHomePage.openExporting()
-  } else {
-    await ReexHomePage.openReprocessing()
-  }
-
-  const row = (await ReexHomePage.materialRows()).find((candidate) =>
-    candidate.href?.includes(
-      `/registrations/${registration.registrationNumber}/`
-    )
+  await openRegisterEnrolPage(
+    seededAccreditationUrl(registration, organisation),
+    organisation.email
   )
-  if (!row) {
-    throw new Error(
-      `Registration ${registration.registrationNumber} is not on organisation ${organisation.orgId}'s home page`
-    )
-  }
-  await ReexHomePage.openMaterial(row)
-
-  if (
-    !(await ReexRegistrationPage.hasApplyForAccreditationLink(
-      accreditationYear
-    ))
-  ) {
+  if (!(await OperatorAccreditationPage.applicationStatus.isExisting())) {
     return null
   }
-  await handOffToRegisterEnrol(accreditationYear, organisation.email)
   return OperatorAccreditationPage.applicationStatus.getText()
 }
 
@@ -125,7 +133,7 @@ export async function startFirstApplicableAccreditation(
     const name = `${registration.wasteProcessingType} ${registration.glassRecyclingProcess ?? registration.material}`
     if (!APPLICABLE_STATUSES.includes(status)) {
       skipped.push(
-        `${name}: ${status ?? `no ${accreditationYear} hand-off link`}`
+        `${name}: ${status ?? `no ${accreditationYear} accreditation to apply for`}`
       )
       continue
     }

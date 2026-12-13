@@ -1,10 +1,14 @@
-// The interim sites the integration workflow's exporter application (Test 2)
-// gives each status history to, and the accreditation API tests look for once
-// Test 4 has granted it (RA-781). Shared so the two agree on the names: the
-// API tests run in a process of their own, after the frontend run.
+// The interim sites the accreditation API tests look for on the exporter
+// accreditation the integration workflow grants (RA-781). Shared so the two
+// agree on the names: the API tests run in a process of their own, after the
+// frontend run.
 //
 // All three are on the new overseas site's interim sites, numbered from 1 as
-// addNewSiteWithInterimSites names them.
+// addNewSiteWithInterimSites names them. The workflow's Test 2 no longer
+// withdraws or restores any (that is interim-site-withdrawal.integration.js,
+// on an application of its own), so on its accreditation only the first two
+// exist, both never withdrawn: the API tests for the restored, withdrawn and
+// replacement ones fail until the workflow gives them those histories again.
 
 export const SUBMISSION_INTERIM_SITE_NAME = 'Penang Interim Storage Yard'
 
