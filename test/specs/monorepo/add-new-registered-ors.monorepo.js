@@ -148,10 +148,16 @@ describe('RA-659: add a new registered ORS to the change application @monorepo',
     await waitForPath('/submitted')
 
     await expect(UpdateOverseasSitePage.submittedPanel).toHaveText(
-      expect.stringContaining('In-year change application submitted')
+      expect.stringContaining('Change application submitted')
     )
     await expect(UpdateOverseasSitePage.submittedReference).toHaveText(
       SUBMISSION_REFERENCE
+    )
+    await expect(UpdateOverseasSitePage.submittedNext).toHaveText(
+      'A regulator will assess your application and email you when they’ve made their determination.'
+    )
+    await expect(UpdateOverseasSitePage.submittedNewOrs).toHaveText(
+      'You can export to a new overseas reprocessing site now, but cannot issue PERNs for waste sent to it until it has been approved and added to your accreditation.'
     )
     progress.submitted = true
   })
