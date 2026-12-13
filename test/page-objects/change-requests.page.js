@@ -141,6 +141,17 @@ class ChangeRequestsPage extends Page {
     return ids
   }
 
+  // The item id of the row for the ORS with this ORS id on this page, or
+  // undefined when no row has it.
+  async itemIdForOrs(orsId) {
+    for (const id of await this.rowItemIds()) {
+      if ((await this.orsId(id).getText()).trim() === orsId) {
+        return id
+      }
+    }
+    return undefined
+  }
+
   // The visible text of each filter's selected option.
   async selectedFilterText(select) {
     return select.$('option:checked').getText()

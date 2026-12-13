@@ -28,7 +28,10 @@ import {
   skipUnlessMonorepoRun
 } from '../../helpers/monorepo.js'
 import { continueReview } from '../../helpers/monorepo-case-management.js'
-import { signInAsOperator } from '../../helpers/monorepo-journey.js'
+import {
+  signInAsOperator,
+  waitForOrsName
+} from '../../helpers/monorepo-journey.js'
 import { reportDetails, reportStep } from '../../helpers/report-step.js'
 import { requireStage } from '../../helpers/require-stage.js'
 import { readSeededYear } from '../../helpers/seeded-year.js'
@@ -74,17 +77,14 @@ describe('RA-856: querying an update to a registered ORS @monorepo', () => {
   // finds it on the in-year change applications list.
   async function operatorItem() {
     await browser.url(`${MANAGE_PATH}/change-requests`)
-    for (const id of await ChangeRequestsPage.rowItemIds()) {
-      if (
-        (await ChangeRequestsPage.orsId(id).getText()).trim() === ORS.c.orsId
-      ) {
-        return {
-          itemId: id,
-          status: (await ChangeRequestsPage.status(id).getText()).trim()
-        }
-      }
+    const itemId = await ChangeRequestsPage.itemIdForOrs(ORS.c.orsId)
+    if (!itemId) {
+      return undefined
     }
-    return undefined
+    return {
+      itemId,
+      status: (await ChangeRequestsPage.status(itemId).getText()).trim()
+    }
   }
 
   async function waitForItemStatus(status) {
@@ -187,9 +187,7 @@ describe('RA-856: querying an update to a registered ORS @monorepo', () => {
     await CmWorkItemPage.assignToYourself()
     await CmWorkItemPage.startQuery()
     await waitForPath('/query')
-    await expect($('[data-testid="query-scope"]')).toHaveText(
-      'Overseas reprocessing site'
-    )
+    await expect(CmQueryPage.scope).toHaveText('Overseas reprocessing site')
     await CmQueryPage.sendQuery({ sections: [], reason: QUERY_NOTE })
     await CmWorkItemPage.waitUntilLoaded()
     await expect(CmWorkItemPage.stateTag).toHaveText(WORK_ITEM_STATES.queried)
@@ -236,11 +234,11 @@ describe('RA-856: querying an update to a registered ORS @monorepo', () => {
     await CmWorkItemPage.open(progress.workItemId)
     await CmWorkItemPage.waitUntilLoaded()
     await expect(CmWorkItemPage.stateTag).toHaveText(WORK_ITEM_STATES.updated)
-    await expect(
-      $('[data-testid="operator-response-new-siteName"]')
-    ).toHaveText(CORRECTED_NAME)
+    await expect(CmWorkItemPage.operatorResponseRow('new-siteName')).toHaveText(
+      CORRECTED_NAME
+    )
     // The name the update proposed is still shown as submitted.
-    await expect($('[data-testid="update-ors-row-site-name"]')).toHaveText(
+    await expect(CmWorkItemPage.updateOrsRow('site-name')).toHaveText(
       expect.stringContaining(NEW_NAME)
     )
   })
@@ -268,18 +266,11 @@ describe('RA-856: querying an update to a registered ORS @monorepo', () => {
   it('Operator: the ORS has the details as the operator corrected them', async function () {
     requireStage(this, progress, 'granted')
     await signInAsOperator()
-    await browser.url(OVERSEAS_SITES_PATH)
     // Confirming contact pushes the decision in the background.
-    await browser.waitUntil(
-      async () =>
-        (
-          await ManageOverseasSitesPage.siteName(ORS.c.siteId).getText()
-        ).includes(CORRECTED_NAME),
-      {
-        timeout: 30000,
-        interval: 1000,
-        timeoutMsg: 'The ORS never took the corrected name'
-      }
-    )
+    await waitForOrsName({
+      path: OVERSEAS_SITES_PATH,
+      siteId: ORS.c.siteId,
+      name: CORRECTED_NAME
+    })
   })
 })

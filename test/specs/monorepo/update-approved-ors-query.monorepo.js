@@ -1,11 +1,8 @@
 import { browser, expect } from '@wdio/globals'
 import AccreditationRequestsPage from 'page-objects/accreditation-requests.page'
-import {
-  enterAutocompleteValue,
-  waitForAutocomplete
-} from 'page-objects/accessible-autocomplete'
 import AddOrsSiteNamePage from 'page-objects/add-ors-site-name.page'
 import ChangeRequestDetailPage from 'page-objects/change-request-detail.page'
+import ChangeRequestResponsePage from 'page-objects/change-request-response.page'
 import CmQueryPage from 'page-objects/cm-query.page'
 import CmWorkItemPage from 'page-objects/cm-work-item.page'
 import ManageOverseasSitesPage from 'page-objects/manage-overseas-sites.page'
@@ -21,17 +18,21 @@ import {
   signInToCaseManagement
 } from '../../helpers/case-management-journey.js'
 
-import { getAccreditationChanges } from '../../helpers/case-management.js'
 import {
   UPDATE_OVERSEAS_SITE_TYPE_ID,
+  backendChangeItem,
   clearChangeRequests,
   discardOverseasSitesSnapshot,
   orsWorkItemsFor,
   resetOverseasSites,
-  skipUnlessMonorepoRun
+  skipUnlessMonorepoRun,
+  waitForBackendItemStatus
 } from '../../helpers/monorepo.js'
 import { continueReview } from '../../helpers/monorepo-case-management.js'
-import { signInAsOperator } from '../../helpers/monorepo-journey.js'
+import {
+  signInAsOperator,
+  waitForOrsName
+} from '../../helpers/monorepo-journey.js'
 import { reportDetails, reportStep } from '../../helpers/report-step.js'
 import { requireStage } from '../../helpers/require-stage.js'
 import { readSeededYear } from '../../helpers/seeded-year.js'
@@ -56,14 +57,15 @@ import {
 //                 charge, no payment page
 //   2 regulator   duly makes it, starts the assessment and queries it (a
 //                 reason only)
-//   3 operator    renames the ORS in the response, adds an interim site (AC02B)
-//                 and resubmits
+//   3 operator    renames the ORS in the response, adds two interim sites and
+//                 removes one again (AC02B), and resubmits
 //   4 regulator   sees the item Updated with the operator response: the new
-//                 name next to the town the update proposed, and the new
-//                 interim site
+//                 name next to the town the update proposed, and the interim
+//                 site that was kept, not the one removed
 //   5 regulator   continues the review, approves it and confirms contact:
 //                 Granted
-//   6 operator    the ORS has the corrected name and the town the update proposed
+//   6 operator    the ORS has the corrected name, the town the update proposed
+//                 and the interim site that was kept
 //
 // The run first deletes 50025's change requests and their work items, so check
 // nobody is testing on 50025 by hand. Approving changes the ORS for good, so
@@ -73,29 +75,20 @@ const NEW_TOWN = 'Vila Nova de Gaia'
 const CORRECTED_NAME = 'Porto Recycling Lda'
 const QUERY_NOTE = 'Please confirm the name of the site.'
 const INTERIM_NAME = 'Ghent Transfer Yard'
+const REMOVED_INTERIM_NAME = 'Antwerp Overflow Yard'
 
 describe('RA-856: querying an update to an approved ORS @monorepo', () => {
   const progress = {}
   let applicationId
 
-  async function backendItem() {
-    const { requests } = await getAccreditationChanges(
-      ORGANISATION_ID,
-      applicationId
-    )
-    return requests.flatMap((r) => r.sites).find((s) => s.orsId === ORS.b.orsId)
-  }
-
-  async function waitForItemStatus(status) {
-    await browser.waitUntil(
-      async () => (await backendItem())?.status === status,
-      {
-        timeout: 30000,
-        interval: 1000,
-        timeoutMsg: `The operator backend's item did not become ${status}`
-      }
-    )
-  }
+  const lookup = () => ({
+    organisationId: ORGANISATION_ID,
+    applicationId,
+    matches: (item) => item.orsId === ORS.b.orsId
+  })
+  const backendItem = () => backendChangeItem(lookup())
+  const waitForItemStatus = (status) =>
+    waitForBackendItemStatus({ ...lookup(), status })
 
   async function updateWorkItem() {
     const items = await orsWorkItemsFor({
@@ -186,7 +179,7 @@ describe('RA-856: querying an update to an approved ORS @monorepo', () => {
     await CmWorkItemPage.assignToYourself()
     await CmWorkItemPage.startQuery()
     await waitForPath('/query')
-    await expect($('[data-testid="query-scope"]')).toHaveText(
+    await expect(CmQueryPage.scope).toHaveText(
       'Overseas reprocessing site and BES evidence'
     )
     await CmQueryPage.sendQuery({ sections: [], reason: QUERY_NOTE })
@@ -195,7 +188,7 @@ describe('RA-856: querying an update to an approved ORS @monorepo', () => {
     progress.queried = true
   })
 
-  it('Operator: renames the ORS in a response and resubmits', async function () {
+  it('Operator: renames the ORS and changes its interim sites in a response, and resubmits', async function () {
     requireStage(this, progress, 'queried')
     await signInAsOperator()
     await waitForItemStatus('Queried')
@@ -217,26 +210,36 @@ describe('RA-856: querying an update to an approved ORS @monorepo', () => {
       await waitForPath(itemPath)
     })
 
-    // AC02B: an approved ORS update has interim sites, so the response can add one.
-    await reportStep('Operator: add an interim site', async () => {
-      await $('[data-testid="add-interim-site-link"]').click()
-      await waitForPath(`${itemPath}/response/interim-sites/new`)
-      await $('[data-testid="siteName-input"]').setValue(INTERIM_NAME)
-      await $('[data-testid="addressLine1-input"]').setValue('5 Dock Road')
-      await $('[data-testid="townOrCity-input"]').setValue('Ghent')
-      const country = $('[data-testid="country-input"]')
-      await waitForAutocomplete(country, { label: 'Country field' })
-      await enterAutocompleteValue(country, 'Belgium')
-      await $('label[for="operation-R13"]').click()
-      await $('[data-testid="contactName-input"]').setValue('Els Peeters')
-      await $('[data-testid="contactEmail-input"]').setValue(
-        'els@ghent.example'
-      )
-      await $('[data-testid="contactPhone-input"]').setValue('+32 9 123 45 67')
-      await $('[data-testid="continue-button"]').click()
+    // AC02B: an approved ORS update has interim sites, so the response can add
+    // and remove them.
+    await reportStep('Operator: add two interim sites', async () => {
+      await ChangeRequestResponsePage.addInterimSite({
+        siteName: INTERIM_NAME,
+        townOrCity: 'Ghent',
+        country: 'Belgium',
+        codes: ['R13']
+      })
       await waitForPath(itemPath)
-      await expect($('[data-testid="interim-sites"]')).toHaveText(
+      await ChangeRequestResponsePage.addInterimSite({
+        siteName: REMOVED_INTERIM_NAME,
+        townOrCity: 'Antwerp',
+        country: 'Belgium',
+        codes: ['R13']
+      })
+      await waitForPath(itemPath)
+      await expect(ChangeRequestDetailPage.interimSites).toHaveText(
+        expect.stringContaining(REMOVED_INTERIM_NAME)
+      )
+    })
+
+    await reportStep('Operator: remove one of them', async () => {
+      await ChangeRequestDetailPage.removeInterimSite(REMOVED_INTERIM_NAME)
+      await waitForPath(itemPath)
+      await expect(ChangeRequestDetailPage.interimSites).toHaveText(
         expect.stringContaining(INTERIM_NAME)
+      )
+      await expect(ChangeRequestDetailPage.interimSites).not.toHaveText(
+        expect.stringContaining(REMOVED_INTERIM_NAME)
       )
     })
 
@@ -263,14 +266,16 @@ describe('RA-856: querying an update to an approved ORS @monorepo', () => {
     await CmWorkItemPage.open(progress.workItemId)
     await CmWorkItemPage.waitUntilLoaded()
     await expect(CmWorkItemPage.stateTag).toHaveText(WORK_ITEM_STATES.updated)
-    await expect(
-      $('[data-testid="operator-response-new-siteName"]')
-    ).toHaveText(CORRECTED_NAME)
-    await expect(
-      $('[data-testid="operator-response-interim-structure"]')
-    ).toHaveText(expect.stringContaining(INTERIM_NAME))
+    await expect(CmWorkItemPage.operatorResponseRow('new-siteName')).toHaveText(
+      CORRECTED_NAME
+    )
+    const interim = CmWorkItemPage.operatorResponseRow('interim-structure')
+    await expect(interim).toHaveText(expect.stringContaining(INTERIM_NAME))
+    await expect(interim).not.toHaveText(
+      expect.stringContaining(REMOVED_INTERIM_NAME)
+    )
     // The town the update proposed is still shown as submitted.
-    await expect($('[data-testid="update-ors-row-location"]')).toHaveText(
+    await expect(CmWorkItemPage.updateOrsRow('location')).toHaveText(
       expect.stringContaining(NEW_TOWN)
     )
   })
@@ -298,23 +303,24 @@ describe('RA-856: querying an update to an approved ORS @monorepo', () => {
   it('Operator: the ORS has the details as the operator corrected them', async function () {
     requireStage(this, progress, 'granted')
     await signInAsOperator()
-    await browser.url(OVERSEAS_SITES_PATH)
     // Confirming contact pushes the decision in the background.
-    await browser.waitUntil(
-      async () =>
-        (
-          await ManageOverseasSitesPage.siteName(ORS.b.siteId).getText()
-        ).includes(CORRECTED_NAME),
-      {
-        timeout: 30000,
-        interval: 1000,
-        timeoutMsg: 'The ORS never took the corrected name'
-      }
-    )
+    await waitForOrsName({
+      path: OVERSEAS_SITES_PATH,
+      siteId: ORS.b.siteId,
+      name: CORRECTED_NAME
+    })
     await ManageOverseasSitesPage.changeSite(ORS.b.siteId)
     await waitForPath(`/update/${ORS.b.siteId}`)
     await expect(UpdateOverseasSitePage.rowValue('location')).toHaveText(
       expect.stringContaining(NEW_TOWN)
     )
+    // AC02B: the interim site added in the response is on the ORS, and the one
+    // removed from it never was.
+    expect(
+      await UpdateOverseasSitePage.interimKeyNamed(INTERIM_NAME)
+    ).toBeTruthy()
+    expect(
+      await UpdateOverseasSitePage.interimKeyNamed(REMOVED_INTERIM_NAME)
+    ).toBeUndefined()
   })
 })

@@ -1,5 +1,6 @@
 import { browser, expect } from '@wdio/globals'
 import LoginPage from 'page-objects/login.page'
+import ManageOverseasSitesPage from 'page-objects/manage-overseas-sites.page'
 import OperatorAccreditationPage from 'page-objects/operator-accreditation.page'
 import TaskListPage from 'page-objects/tasklist.page'
 
@@ -119,4 +120,27 @@ async function completeExporterTasks() {
   // What is left: BES evidence.
   await completeOutstandingTasks({ isExporter: true })
   return material
+}
+
+/**
+ * Waits for the overseas sites list at `path` to show the ORS under `name`.
+ * It loads the page again on each attempt, as a decision pushed in the
+ * background after the page loaded would never show on it.
+ *
+ * @param {{ path: string, siteId: number, name: string }} options
+ */
+export async function waitForOrsName({ path, siteId, name }) {
+  await browser.waitUntil(
+    async () => {
+      await browser.url(path)
+      return (
+        await ManageOverseasSitesPage.siteName(siteId).getText()
+      ).includes(name)
+    },
+    {
+      timeout: 30000,
+      interval: 1000,
+      timeoutMsg: `The ORS never took the name ${name}`
+    }
+  )
 }

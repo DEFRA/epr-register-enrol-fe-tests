@@ -161,15 +161,7 @@ describe('RA-683: update a registered ORS and submit it @monorepo', () => {
   it('View on the in-year change applications list shows the changed details', async function () {
     requireStage(this, progress, 'submitted')
     await browser.url(`${MANAGE_PATH}/change-requests`)
-    let itemId
-    for (const id of await ChangeRequestsPage.rowItemIds()) {
-      if (
-        (await ChangeRequestsPage.orsId(id).getText()).trim() === ORS.c.orsId
-      ) {
-        itemId = id
-        break
-      }
-    }
+    const itemId = await ChangeRequestsPage.itemIdForOrs(ORS.c.orsId)
     // wdio's expect takes no message argument, so name the ORS in the failure.
     if (!itemId) {
       throw new Error(`No in-year change row for ORS ${ORS.c.orsId}`)
