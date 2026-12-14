@@ -17,7 +17,7 @@ import {
 import { signInAsOperator } from '../../helpers/monorepo-journey.js'
 import { reportDetails, reportStep } from '../../helpers/report-step.js'
 import { readSeededYear } from '../../helpers/seeded-year.js'
-import { waitForUrl } from '../../helpers/wait-for-url.js'
+import { waitForPath, waitForUrl } from '../../helpers/wait-for-url.js'
 import {
   MANAGE_PATH,
   MATERIAL,
@@ -50,6 +50,7 @@ import {
 // requests page shows the upload message, linking to the site.
 
 const DELHI = ORS.delhi
+const LYON = ORS.lyon
 
 const MAX_FILES_MESSAGE =
   'You can only upload a maximum of 10 files as evidence of broadly equivalent standards.'
@@ -274,5 +275,68 @@ describe('RA-495: an add-ORS BES upload is checked against the files the site al
       applicationId
     )
     expect(activeRequest?.status).toBe('InProgress')
+  })
+
+  // RA-902: Delhi needs BES evidence, so its row is marked for completion
+  // until a file is uploaded.
+  it('marks the required BES row until a clean file is uploaded, then lists the file', async () => {
+    await resetOrganisation()
+    await browser.url(OVERSEAS_SITES_PATH)
+    await ManageOverseasSitesPage.addToAccreditation(DELHI.siteId)
+    await waitForPath(`/add/${DELHI.siteId}`)
+    await expect(AddToAccreditationPage.rowMissingTag('bes-evidence')).toExist()
+
+    await reportStep('Operator: upload a clean file for Delhi', async () => {
+      await openDelhiBesUpload()
+      await BesEvidencePage.submitUpload('business-plan.pdf')
+      await waitForPath(`/add/${DELHI.siteId}`)
+    })
+
+    await expect(
+      AddToAccreditationPage.rowMissingTag('bes-evidence')
+    ).not.toExist()
+    const [fileId] = await AddToAccreditationPage.besEvidenceFileIds()
+    await expect(AddToAccreditationPage.besEvidenceFilename(fileId)).toHaveText(
+      expect.stringContaining('business-plan')
+    )
+    await AddToAccreditationPage.deleteBesFile(fileId)
+  })
+
+  // RA-902: Lyon (France) needs no BES evidence, but it is offered, and
+  // optional.
+  it('offers optional BES evidence for a site in the EU, untagged, and takes a file', async () => {
+    await resetOrganisation()
+    await browser.url(OVERSEAS_SITES_PATH)
+    await ManageOverseasSitesPage.addToAccreditation(LYON.siteId)
+    await waitForPath(`/add/${LYON.siteId}`)
+
+    await expect(AddToAccreditationPage.rowAction('bes-evidence')).toHaveText(
+      expect.stringContaining('Add information')
+    )
+    await expect(
+      AddToAccreditationPage.rowMissingTag('bes-evidence')
+    ).not.toExist()
+
+    await reportStep('Operator: upload an optional file for Lyon', async () => {
+      await browser.url(`${changePath}/add/${LYON.siteId}/bes-evidence`)
+      await BesEvidencePage.submitUpload('business-plan.pdf')
+      await waitForPath(`/add/${LYON.siteId}`)
+    })
+
+    const [fileId] = await AddToAccreditationPage.besEvidenceFileIds()
+    await expect(AddToAccreditationPage.besEvidenceFilename(fileId)).toHaveText(
+      expect.stringContaining('business-plan')
+    )
+    await expect(
+      AddToAccreditationPage.rowMissingTag('bes-evidence')
+    ).not.toExist()
+
+    const { activeRequest } = await getAccreditationChanges(
+      ORGANISATION_ID,
+      applicationId
+    )
+    const site = activeRequest.sites.find((s) => s.siteId === LYON.siteId)
+    expect(site.besEvidence.besEvidenceUploads).toHaveLength(1)
+    expect(site.isComplete).toBe(true)
   })
 })
