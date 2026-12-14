@@ -38,7 +38,7 @@ class CmWorkItemsPage extends Page {
   }
 
   // An "Application type" option's checkbox, by value: re-accreditation,
-  // registration or in-year-change.
+  // new-ors, update-ors, withdraw-ors or tonnage-band-upgrade.
   applicationTypeOption(value) {
     return $(`input[name="applicationType"][value="${value}"]`)
   }
@@ -49,8 +49,8 @@ class CmWorkItemsPage extends Page {
    *
    * @param {string} name organisation name or ID
    * @param {object} [options]
-   * @param {string} [options.applicationType] an Application type option's
-   *   value, e.g. in-year-change
+   * @param {string | string[]} [options.applicationType] an Application type
+   *   option's value, e.g. update-ors, or several, which the list ORs
    */
   async filterApplications(name, { applicationType } = {}) {
     await this.organisationFilterToggle.waitForDisplayed({ timeout: 30000 })
@@ -66,12 +66,14 @@ class CmWorkItemsPage extends Page {
       }
       // GOV.UK checkboxes hide the input under their own drawn box, so it
       // never counts as displayed: tick it through its label.
-      const option = this.applicationTypeOption(applicationType)
-      await option.waitForExist()
-      if (!(await option.isSelected())) {
-        await this.clickReliably(
-          $(`label[for="${await option.getAttribute('id')}"]`)
-        )
+      for (const value of [applicationType].flat()) {
+        const option = this.applicationTypeOption(value)
+        await option.waitForExist()
+        if (!(await option.isSelected())) {
+          await this.clickReliably(
+            $(`label[for="${await option.getAttribute('id')}"]`)
+          )
+        }
       }
     }
     await this.clickReliably(this.applyFiltersButton)
