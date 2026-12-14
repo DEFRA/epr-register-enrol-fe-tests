@@ -39,7 +39,7 @@ export async function signInToCaseManagement() {
  * @param {string} [options.reference]    The application reference, to pick
  *   out one particular application rather than the first of its type.
  * @param {string} [options.applicationType] An Application type filter
- *   option's value, e.g. in-year-change, to list only that type.
+ *   option's value, e.g. update-ors, to list only that type.
  * @param {string} [options.submissionReference] An in-year change's SUB
  *   reference, as the operator was given it, to pick out its work item when
  *   its own reference is not known.

@@ -301,11 +301,12 @@ describe('RA-782: an ORS update reviewed, approved and refused in case managemen
     await signInToCaseManagement()
 
     const listed = await reportStep(
-      'Regulator: filter the applications by organisation and In-year change',
+      'Regulator: filter the applications by organisation, Update ORS and New ORS',
       async () => {
         await CmWorkItemsPage.open()
+        // A's update and C's add: the ticked options are OR'd.
         await CmWorkItemsPage.filterApplications(ORGANISATION_NAME, {
-          applicationType: 'in-year-change'
+          applicationType: ['update-ors', 'new-ors']
         })
         return CmWorkItemsPage.workItems()
       }
