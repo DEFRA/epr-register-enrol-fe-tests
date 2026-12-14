@@ -11,6 +11,15 @@ class InYearBankTransferPage extends Page {
     return $('[data-testid="bank-amount"]')
   }
 
+  // RA-835: shown only when the request includes a new ORS.
+  get whatHappensNextHeading() {
+    return $('[data-testid="bank-transfer-next-heading"]')
+  }
+
+  get newOrsParagraph() {
+    return $('[data-testid="bank-transfer-new-ors"]')
+  }
+
   get paymentReference() {
     return $('[data-testid="bank-payment-reference"]')
   }
