@@ -61,7 +61,15 @@ export const MONOREPO_ORGS = {
   }
 }
 
-const CASE_MANAGEMENT_DATABASE = 'epr-register-case-management'
+export const CASE_MANAGEMENT_DATABASE = 'epr-register-case-management'
+
+/**
+ * The references case management gives an ORS in-year change and a
+ * submission. RA-497: new in-year change references have a 4-digit sequence,
+ * stored ones 5. The submission sequence is 4 digits or more.
+ */
+export const IN_YEAR_CHANGE_REFERENCE = /^IYC-ORS-\d{4}-\d{4,5}$/
+export const SUBMISSION_REFERENCE = /^SUB-\d{4}-\d{4,}$/
 
 /**
  * The monorepo's MongoDB container: the compose service named mongodb that

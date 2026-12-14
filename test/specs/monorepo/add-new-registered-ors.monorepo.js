@@ -12,6 +12,8 @@ import UpdateOverseasSitePage from 'page-objects/update-overseas-site.page'
 
 import {
   ADD_NEW_OVERSEAS_SITE_TYPE_ID,
+  IN_YEAR_CHANGE_REFERENCE,
+  SUBMISSION_REFERENCE,
   clearChangeRequests,
   discardOverseasSitesSnapshot,
   orsWorkItemsFor,
@@ -62,8 +64,6 @@ const NEW_ORS = {
 }
 
 const NEW_SITE_ITEM_PATH = /\/new-overseas-site\/([0-9a-f-]{36})\//
-const IN_YEAR_CHANGE_REFERENCE = /^IYC-ORS-\d{4}-\d{4,5}$/
-const SUBMISSION_REFERENCE = /^SUB-\d{4}-\d{4,}$/
 const ORS_ID = /^\d{3}$/
 
 /**

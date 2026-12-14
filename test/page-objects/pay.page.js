@@ -1,5 +1,6 @@
 import { expect } from '@wdio/globals'
 import { Page } from 'page-objects/page'
+import { withTonnageCharges } from 'page-objects/tonnage-charges.mixin'
 
 // The two ways /pay can ask how to pay. Under the card limit, for a regulator
 // GOV.UK Pay serves, the operator chooses card or bank transfer; otherwise
@@ -12,8 +13,10 @@ export const PAYMENT_OPTIONS = Object.freeze({
 
 // RA-600: after the declaration, a charged in-year change asks how to pay
 // (/pay): card through GOV.UK Pay or bank transfer. Returning to pay later
-// uses the same page with ?resume=1.
-class PayPage extends Page {
+// uses the same page with ?resume=1. RA-497: the charges card it shares with
+// the tonnage band upgrade review page (withTonnageCharges); other in-year
+// changes show only its total.
+class PayPage extends withTonnageCharges(Page) {
   get submittedPanel() {
     return $('[data-testid="submitted-panel"]')
   }
@@ -26,19 +29,6 @@ class PayPage extends Page {
   // heading. Straight after submit the submitted panel heads the page instead.
   get howToPayHeading() {
     return $('[data-testid="page-heading"]')
-  }
-
-  // RA-497: a charge row's amount, by its key (admin-fee, tonnage-band).
-  charge(key) {
-    return $(`[data-testid="charge-${key}"]`)
-  }
-
-  get adminFeeNotice() {
-    return $('[data-testid="admin-fee-notice"]')
-  }
-
-  get total() {
-    return $('[data-testid="total"]')
   }
 
   get payByCard() {

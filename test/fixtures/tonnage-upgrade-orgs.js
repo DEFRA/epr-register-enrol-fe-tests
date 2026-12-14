@@ -4,7 +4,7 @@
 // explore"), which no other spec drives; the frontend's stub
 // (src/server/common/constants/test-orgs.js) gives the stub operator both.
 // No dev seed gives an accreditation a tonnage band, so the spec sets one in
-// MongoDB before and puts it back after (helpers/sandbox-mongo.js). Not org
+// MongoDB before and takes it away after (helpers/sandbox-mongo.js). Not org
 // 50020: mgmt-tests' tonnage spec sets that one's band.
 
 import { exporterApplicationId } from './change-request-seed.js'

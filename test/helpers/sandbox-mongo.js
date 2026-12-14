@@ -8,6 +8,7 @@ import {
   mongoshArgs,
   OPERATOR_DATABASE
 } from './docker.js'
+import { CASE_MANAGEMENT_DATABASE } from './monorepo.js'
 
 /**
  * Helpers that reach into the docker-compose sandbox's MongoDB (compose.yml's
@@ -707,7 +708,9 @@ export async function unlinkApplicationFromRegistration(entityId) {
   }
 }
 
-// PlannedTonnageBand as the accreditation application stores it (an int).
+// PlannedTonnageBand as the accreditation application stores it: an int, the
+// enum member's ordinal (the backend's AccreditationApplicationPrns.cs,
+// UpTo500 first). Reordering or inserting a member there changes these.
 const STORED_TONNAGE_BAND = Object.freeze({
   UpTo500: 0,
   UpTo5000: 1,
@@ -753,7 +756,9 @@ export async function setAccreditationTonnageBand(applicationId, band) {
   return before === null ? null : STORED_TONNAGE_BAND_NAMES[before]
 }
 
-const TONNAGE_UPGRADE_TYPE_ID = 'upgrade-tonnage-band'
+// A tonnage band upgrade's case management work item type, which the frontend's
+// change requests list filters by too (?type=).
+export const TONNAGE_UPGRADE_TYPE_ID = 'upgrade-tonnage-band'
 
 /**
  * RA-497: deletes the organisation's tonnage band upgrade requests (and none
@@ -776,7 +781,7 @@ export async function clearTonnageBandUpgrades(organisationId) {
     tonnageBandUpgrade: { $ne: null }
   })
   return sandboxMongosh(`
-    const caseManagement = db.getSiblingDB('epr-register-case-management')
+    const caseManagement = db.getSiblingDB('${CASE_MANAGEMENT_DATABASE}')
     const requestIds = caseManagement.workItems.distinct(
       'payload.operatorRequestId',
       ${workItemFilter}

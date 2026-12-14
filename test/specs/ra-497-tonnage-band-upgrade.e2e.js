@@ -6,12 +6,16 @@ import UpgradeTonnageTopBandPage from 'page-objects/upgrade-tonnage-top-band.pag
 import UpgradeTonnageReviewPage from 'page-objects/upgrade-tonnage-review.page'
 import SubmitApplicationPage from 'page-objects/submit-application.page'
 import PayPage from 'page-objects/pay.page'
+import InYearChangeApplicationPage from 'page-objects/in-year-change-application.page'
 import ChangeRequestsPage from 'page-objects/change-requests.page'
+import ChangeRequestDetailPage from 'page-objects/change-request-detail.page'
 import {
   DOCKER_ONLY_TAG,
   skipDockerOnlyOnDeployedEnvironment
 } from '../helpers/docker-only.js'
+import { SUBMISSION_REFERENCE } from '../helpers/monorepo.js'
 import {
+  TONNAGE_UPGRADE_TYPE_ID,
   clearTonnageBandUpgrades,
   markTonnageBandUpgradeDulyMade,
   setAccreditationTonnageBand
@@ -27,14 +31,18 @@ import { TOP_BAND_ORG, UPGRADE_ORG } from '../fixtures/tonnage-upgrade-orgs.js'
 // change pay page. The band itself is unchanged until the regulator grants
 // the request (mgmt-tests' ra-499-838 spec covers that). Afterwards the link
 // follows the request: an unsubmitted draft resumes its review page, an
-// unpaid one its pay page, and one waiting for the regulator's decision opens
+// unpaid one opens its submitted application page (as the manage page's View
+// and pay does), and one waiting for the regulator's decision opens
 // the In-year change applications list filtered to tonnage band upgrades. An
-// accreditation on the highest band is told there is none higher.
+// accreditation on the highest band is told there is none higher, and its
+// Return to home goes back to the manage page.
 //
 // No dev seed gives an accreditation a tonnage band, so `before` puts org
 // 50045 on the lowest band and org 50046 on the highest
-// (test/fixtures/tonnage-upgrade-orgs.js), and `after` puts both back and
-// deletes the tonnage band upgrade requests made here. The its run in file
+// (test/fixtures/tonnage-upgrade-orgs.js), and `after` takes both bands away
+// again (the seed gives them none, so a killed run can't leave its band behind
+// as the one to restore) and deletes the tonnage band upgrade requests made
+// here. The its run in file
 // order: each starts from where the one before left the request.
 //
 // Charges (the backend's annual accreditation fee table): up to 500 tonnes
@@ -48,12 +56,14 @@ describe(`RA-497: upgrade tonnage band ${DOCKER_ONLY_TAG}`, () => {
   }
   const ADMIN_FEE = '£100.00'
   const ADMIN_FEE_NOTICE = `There is a ${ADMIN_FEE} admin fee on tonnage band upgrade.`
-  const TONNAGE_CHANGE_REQUESTS_QUERY = '?type=upgrade-tonnage-band'
+  const TONNAGE_CHANGE_REQUESTS_QUERY = `?type=${TONNAGE_UPGRADE_TYPE_ID}`
 
   const { managePath, upgradeTonnagePath } = UPGRADE_ORG
   const stepPath = (step) => `${upgradeTonnagePath}/${step}`
 
-  const originalBands = new Map()
+  // The orgs `before` has started to give a band, for `after` to clean up
+  // (none when the suite is skipped).
+  const bandedOrgs = []
   // The request this run submits, read from its pay page's URL.
   let requestId
 
@@ -63,18 +73,16 @@ describe(`RA-497: upgrade tonnage band ${DOCKER_ONLY_TAG}`, () => {
       [UPGRADE_ORG, 'UpTo500'],
       [TOP_BAND_ORG, 'Over10000']
     ]) {
+      bandedOrgs.push(org)
       await clearTonnageBandUpgrades(org.organisationId)
-      originalBands.set(
-        org,
-        await setAccreditationTonnageBand(org.applicationId, band)
-      )
+      await setAccreditationTonnageBand(org.applicationId, band)
     }
   })
 
   after(async () => {
-    for (const [org, band] of originalBands) {
+    for (const org of bandedOrgs) {
       await clearTonnageBandUpgrades(org.organisationId)
-      await setAccreditationTonnageBand(org.applicationId, band)
+      await setAccreditationTonnageBand(org.applicationId, null)
     }
   })
 
@@ -89,7 +97,7 @@ describe(`RA-497: upgrade tonnage band ${DOCKER_ONLY_TAG}`, () => {
     await LoginPage.signOut()
   })
 
-  async function openUpgradeTonnage(org = UPGRADE_ORG) {
+  async function followUpgradeTonnageLink(org = UPGRADE_ORG) {
     await ManageRegistrationAccreditationPage.open(org.managePath)
     await expect(
       ManageRegistrationAccreditationPage.upgradeTonnageLink
@@ -97,16 +105,21 @@ describe(`RA-497: upgrade tonnage band ${DOCKER_ONLY_TAG}`, () => {
     await ManageRegistrationAccreditationPage.openUpgradeTonnage()
   }
 
-  // The review and pay pages share the charges card.
+  // The review and pay pages share the charges card: the admin fee row has no
+  // details.
   async function expectCharges(page, { tonnageBand, total }) {
     await expect(page.charge('admin-fee')).toHaveText(ADMIN_FEE)
+    await expect(page.chargeDetails('admin-fee')).toHaveText('')
     await expect(page.charge('tonnage-band')).toHaveText(tonnageBand)
+    await expect(page.chargeDetails('tonnage-band')).toHaveText(
+      'Tonnage band upgrade'
+    )
     await expect(page.total).toHaveText(total)
     await expect(page.adminFeeNotice).toHaveText(ADMIN_FEE_NOTICE)
   }
 
   it('offers only the bands above the current one, and asks for one', async () => {
-    await openUpgradeTonnage()
+    await followUpgradeTonnageLink()
     await waitForPath(stepPath('band'))
 
     await expect(UpgradeTonnageBandPage.pageHeading).toHaveText(
@@ -137,7 +150,7 @@ describe(`RA-497: upgrade tonnage band ${DOCKER_ONLY_TAG}`, () => {
   })
 
   it('reviews the new band and its charge, and Change goes back to the bands', async () => {
-    await openUpgradeTonnage()
+    await followUpgradeTonnageLink()
     await waitForPath(stepPath('band'))
     await UpgradeTonnageBandPage.chooseBand('UpTo5000')
 
@@ -189,7 +202,7 @@ describe(`RA-497: upgrade tonnage band ${DOCKER_ONLY_TAG}`, () => {
   })
 
   it('cancels the draft from the review page, back to the manage page', async () => {
-    await openUpgradeTonnage()
+    await followUpgradeTonnageLink()
     await waitForPath(stepPath('review'))
     await UpgradeTonnageReviewPage.cancel()
 
@@ -203,7 +216,7 @@ describe(`RA-497: upgrade tonnage band ${DOCKER_ONLY_TAG}`, () => {
   })
 
   it('asks for the declaration, then submits and asks how to pay', async () => {
-    await openUpgradeTonnage()
+    await followUpgradeTonnageLink()
     await waitForPath(stepPath('band'))
     await UpgradeTonnageBandPage.chooseBand('UpTo5000')
     await waitForPath(stepPath('review'))
@@ -237,7 +250,7 @@ describe(`RA-497: upgrade tonnage band ${DOCKER_ONLY_TAG}`, () => {
     // reference.
     const references = await PayPage.references.map((el) => el.getText())
     if (references.length > 0) {
-      expect(references).toEqual([expect.stringMatching(/^SUB-\d{4}-\d{4,}$/)])
+      expect(references).toEqual([expect.stringMatching(SUBMISSION_REFERENCE)])
     }
     await expectCharges(PayPage, {
       tonnageBand: '£1,638.00',
@@ -249,8 +262,10 @@ describe(`RA-497: upgrade tonnage band ${DOCKER_ONLY_TAG}`, () => {
     await waitForPath(managePath)
   })
 
-  it('takes an unpaid request back to its pay page', async () => {
-    expect(requestId).toBeDefined()
+  it('takes an unpaid request to its submitted application page', async function () {
+    if (!requestId) {
+      this.skip()
+    }
     await ManageRegistrationAccreditationPage.open(managePath)
     const row = `submission-${requestId}`
     await expect(
@@ -261,23 +276,49 @@ describe(`RA-497: upgrade tonnage band ${DOCKER_ONLY_TAG}`, () => {
     ).toHaveText(expect.stringContaining('View and pay'))
 
     await ManageRegistrationAccreditationPage.openUpgradeTonnage()
-    await waitForPath(`${managePath}/change-applications/${requestId}/pay`)
-    expect(new URL(await browser.getUrl()).searchParams.get('resume')).toBe('1')
-    await expect(PayPage.submittedPanel).not.toBeExisting()
-    // RA-777: the question alone, without the submitted panel or charges.
-    await expect(PayPage.howToPayHeading).toHaveText(
-      'How would you like to pay?'
+    const applicationPath = `${managePath}/change-applications/${requestId}`
+    await waitForPath(applicationPath)
+    await expect(InYearChangeApplicationPage.pageHeading).toHaveText(
+      'In-year change application'
     )
-    await expect(PayPage.total).not.toBeExisting()
-    await expect(PayPage.payLaterButton).not.toBeExisting()
+    // One row: the band asked for, with the band it is on now.
+    await expect(InYearChangeApplicationPage.sitesHeading).toHaveText('Tonnage')
+    await expect(InYearChangeApplicationPage.sites).toBeElementsArrayOfSize(1)
+    await expect(InYearChangeApplicationPage.sites[0]).toHaveText(
+      expect.stringContaining(BAND_LABELS.UpTo5000)
+    )
+    await expect(InYearChangeApplicationPage.sites[0]).toHaveText(
+      expect.stringContaining(`Current tonnage band: ${BAND_LABELS.UpTo500}`)
+    )
+    await expect(InYearChangeApplicationPage.requestTypes[0]).toHaveText(
+      'Tonnage band upgrade'
+    )
+    // £2,184 - £546 = £1,638, plus the admin fee.
+    await expect(InYearChangeApplicationPage.siteCharges[0]).toHaveText(
+      '£1,738.00'
+    )
+    await expect(InYearChangeApplicationPage.adminFeeNotice).toHaveText(
+      ADMIN_FEE_NOTICE
+    )
+    await expect(InYearChangeApplicationPage.outstandingTotal).toHaveText(
+      '£1,738.00'
+    )
+    await expect(
+      InYearChangeApplicationPage.payApplicationChargeButton
+    ).toHaveText('Pay application charge')
+    await expect(
+      InYearChangeApplicationPage.payApplicationChargeButton
+    ).toHaveAttribute('href', `${applicationPath}/pay?resume=1`)
   })
 
-  it('takes a paid request awaiting a decision to the tonnage change applications', async () => {
-    expect(requestId).toBeDefined()
+  it('takes a paid request awaiting a decision to the tonnage change applications', async function () {
+    if (!requestId) {
+      this.skip()
+    }
     // The regulator has the bank transfer and duly makes the request.
     await markTonnageBandUpgradeDulyMade(requestId)
 
-    await openUpgradeTonnage()
+    await followUpgradeTonnageLink()
     await waitForUrl((url) => {
       const { pathname, search } = new URL(url)
       return (
@@ -293,10 +334,18 @@ describe(`RA-497: upgrade tonnage band ${DOCKER_ONLY_TAG}`, () => {
     await expect(ChangeRequestsPage.typeCells[0]).toHaveText(
       'Tonnage band upgrade'
     )
+
+    // Its page shows the in-year change reference case management gave it
+    // (new references have a 4-digit sequence).
+    const [itemId] = await ChangeRequestsPage.rowItemIds()
+    await ChangeRequestsPage.openItem(itemId)
+    await expect(ChangeRequestDetailPage.requestReference).toHaveText(
+      /^IYC-TON-\d{4}-\d{4}$/
+    )
   })
 
   it('tells an accreditation on the highest band there is none higher', async () => {
-    await openUpgradeTonnage(TOP_BAND_ORG)
+    await followUpgradeTonnageLink(TOP_BAND_ORG)
     await waitForPath(`${TOP_BAND_ORG.upgradeTonnagePath}/top-band`)
 
     await expect(UpgradeTonnageTopBandPage.pageHeading).toHaveText(
@@ -316,6 +365,10 @@ describe(`RA-497: upgrade tonnage band ${DOCKER_ONLY_TAG}`, () => {
     )
     await expect(UpgradeTonnageTopBandPage.returnHomeLink).toHaveText(
       'Return to home'
+    )
+    await expect(UpgradeTonnageTopBandPage.returnHomeLink).toHaveAttribute(
+      'href',
+      TOP_BAND_ORG.managePath
     )
   })
 })
