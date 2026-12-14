@@ -247,26 +247,26 @@ describe('RA-739: an add-ORS change request reaches case management @monorepo', 
     progress.raised = true
   })
 
-  it('Regulator: lists each site as its own "Add registered ORS to accreditation" request under the In-year change filter', async function () {
+  it('Regulator: lists each site as its own "Add registered ORS to accreditation" request under the New ORS filter', async function () {
     requireStage(this, progress, 'raised')
     await signInToCaseManagement()
 
     const listed = await reportStep(
-      'Regulator: filter the applications by organisation and In-year change',
+      'Regulator: filter the applications by organisation and New ORS',
       async () => {
         await CmWorkItemsPage.open()
         await CmWorkItemsPage.filterApplications(ORGANISATION_NAME, {
-          applicationType: 'in-year-change'
+          applicationType: 'new-ors'
         })
         await expect(
-          CmWorkItemsPage.applicationTypeOption('in-year-change')
+          CmWorkItemsPage.applicationTypeOption('new-ors')
         ).toBeSelected()
         return CmWorkItemsPage.workItems()
       }
     )
     reportDetails('Listed', listed)
 
-    // Only the in-year change applications, one per site.
+    // Only the new ORS applications, one per site.
     expect(listed).toHaveLength(SITES.length)
     for (const item of Object.values(progress.items)) {
       const card = listed.find(({ reference }) => reference === item.reference)
