@@ -68,6 +68,10 @@ class ChangeRequestDetailPage extends Page {
     return $('[data-testid="interim-sites-heading"]')
   }
 
+  get interimSites() {
+    return $('[data-testid="interim-sites"]')
+  }
+
   get interimSiteRows() {
     return $$('[data-testid="interim-sites"] [data-testid^="interim-site-"]')
   }
@@ -160,6 +164,17 @@ class ChangeRequestDetailPage extends Page {
       ids.push(testId.slice('row-'.length, -'-action'.length))
     }
     return ids
+  }
+
+  // AC02B: the Remove button on the interim site listed under the name.
+  interimRemoveButton(siteName) {
+    return $(
+      `//*[@data-testid="interim-sites"]/li[contains(., "${siteName}")]//button[starts-with(@data-testid, "remove-interim-site-")]`
+    )
+  }
+
+  async removeInterimSite(siteName) {
+    await this.clickAndWaitForNextPage(this.interimRemoveButton(siteName))
   }
 
   interimChangeLink(siteId) {

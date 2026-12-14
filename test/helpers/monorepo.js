@@ -2,6 +2,9 @@ import { mkdir, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
 
+import { browser } from '@wdio/globals'
+
+import { getAccreditationChanges } from './case-management.js'
 import { docker, mongosh as mongoshVia, OPERATOR_DATABASE } from './docker.js'
 
 /**
@@ -1176,4 +1179,50 @@ export async function discardOverseasSitesSnapshot(organisationId) {
       .filter((file) => file.startsWith(prefix))
       .map((file) => rm(path.join(SNAPSHOT_DIRECTORY, file), { force: true }))
   )
+}
+
+/**
+ * The operator backend's change request item for an accreditation application
+ * that `matches` (a predicate on the item), in the newest request that holds
+ * it (the API lists requests newest first); undefined when there is none.
+ *
+ * @param {{ organisationId: string, applicationId: string, matches: (item: object) => boolean }} options
+ */
+export async function backendChangeItem({
+  organisationId,
+  applicationId,
+  matches
+}) {
+  const { requests } = await getAccreditationChanges(
+    organisationId,
+    applicationId
+  )
+  return requests.flatMap((r) => r.sites).find(matches)
+}
+
+/**
+ * Waits for the operator backend's item (see backendChangeItem) to reach
+ * `status`: the status pushes from case management land in the background.
+ * Resolves to the item.
+ *
+ * @param {{ organisationId: string, applicationId: string, matches: (item: object) => boolean, status: string, timeout?: number }} options
+ */
+export async function waitForBackendItemStatus({
+  status,
+  timeout = 30000,
+  ...lookup
+}) {
+  let item
+  await browser.waitUntil(
+    async () => {
+      item = await backendChangeItem(lookup)
+      return item?.status === status
+    },
+    {
+      timeout,
+      interval: 1000,
+      timeoutMsg: `The operator backend's item did not become ${status}`
+    }
+  )
+  return item
 }

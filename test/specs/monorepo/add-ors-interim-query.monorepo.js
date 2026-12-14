@@ -17,13 +17,14 @@ import {
   WORK_ITEM_STATES,
   signInToCaseManagement
 } from '../../helpers/case-management-journey.js'
-import { getAccreditationChanges } from '../../helpers/case-management.js'
 import {
+  backendChangeItem,
   clearChangeRequests,
   discardOverseasSitesSnapshot,
   orsWorkItemsFor,
   resetOverseasSites,
-  skipUnlessMonorepoRun
+  skipUnlessMonorepoRun,
+  waitForBackendItemStatus
 } from '../../helpers/monorepo.js'
 import { signInAsOperator } from '../../helpers/monorepo-journey.js'
 import { reportDetails, reportStep } from '../../helpers/report-step.js'
@@ -67,24 +68,14 @@ const QUERY_NOTE = 'Please confirm the name of the new interim site.'
 describe('RA-667: answering a query on an interim site the add-ORS request adds @monorepo', () => {
   const progress = {}
 
-  async function backendItem(itemId) {
-    const { requests } = await getAccreditationChanges(
-      ORGANISATION_ID,
-      progress.applicationId
-    )
-    return requests.flatMap((r) => r.sites).find((s) => s.itemId === itemId)
-  }
-
-  async function waitForItemStatus(itemId, status) {
-    await browser.waitUntil(
-      async () => (await backendItem(itemId))?.status === status,
-      {
-        timeout: 30000,
-        interval: 1000,
-        timeoutMsg: `The operator backend's item did not become ${status}`
-      }
-    )
-  }
+  const lookup = (itemId) => ({
+    organisationId: ORGANISATION_ID,
+    applicationId: progress.applicationId,
+    matches: (item) => item.itemId === itemId
+  })
+  const backendItem = (itemId) => backendChangeItem(lookup(itemId))
+  const waitForItemStatus = (itemId, status) =>
+    waitForBackendItemStatus({ ...lookup(itemId), status })
 
   before(function () {
     skipUnlessMonorepoRun(this)
@@ -148,13 +139,13 @@ describe('RA-667: answering a query on an interim site the add-ORS request adds 
     reportDetails('Work item', workItem)
     expect(workItem.addedInterimSiteNames).toEqual([ADDED.siteName])
     progress.workItemId = workItem.id
-    const { requests } = await getAccreditationChanges(
-      ORGANISATION_ID,
-      progress.applicationId
-    )
-    progress.itemId = requests
-      .flatMap((r) => r.sites)
-      .find((s) => s.siteId === ORS.c.siteId)?.itemId
+    progress.itemId = (
+      await backendChangeItem({
+        organisationId: ORGANISATION_ID,
+        applicationId: progress.applicationId,
+        matches: (item) => item.siteId === ORS.c.siteId
+      })
+    )?.itemId
     expect(progress.itemId).toBeTruthy()
     progress.submitted = true
   })
