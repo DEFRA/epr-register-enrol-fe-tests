@@ -68,6 +68,14 @@ describe('RA-753: Operator journey search on the admin API @docker-only', () => 
   const search = (type, params) => searchOperatorJourney(type, params)
   const ids = (response) => response.body.items.map((item) => item.id)
   const noSuchText = () => `ra-753-no-such-record-${randomUUID()}`
+  // Specs running in parallel save records this one reads back (the shared
+  // organisations' registrations and overseas sites), which bumps their
+  // updatedAt between a before() storing a record and a test finding it
+  // again. So a record found again is matched on everything but updatedAt.
+  const asFoundAgain = (record) => ({
+    ...record,
+    updatedAt: expect.any(String)
+  })
 
   before(async function () {
     skipDockerOnlyOnDeployedEnvironment(this)
@@ -371,7 +379,7 @@ describe('RA-753: Operator journey search on the admin API @docker-only', () => 
         searchFields: 'id'
       })
       expect(byId.body.totalItems).toBe(1)
-      expect(byId.body.items).toEqual([registration])
+      expect(byId.body.items).toEqual([asFoundAgain(registration)])
 
       for (const params of [
         {
@@ -526,7 +534,7 @@ describe('RA-753: Operator journey search on the admin API @docker-only', () => 
         q: site.id,
         searchFields: 'id'
       })
-      expect(byId.body.items).toEqual([site])
+      expect(byId.body.items).toEqual([asFoundAgain(site)])
 
       for (const params of [
         { q: site.orsId.toLowerCase(), searchFields: 'orsId' },
@@ -628,7 +636,7 @@ describe('RA-753: Operator journey search on the admin API @docker-only', () => 
           ...params,
           year: approvedYear
         })
-        expect(response.body.items).toEqual([accreditation])
+        expect(response.body.items).toEqual([asFoundAgain(accreditation)])
       }
     })
 
