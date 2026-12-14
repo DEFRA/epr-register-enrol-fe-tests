@@ -239,11 +239,14 @@ describe(`RA-497: upgrade tonnage band ${DOCKER_ONLY_TAG}`, () => {
     if (references.length > 0) {
       expect(references).toEqual([expect.stringMatching(/^SUB-\d{4}-\d{4,}$/)])
     }
-    await expect(PayPage.pageHeading).toHaveText('How would you like to pay?')
     await expectCharges(PayPage, {
       tonnageBand: '£1,638.00',
       total: '£1,738.00'
     })
+
+    // Save and come back later: back to the manage page.
+    await PayPage.payLater()
+    await waitForPath(managePath)
   })
 
   it('takes an unpaid request back to its pay page', async () => {
@@ -261,12 +264,12 @@ describe(`RA-497: upgrade tonnage band ${DOCKER_ONLY_TAG}`, () => {
     await waitForPath(`${managePath}/change-applications/${requestId}/pay`)
     expect(new URL(await browser.getUrl()).searchParams.get('resume')).toBe('1')
     await expect(PayPage.submittedPanel).not.toBeExisting()
-    await expect(PayPage.pageHeading).toHaveText('How would you like to pay?')
-    await expect(PayPage.total).toHaveText('£1,738.00')
-
-    // Save and come back later: back to the manage page.
-    await PayPage.payLater()
-    await waitForPath(managePath)
+    // RA-777: the question alone, without the submitted panel or charges.
+    await expect(PayPage.howToPayHeading).toHaveText(
+      'How would you like to pay?'
+    )
+    await expect(PayPage.total).not.toBeExisting()
+    await expect(PayPage.payLaterButton).not.toBeExisting()
   })
 
   it('takes a paid request awaiting a decision to the tonnage change applications', async () => {

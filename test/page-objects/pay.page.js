@@ -22,6 +22,12 @@ class PayPage extends Page {
     return $$('[data-testid="reference"]')
   }
 
+  // Returning to pay (?resume=1): "How would you like to pay?" is the page's
+  // heading. Straight after submit the submitted panel heads the page instead.
+  get howToPayHeading() {
+    return $('[data-testid="page-heading"]')
+  }
+
   // RA-497: a charge row's amount, by its key (admin-fee, tonnage-band).
   charge(key) {
     return $(`[data-testid="charge-${key}"]`)

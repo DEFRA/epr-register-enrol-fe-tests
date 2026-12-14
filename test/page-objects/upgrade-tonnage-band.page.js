@@ -49,7 +49,7 @@ class UpgradeTonnageBandPage extends Page {
   }
 
   async chooseBand(band) {
-    await this.clickReliably(this.band(band))
+    await this.bandLabel(band).click()
     await this.saveAndContinue()
   }
 
