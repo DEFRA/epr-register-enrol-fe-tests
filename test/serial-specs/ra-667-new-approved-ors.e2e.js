@@ -31,7 +31,7 @@ import {
   selectedOverseasSiteNames
 } from '../helpers/sandbox-mongo.js'
 import { readSeededYear } from '../helpers/seeded-year.js'
-import { waitForPath } from '../helpers/wait-for-url.js'
+import { waitForPath, waitForUrl } from '../helpers/wait-for-url.js'
 import {
   MANAGE_PATH,
   MATERIAL,
@@ -411,10 +411,17 @@ describe(`RA-667: add a new ORS to the accreditation ${DOCKER_ONLY_TAG}`, () => 
     requireStage(this, progress, 'submitted')
     // Unpaid, each row's action is "View and pay", to the application page.
     await ChangeRequestsPage.open(`${MANAGE_PATH}/change-requests`)
+    await expect(ChangeRequestsPage.viewLink(lisbonItemId)).toHaveText(
+      expect.stringContaining('View and pay')
+    )
     await ChangeRequestsPage.clickAndWaitForNextPage(
       ChangeRequestsPage.viewLink(lisbonItemId)
     )
-    await waitForPath('/change-applications/')
+    await waitForUrl(
+      (url) => /\/change-applications\/[^/]+$/.test(new URL(url).pathname),
+      'Did not reach the change application',
+      { timeout: 30000 }
+    )
     await expect(InYearChangeApplicationPage.pageHeading).toHaveText(
       'In-year change application'
     )
