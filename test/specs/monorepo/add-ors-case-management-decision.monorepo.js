@@ -166,23 +166,21 @@ describe('RA-495: an add-ORS change request decided in case management @monorepo
   async function expectOperatorStatus(text) {
     await browser.url(`${MANAGE_PATH}/change-requests`)
     await expect(ChangeRequestsPage.status(progress.itemId)).toHaveText(text)
-    await ChangeRequestsPage.clickReliably(
-      ChangeRequestsPage.viewLink(progress.itemId)
-    )
+    // RA-875: opened by URL, as its row's action is View and pay while the
+    // bank transfer is still owed.
+    await browser.url(`${MANAGE_PATH}/change-requests/${progress.itemId}`)
     await waitForPath(`/change-requests/${progress.itemId}`)
     await expect(ChangeRequestDetailPage.statusTag).toHaveText(text)
   }
 
-  // RA-659: one tag per row, so while the request is assessed Submitted takes
-  // Registered's place.
+  // RA-876: while the request is assessed the site keeps its own status,
+  // Registered, and can't be added again.
   async function expectSiteLocked() {
     await browser.url(OVERSEAS_SITES_PATH)
-    await expect(ManageOverseasSitesPage.siteStatusTag(SITE.siteId)).toHaveText(
-      'Submitted'
+    await expect(ManageOverseasSitesPage.orsStatusTag(SITE.siteId)).toHaveText(
+      'Registered'
     )
-    await expect(
-      ManageOverseasSitesPage.orsStatusTag(SITE.siteId)
-    ).not.toBeExisting()
+    await expect(ManageOverseasSitesPage.anyChangeStatusTag).not.toBeExisting()
     await expect(
       ManageOverseasSitesPage.addToAccreditationButton(SITE.siteId)
     ).not.toBeExisting()

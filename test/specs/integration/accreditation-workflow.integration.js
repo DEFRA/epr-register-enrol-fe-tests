@@ -779,7 +779,7 @@ describe(`Accreditation workflow ${accreditationYear} on the run's organisation 
                 found = await findWorkItem({
                   organisation: organisation.name,
                   state: WORK_ITEM_STATES.notStarted,
-                  applicationType: 'in-year-change',
+                  applicationType: 'update-ors',
                   submissionReference: update.submissionReference
                 })
                 return true

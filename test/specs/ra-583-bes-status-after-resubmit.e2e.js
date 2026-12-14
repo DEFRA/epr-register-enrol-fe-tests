@@ -15,6 +15,7 @@ import {
 import { submitExporterApplicationForYear } from '../helpers/accreditation-journey.js'
 import { skipDockerOnlyOnDeployedEnvironment } from '../helpers/docker-only.js'
 import { disposableYear } from '../helpers/disposable-year.js'
+import { STATUS_TAG_CLASSES } from '../helpers/status-tags.js'
 
 // RA-583: a Case Management query raised against BOTH the overseas
 // reprocessing sites (ORS) and broadly-equivalent-standards (BES) sections
@@ -88,6 +89,9 @@ describe('RA-583: BES status after an ORS+BES query resubmission @docker-only', 
     await expect(
       QueryTaskListPage.taskTag('task-overseas-sites-bes-evidence')
     ).toHaveText('Queried')
+    await expect(
+      QueryTaskListPage.taskTag('task-overseas-sites-bes-evidence')
+    ).toHaveElementClass(STATUS_TAG_CLASSES.Queried)
     await expect(QueryTaskListPage.taskTag('task-bes-evidence')).not.toExist()
 
     // Operator fixes ORS — re-confirms the same accredited sites.

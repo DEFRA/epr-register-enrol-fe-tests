@@ -16,12 +16,23 @@ RUN curl "https://awscli.amazonaws.com/awscli-exe-linux-x86_64.zip" -o "awscliv2
     && unzip awscliv2.zip \
     && ./aws/install
 
+# The docker CLI and its compose plugin, for the @docker-only specs' MongoDB
+# helpers (test/helpers/sandbox-mongo.js, monorepo.js), which reach the
+# sandbox's database through `docker compose exec`. A container run of the
+# suite against a local compose stack passes the docker host in (see the
+# monorepo README); without one the helpers fail and nothing else uses it.
+COPY --from=docker:29.10.1-cli /usr/local/bin/docker /usr/local/bin/docker
+COPY --from=docker:29.10.1-cli /usr/local/libexec/docker/cli-plugins/docker-compose /usr/local/libexec/docker/cli-plugins/docker-compose
+
 WORKDIR /app
 
 # Copy only what the suite needs at runtime rather than the whole build
 # context: `COPY . .` also baked in docker/config/*.env (local-sandbox
 # credentials and a placeholder trust-store cert), compose.yml, the CI
 # workflows and the composite action, none of which the container runs.
+# compose.yml stays out: `docker compose exec` finds the running stack by its
+# project name alone (COMPOSE_PROJECT_NAME), and compose.yml would need the
+# docker/config env files with it.
 COPY package.json package-lock.json .npmrc ./
 
 # npm ci installs the exact resolved versions from package-lock.json;
@@ -35,7 +46,7 @@ RUN npm ci --ignore-scripts
 COPY bin ./bin
 COPY test ./test
 COPY entrypoint.sh loader.mjs ./
-COPY wdio.conf.js wdio.local.conf.js wdio.github.conf.js ./
+COPY wdio.conf.js wdio.local.conf.js wdio.github.conf.js wdio.github.serial.conf.js ./
 COPY wdio.browserstack.conf.js wdio.github.browserstack.conf.js ./
 
 # The suite writes allure-results/, allure-report/ and FAILED into /app, so

@@ -62,6 +62,10 @@ class OperatorAccreditationPage extends Page {
     return $('[data-testid="application-status"]')
   }
 
+  get applicationStatusTag() {
+    return $('[data-testid="application-status"] [data-testid="status-tag"]')
+  }
+
   get applicationDueDate() {
     return $('[data-testid="application-due-date"]')
   }

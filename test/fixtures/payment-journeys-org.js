@@ -1,7 +1,8 @@
 // Org 50044 ("Payment Journeys Exports Ltd", Plastic exporter), which exists
-// only for ra-600-pay-for-in-year-changes.e2e.js: that spec submits in-year
-// change requests against it, which is one-way, so no other spec may share
-// it. The backend (DevExporterOrg.PaymentJourneys) and the frontend's stub
+// only for ra-600-pay-for-in-year-changes.e2e.js and, run serially after it,
+// test/serial-specs/ra-875-return-to-pay.e2e.js (ORS 020 and 021): they
+// submit in-year change requests against it, which is one-way, so no other
+// spec may share it. The backend (DevExporterOrg.PaymentJourneys) and the frontend's stub
 // define the same org: keep all three in step.
 
 import { exporterApplicationId } from './change-request-seed.js'

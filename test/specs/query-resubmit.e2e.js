@@ -24,6 +24,7 @@ import {
   expectedCaptionText
 } from '../helpers/applicationHeader.js'
 import { skipDockerOnlyOnDeployedEnvironment } from '../helpers/docker-only.js'
+import { STATUS_TAG_CLASSES } from '../helpers/status-tags.js'
 
 // RA-309 AC03: the persistent header must survive every redirect hop of the
 // queried/resubmit journey on operator-accreditation, the one page that
@@ -212,6 +213,9 @@ describe('RA-311: Respond to a regulator query and resubmit (FET-5) @docker-only
     await expect(OperatorAccreditationPage.applicationStatus).toHaveText(
       expect.stringContaining('Queried')
     )
+    await expect(
+      OperatorAccreditationPage.applicationStatusTag
+    ).toHaveElementClass(STATUS_TAG_CLASSES.Queried)
     await assertApplicationHeader(
       OperatorAccreditationPage,
       submittedApplication

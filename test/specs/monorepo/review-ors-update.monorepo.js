@@ -166,7 +166,9 @@ describe('RA-782: an ORS update reviewed, approved and refused in case managemen
   async function expectOperatorStatus(itemId, text) {
     await browser.url(`${MANAGE_PATH}/change-requests`)
     await expect(ChangeRequestsPage.status(itemId)).toHaveText(text)
-    await ChangeRequestsPage.clickReliably(ChangeRequestsPage.viewLink(itemId))
+    // RA-875: opened by URL, as its row's action is View and pay while a
+    // charged change's bank transfer is still owed.
+    await browser.url(`${MANAGE_PATH}/change-requests/${itemId}`)
     await waitForPath(`/change-requests/${itemId}`)
     await expect(ChangeRequestDetailPage.statusTag).toHaveText(text)
   }
@@ -299,11 +301,12 @@ describe('RA-782: an ORS update reviewed, approved and refused in case managemen
     await signInToCaseManagement()
 
     const listed = await reportStep(
-      'Regulator: filter the applications by organisation and In-year change',
+      'Regulator: filter the applications by organisation, Update ORS and New ORS',
       async () => {
         await CmWorkItemsPage.open()
+        // A's update and C's add: the ticked options are OR'd.
         await CmWorkItemsPage.filterApplications(ORGANISATION_NAME, {
-          applicationType: 'in-year-change'
+          applicationType: ['update-ors', 'new-ors']
         })
         return CmWorkItemsPage.workItems()
       }

@@ -79,46 +79,56 @@ class ManageRegistrationAccreditationPage extends Page {
     await this.clickAndWaitForNextPage(this.applyBannerLink)
   }
 
-  // RA-697: the "In-year change applications" section, one row per kind of
-  // change with active items (RA-659).
+  // RA-697: the "In-year change applications" section. RA-875: one row per
+  // thing to act on, keyed "draft", "submission-{requestId}" (unpaid) or
+  // "query-{itemId}" (a queried ORS), in that order.
   get changeRequestsHeading() {
     return $('[data-testid="change-requests-heading"]')
   }
 
-  get changeRequestsSummaryTable() {
-    return $('[data-testid="change-requests-summary-table"]')
+  get changeRequestsTable() {
+    return $('[data-testid="change-requests-table"]')
   }
 
-  // RA-659: the row's label for its kind, e.g. "Update approved ORS".
-  changeRequestsSummaryType(changeType) {
-    return $(`[data-testid="change-requests-summary-type-${changeType}"]`)
+  changeRequestsApplication(key) {
+    return $(`[data-testid="change-requests-application-${key}"]`)
   }
 
-  changeRequestsSummaryStatus(changeType) {
-    return $(`[data-testid="change-requests-summary-status-${changeType}"]`)
+  changeRequestsType(key) {
+    return $(`[data-testid="change-requests-type-${key}"]`)
   }
 
-  changeRequestsSummaryViewLink(changeType) {
-    return $(`[data-testid="change-requests-summary-view-${changeType}"]`)
+  changeRequestsCharge(key) {
+    return $(`[data-testid="change-requests-charge-${key}"]`)
+  }
+
+  changeRequestsStatus(key) {
+    return $(`[data-testid="change-requests-status-${key}"]`)
+  }
+
+  // Continue (draft), View and pay (unpaid) or View (queried).
+  changeRequestsAction(key) {
+    return $(`[data-testid="change-requests-action-${key}"]`)
   }
 
   get noActiveChangeRequests() {
     return $('[data-testid="no-active-change-requests"]')
   }
 
+  // "View all in-year change applications", always shown.
   get viewChangeRequestsLink() {
     return $('[data-testid="view-change-requests-link"]')
   }
 
-  async changeRequestsSummaryTypes() {
-    const types = []
+  async changeRequestsRowKeys() {
+    const keys = []
     for (const row of [
-      ...(await $$('[data-testid^="change-requests-summary-row-"]'))
+      ...(await $$('[data-testid^="change-requests-row-"]'))
     ]) {
       const testId = await row.getAttribute('data-testid')
-      types.push(testId.slice('change-requests-summary-row-'.length))
+      keys.push(testId.slice('change-requests-row-'.length))
     }
-    return types
+    return keys
   }
 
   async openManageOverseasSites() {

@@ -78,6 +78,11 @@ class ChangeRequestsPage extends Page {
     return $('[data-testid="type-filter"]')
   }
 
+  // RA-875: "Filter by reference", the submission references.
+  get referenceFilter() {
+    return $('[data-testid="reference-filter"]')
+  }
+
   get viewLinks() {
     return $$('[data-testid^="change-request-view-"]')
   }
@@ -106,15 +111,22 @@ class ChangeRequestsPage extends Page {
     return $(`[data-testid="change-request-type-${itemId}"]`)
   }
 
+  charge(itemId) {
+    return $(`[data-testid="change-request-charge-${itemId}"]`)
+  }
+
   status(itemId) {
     return $(`[data-testid="change-request-status-${itemId}"]`)
   }
 
+  // RA-875: the row's action, Continue on a draft, View and pay on a
+  // submission still to pay for, and View otherwise.
   viewLink(itemId) {
     return $(`[data-testid="change-request-view-${itemId}"]`)
   }
 
-  // RA-698: opens an item's page from its row's View link.
+  // RA-698: opens an item's page from its row's View link (not a draft's,
+  // nor one still to pay for).
   async openItem(itemId) {
     await this.clickAndWaitForNextPage(this.viewLink(itemId))
   }
