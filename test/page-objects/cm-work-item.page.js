@@ -73,6 +73,11 @@ class CmWorkItemPage extends Page {
     return $('[data-testid="update-ors-intro"]')
   }
 
+  // RA-856: a row of the operator's response to a query on an ORS update.
+  operatorResponseRow(key) {
+    return $(`[data-testid="operator-response-${key}"]`)
+  }
+
   updateOrsRow(key) {
     return $(`[data-testid="update-ors-row-${key}"]`)
   }

@@ -1,3 +1,7 @@
+import {
+  enterAutocompleteValue,
+  waitForAutocomplete
+} from 'page-objects/accessible-autocomplete'
 import { Page } from 'page-objects/page'
 import { uploadableFixture } from '../helpers/upload-fixture.js'
 
@@ -69,6 +73,39 @@ class ChangeRequestResponsePage extends Page {
     if (postcode !== undefined) {
       await this.postcodeInput.setValue(postcode)
     }
+  }
+
+  // AC02B: the "Add an interim site" link on a queried item's page, and the
+  // form it opens, which has the interim site's own address and contact.
+  get addInterimSiteLink() {
+    return $('[data-testid="add-interim-site-link"]')
+  }
+
+  async addInterimSite({
+    siteName,
+    addressLine1 = '5 Dock Road',
+    townOrCity,
+    country,
+    codes,
+    contactName = 'Els Peeters',
+    contactEmail = 'els@example.com',
+    contactPhone = '+32 9 123 45 67'
+  }) {
+    await this.clickAndWaitForNextPage(this.addInterimSiteLink)
+    await $('[data-testid="siteName-input"]').setValue(siteName)
+    await this.addressLine1Input.setValue(addressLine1)
+    await this.townOrCityInput.setValue(townOrCity)
+    const countryInput = $('[data-testid="country-input"]')
+    await waitForAutocomplete(countryInput, { label: 'Country field' })
+    await enterAutocompleteValue(countryInput, country)
+    for (const code of codes) {
+      // GOV.UK checkbox inputs are visually hidden behind their label.
+      await this.clickReliably($(`label[for="operation-${code}"]`))
+    }
+    await $('[data-testid="contactName-input"]').setValue(contactName)
+    await $('[data-testid="contactEmail-input"]').setValue(contactEmail)
+    await $('[data-testid="contactPhone-input"]').setValue(contactPhone)
+    await this.continue()
   }
 
   // The BES evidence upload: the files the item held when the query was
