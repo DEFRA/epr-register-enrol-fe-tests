@@ -22,6 +22,15 @@ class PayPage extends Page {
     return $$('[data-testid="reference"]')
   }
 
+  // RA-497: a charge row's amount, by its key (admin-fee, tonnage-band).
+  charge(key) {
+    return $(`[data-testid="charge-${key}"]`)
+  }
+
+  get adminFeeNotice() {
+    return $('[data-testid="admin-fee-notice"]')
+  }
+
   get total() {
     return $('[data-testid="total"]')
   }

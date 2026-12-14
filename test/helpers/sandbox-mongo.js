@@ -706,3 +706,118 @@ export async function unlinkApplicationFromRegistration(entityId) {
     throw new Error(`No application ${entityId} to unlink`)
   }
 }
+
+// PlannedTonnageBand as the accreditation application stores it (an int).
+const STORED_TONNAGE_BAND = Object.freeze({
+  UpTo500: 0,
+  UpTo5000: 1,
+  UpTo10000: 2,
+  Over10000: 3
+})
+
+const STORED_TONNAGE_BAND_NAMES = Object.fromEntries(
+  Object.entries(STORED_TONNAGE_BAND).map(([name, stored]) => [stored, name])
+)
+
+/**
+ * RA-497: puts the accreditation application on tonnage band `band`
+ * (UpTo500, UpTo5000, UpTo10000 or Over10000), or takes its band away when
+ * `band` is null. No dev seed gives a current Approved accreditation a band,
+ * and only a band can be upgraded. Returns the band it had, to put back.
+ *
+ * @param {string} applicationId
+ * @param {string|null} band
+ * @returns {Promise<string|null>} the band before
+ */
+export async function setAccreditationTonnageBand(applicationId, band) {
+  const objectId = objectIdLiteral(applicationId)
+  if (band !== null && !(band in STORED_TONNAGE_BAND)) {
+    throw new Error(`${band} is not a tonnage band`)
+  }
+  const update = JSON.stringify(
+    band === null
+      ? { $unset: { 'prns.plannedTonnageBand': '' } }
+      : { $set: { 'prns.plannedTonnageBand': STORED_TONNAGE_BAND[band] } }
+  )
+  const { matched, before } = await sandboxMongosh(`
+    const before = ${APPLICATIONS}.findOne({ _id: ${objectId} })
+    const result = ${APPLICATIONS}.updateOne({ _id: ${objectId} }, ${update})
+    print(JSON.stringify({
+      matched: result.matchedCount,
+      before: before?.prns?.plannedTonnageBand ?? null
+    }))
+  `)
+  if (matched !== 1) {
+    throw new Error(`No accreditation application ${applicationId}`)
+  }
+  return before === null ? null : STORED_TONNAGE_BAND_NAMES[before]
+}
+
+const TONNAGE_UPGRADE_TYPE_ID = 'upgrade-tonnage-band'
+
+/**
+ * RA-497: deletes the organisation's tonnage band upgrade requests (and none
+ * of its ORS change requests) and, where the stack runs case management (the
+ * monorepo's), the work items and submissions it raised for them, so the
+ * Upgrade tonnage link starts from no request. Only for an organisation no
+ * other spec asks for a tonnage band upgrade on.
+ *
+ * @param {string} organisationId
+ * @returns {Promise<{ changeRequests: number, workItems: number, submissions: number }>}
+ */
+export async function clearTonnageBandUpgrades(organisationId) {
+  assertOrganisationId(organisationId)
+  const workItemFilter = JSON.stringify({
+    typeId: TONNAGE_UPGRADE_TYPE_ID,
+    'payload.operatorOrganisationId': organisationId
+  })
+  const requestFilter = JSON.stringify({
+    organisationId,
+    tonnageBandUpgrade: { $ne: null }
+  })
+  return sandboxMongosh(`
+    const caseManagement = db.getSiblingDB('epr-register-case-management')
+    const requestIds = caseManagement.workItems.distinct(
+      'payload.operatorRequestId',
+      ${workItemFilter}
+    )
+    const submissions = caseManagement.submissions
+      .deleteMany({ _id: { $in: requestIds } }).deletedCount
+    const workItems = caseManagement.workItems
+      .deleteMany(${workItemFilter}).deletedCount
+    const changeRequests = db.getSiblingDB('${OPERATOR_DATABASE}')
+      .accreditationChangeRequests.deleteMany(${requestFilter}).deletedCount
+    print(JSON.stringify({ changeRequests, workItems, submissions }))
+  `)
+}
+
+/**
+ * RA-497: marks a submitted tonnage band upgrade duly made, as the backend
+ * does when Case Management pushes DulyMade for it once the regulator has the
+ * operator's bank transfer (markChangeRequestDulyMade, for its one item). A
+ * duly made item counts as paid, so the request is then waiting for the
+ * regulator's decision.
+ *
+ * @param {string} requestId
+ * @returns {Promise<{ modified: number }>}
+ */
+export async function markTonnageBandUpgradeDulyMade(requestId) {
+  return sandboxMongosh(`
+    const requests = db.getSiblingDB('${OPERATOR_DATABASE}').accreditationChangeRequests
+    const request = requests.findOne({ _id: ${JSON.stringify(requestId)} })
+    if (!request?.tonnageBandUpgrade) throw new Error('No tonnage band upgrade request ' + ${JSON.stringify(requestId)})
+    if (request.tonnageBandUpgrade.status !== 'Submitted') throw new Error('Tonnage band upgrade ' + request._id + ' is ' + request.tonnageBandUpgrade.status + ', not Submitted')
+    const result = requests.updateOne(
+      { _id: request._id, version: request.version },
+      {
+        $set: {
+          'tonnageBandUpgrade.status': 'DulyMade',
+          'tonnageBandUpgrade.caseManagementStatusUpdatedAt': new Date()
+        },
+        $inc: { version: 1 }
+      }
+    )
+    if (result.modifiedCount !== 1) throw new Error('Did not update ' + request._id)
+    print(JSON.stringify({ modified: result.modifiedCount }))
+  `)
+}

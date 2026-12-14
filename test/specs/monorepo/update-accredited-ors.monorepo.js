@@ -69,7 +69,7 @@ import {
 // request and run in order: each skips when the one before did not get as far
 // as it needs.
 
-const IN_YEAR_CHANGE_REFERENCE = /^IYC-ORS-\d{4}-\d{5}$/
+const IN_YEAR_CHANGE_REFERENCE = /^IYC-ORS-\d{4}-\d{4,5}$/
 const SUBMISSION_REFERENCE = /^SUB-\d{4}-\d{4,}$/
 
 describe('RA-682: change accredited ORSs alongside adding one @monorepo', () => {

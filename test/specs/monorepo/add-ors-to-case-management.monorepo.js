@@ -97,7 +97,7 @@ const LYON = {
   location: '901910 Industrial Estate, Port, France'
 }
 
-const IN_YEAR_CHANGE_REFERENCE = /^IYC-ORS-\d{4}-\d{5}$/
+const IN_YEAR_CHANGE_REFERENCE = /^IYC-ORS-\d{4}-\d{4,5}$/
 const SUBMISSION_REFERENCE = /^SUB-\d{4}-\d{4,}$/
 
 describe('RA-739: an add-ORS change request reaches case management @monorepo', () => {

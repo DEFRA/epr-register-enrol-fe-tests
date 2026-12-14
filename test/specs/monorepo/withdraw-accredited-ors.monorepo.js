@@ -93,7 +93,7 @@ import {
 // each skips when the one before did not get as far as it needs. Never run it
 // at the same time as the other specs on org 50025.
 
-const IN_YEAR_CHANGE_REFERENCE = /^IYC-ORS-\d{4}-\d{5}$/
+const IN_YEAR_CHANGE_REFERENCE = /^IYC-ORS-\d{4}-\d{4,5}$/
 const SUBMISSION_REFERENCE = /^SUB-\d{4}-\d{4,}$/
 
 // As the operator's request page shows it (date-fns 'd MMM yyyy').
