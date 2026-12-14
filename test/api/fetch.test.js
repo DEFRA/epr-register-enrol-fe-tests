@@ -93,7 +93,7 @@ describe('Accreditation API: v2 fetch', { skip: notConfigured }, () => {
       await walk(`${FETCH}?page[size]=${MAX_FETCH_SIZE}`)
     )
 
-    // By id as well as number: other teams' data can repeat a number.
+    // Keyed by more than the number: other teams' data can repeat a number.
     const keys = records.map(
       (r) =>
         `${r.organisationNumber}/${r.registrationNumber}/${r.accreditationYear}/${r.accreditationNumber}`
