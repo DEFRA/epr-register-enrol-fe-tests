@@ -202,7 +202,9 @@ describe(`RA-698: answer a regulator's query on an in-year change request ${DOCK
         'A query has been raised on this application for change.'
       )
     )
-    await expect(detail.queryNote).toHaveText(QUERY_NOTE)
+    // RA-904: the regulator's note is internal, so the operator never sees it.
+    await expect(detail.queryNote).not.toExist()
+    await expect(await browser.getPageSource()).not.toContain(QUERY_NOTE)
 
     // Relabelled for the response.
     await expect(detail.rowLabel('site-name')).toHaveText('ORS name')

@@ -410,7 +410,10 @@ describe('RA-739: an add-ORS change request reaches case management @monorepo', 
       await browser.url(itemPath)
       await ChangeRequestDetailPage.pageHeading.waitForDisplayed()
       await expect(ChangeRequestDetailPage.statusTag).toHaveText('Queried')
-      await expect(ChangeRequestDetailPage.queryNote).toHaveText(
+      await expect(ChangeRequestDetailPage.queryRaisedBanner).toBeDisplayed()
+      // RA-904: the regulator's note is internal, so the operator never sees it.
+      await expect(ChangeRequestDetailPage.queryNote).not.toExist()
+      await expect(await browser.getPageSource()).not.toContain(
         QUERY_RESPONSE.note
       )
     })
