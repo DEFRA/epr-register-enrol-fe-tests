@@ -576,14 +576,20 @@ describe('RA-753: Operator journey search on the admin API @docker-only', () => 
   describe('accreditations', () => {
     const approvedYear = disposableYear()
     let accreditation
+    // When case management approved it, which the accreditation keeps.
+    let approvedAt
 
     before(async () => {
       await OperatorPage.open()
       await OperatorPage.navigateToReaccreditationPlastic()
       const { organisationId, applicationId } =
         await submitApplicationForYear(approvedYear)
-      // Case management's approval, which creates the accreditation.
-      await approveApplication(organisationId, applicationId)
+      // Case management's approval, which creates the accreditation. Taken
+      // after the submit, as a status push older than the last is ignored.
+      approvedAt = new Date().toISOString()
+      await approveApplication(organisationId, applicationId, {
+        occurredAt: approvedAt
+      })
 
       const response = await search('accreditations', { year: approvedYear })
       expect(response.status).toBe(200)
@@ -600,12 +606,18 @@ describe('RA-753: Operator journey search on the admin API @docker-only', () => 
         tonnageBand: expect.stringMatching(
           /^(up_to_500|up_to_5000|up_to_10000|over_10000)$/
         ),
+        tonnageBandUpdatedAt: expect.any(String),
         registrationId: submitted.registrationId,
         registrationNumber: submitted.registrationNumber,
         material: 'Plastic',
         organisation: submitted.organisation,
         updatedAt: expect.any(String)
       })
+      // RA-497 (RA-838 AC04): when the band was last set. No in-year upgrade
+      // has set it, so it is when the accreditation was approved.
+      expect(new Date(accreditation.tonnageBandUpdatedAt).toISOString()).toBe(
+        approvedAt
+      )
     })
 
     it('finds it by its exact id and number, part of its number, and its organisation in any case (AC03 to AC06)', async () => {
