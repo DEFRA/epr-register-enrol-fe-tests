@@ -9,7 +9,7 @@ const withTonnageCharges = (Base) =>
       return $(`[data-testid="charge-${key}"]`)
     }
 
-    // A charge row's details, by its key (empty for the admin fee).
+    // A charge row's details, by its key.
     chargeDetails(key) {
       return $(`[data-testid="charge-details-${key}"]`)
     }

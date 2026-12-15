@@ -1,6 +1,6 @@
 import { Page } from 'page-objects/page'
 
-// RA-497: "Tonnage band upgrade" (/manage/{org}/{reg}/{mat}/upgrade-tonnage/band),
+// RA-497: "Upgrade tonnage band" (/manage/{org}/{reg}/{mat}/upgrade-tonnage/band),
 // where the Upgrade tonnage link starts a request: the current band in an
 // inset, then a radio for each higher band only.
 class UpgradeTonnageBandPage extends Page {

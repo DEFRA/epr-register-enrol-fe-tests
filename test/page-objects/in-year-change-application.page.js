@@ -5,13 +5,13 @@ import { Page } from 'page-objects/page'
 // application"). RA-875: Cancel and Back return to the page it was opened
 // from (`?from=manage` or `?from=change-requests`), else the manage page.
 // RA-497: a tonnage band upgrade's application has one row, the band asked
-// for, under a "Tonnage" column, and the admin fee notice above its total.
+// for, under a "Tonnage band" column, and the admin fee notice above its total.
 class InYearChangeApplicationPage extends Page {
   get pageHeading() {
     return $('[data-testid="page-heading"]')
   }
 
-  // The first column's heading: ORS, or Tonnage for a tonnage band upgrade.
+  // The first column's heading: ORS, or Tonnage band for a tonnage band upgrade.
   get sitesHeading() {
     return $('[data-testid="application-sites-heading"]')
   }

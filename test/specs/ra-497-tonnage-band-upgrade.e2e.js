@@ -60,7 +60,8 @@ describe(`RA-497: upgrade tonnage band ${DOCKER_ONLY_TAG}`, () => {
     Over10000: 'More than 10,000 tonnes'
   }
   const ADMIN_FEE = '£100.00'
-  const ADMIN_FEE_NOTICE = `There is a ${ADMIN_FEE} admin fee on tonnage band upgrade.`
+  const ADMIN_FEE_NOTICE =
+    'There’s a £100 admin charge for tonnage band upgrades.'
   const ASSUMED_BAND_NOTICE =
     'We do not have a tonnage band recorded for this accreditation, so we have shown it as Up to 500 tonnes. If this is wrong, contact your regulator before you continue.'
   const TONNAGE_CHANGE_REQUESTS_QUERY = `?type=${TONNAGE_UPGRADE_TYPE_ID}`
@@ -109,11 +110,11 @@ describe(`RA-497: upgrade tonnage band ${DOCKER_ONLY_TAG}`, () => {
     await ManageRegistrationAccreditationPage.openUpgradeTonnage()
   }
 
-  // The review and pay pages share the charges card: the admin fee row has no
-  // details.
+  // The review and pay pages share the charges card; the notice quotes the
+  // admin fee in whole pounds.
   async function expectCharges(page, { tonnageBand, total }) {
     await expect(page.charge('admin-fee')).toHaveText(ADMIN_FEE)
-    await expect(page.chargeDetails('admin-fee')).toHaveText('')
+    await expect(page.chargeDetails('admin-fee')).toHaveText('Admin fee')
     await expect(page.charge('tonnage-band')).toHaveText(tonnageBand)
     await expect(page.chargeDetails('tonnage-band')).toHaveText(
       'Tonnage band upgrade'
@@ -127,7 +128,7 @@ describe(`RA-497: upgrade tonnage band ${DOCKER_ONLY_TAG}`, () => {
     await waitForPath(stepPath('band'))
 
     await expect(UpgradeTonnageBandPage.pageHeading).toHaveText(
-      'Tonnage band upgrade'
+      'Upgrade tonnage band'
     )
     // Its band is the seeded one, not assumed.
     await expect(UpgradeTonnageBandPage.assumedBandBanner).not.toBeExisting()
@@ -288,7 +289,9 @@ describe(`RA-497: upgrade tonnage band ${DOCKER_ONLY_TAG}`, () => {
       'In-year change application'
     )
     // One row: the band asked for, with the band it is on now.
-    await expect(InYearChangeApplicationPage.sitesHeading).toHaveText('Tonnage')
+    await expect(InYearChangeApplicationPage.sitesHeading).toHaveText(
+      'Tonnage band'
+    )
     await expect(InYearChangeApplicationPage.sites).toBeElementsArrayOfSize(1)
     await expect(InYearChangeApplicationPage.sites[0]).toHaveText(
       expect.stringContaining(BAND_LABELS.UpTo5000)
