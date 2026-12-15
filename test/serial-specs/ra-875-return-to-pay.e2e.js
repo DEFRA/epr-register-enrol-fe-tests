@@ -220,6 +220,8 @@ describe(`RA-875: return to pay for an in-year change ${DOCKER_ONLY_TAG}`, () =>
     const submission = await submitSite(CARD_SITE_ID)
     const { requestId, reference } = submission
     await PayPage.payLater()
+    // RA-497: Pay later goes back to the manage page, an exporter's too.
+    await waitForPath(MANAGE_PATH)
 
     await expectUnpaidRow(submission)
     await expect(

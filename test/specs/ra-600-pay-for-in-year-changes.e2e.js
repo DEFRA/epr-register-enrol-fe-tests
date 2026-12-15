@@ -116,10 +116,11 @@ describe(`RA-600: pay for an in-year change ${DOCKER_ONLY_TAG}`, () => {
     await expect(PayPage.total).toHaveText('£656.00')
     await PayPage.expectPaymentOptions(PAYMENT_OPTIONS.cardOrBankTransfer)
 
-    // Pay later: nothing is paid, so each of the application's rows offers
-    // "View and pay" (RA-659), keeping its own Registered status (RA-876).
+    // Pay later: back to the manage page, an exporter's too (RA-497). Nothing
+    // is paid, so each of the application's rows offers "View and pay"
+    // (RA-659), keeping its own Registered status (RA-876).
     await PayPage.payLater()
-    await ManageRegistrationAccreditationPage.open(MANAGE_PATH)
+    await waitForPath(MANAGE_PATH)
     await ManageRegistrationAccreditationPage.openManageOverseasSites()
     for (const siteId of siteIds) {
       await expect(ManageOverseasSitesPage.orsStatusTag(siteId)).toHaveText(
