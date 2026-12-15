@@ -9,6 +9,12 @@ class NewOrsCheckAnswersPage extends Page {
     return $(`[data-testid="value-${id}"]`)
   }
 
+  // RA-902: the red "Missing information" tag on a row still needed to
+  // accredit the site.
+  rowMissingTag(id) {
+    return $(`[data-testid="missing-${id}"]`)
+  }
+
   changeLink(id) {
     return $(`[data-testid="change-${id}"]`)
   }
