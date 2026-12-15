@@ -26,7 +26,7 @@ class UpgradeTonnageReviewPage extends Page {
     return $('[data-testid="application-sites-heading"]')
   }
 
-  // The one row: the band asked for, then "Current tonnage band: ...".
+  // The one row: the band asked for, then "Current tonnage: ...".
   get bandRow() {
     return $('[data-testid="application-site"]')
   }

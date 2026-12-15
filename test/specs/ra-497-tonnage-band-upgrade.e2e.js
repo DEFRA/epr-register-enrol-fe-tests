@@ -130,7 +130,7 @@ describe(`RA-497: upgrade tonnage band ${DOCKER_ONLY_TAG}`, () => {
     await expect(page.sitesHeading).toHaveText('Tonnage band')
     await expect(page.newBand).toHaveText(newBand)
     await expect(page.bandRow).toHaveText(
-      expect.stringContaining(`Current tonnage band: ${currentBand}`)
+      expect.stringContaining(`Current tonnage: ${currentBand}`)
     )
     await expect(page.requestType).toHaveText('Upgrade tonnage')
     await expect(page.charge).toHaveText(total)
@@ -305,7 +305,7 @@ describe(`RA-497: upgrade tonnage band ${DOCKER_ONLY_TAG}`, () => {
       expect.stringContaining(BAND_LABELS.UpTo5000)
     )
     await expect(InYearChangeApplicationPage.sites[0]).toHaveText(
-      expect.stringContaining(`Current tonnage band: ${BAND_LABELS.UpTo500}`)
+      expect.stringContaining(`Current tonnage: ${BAND_LABELS.UpTo500}`)
     )
     await expect(InYearChangeApplicationPage.requestTypes[0]).toHaveText(
       'Upgrade tonnage'
