@@ -110,7 +110,7 @@ export const CHANGE_ITEMS = {
     sent: dayOf(2, 20)
   }),
   tonnageGranted: item('a', 3, 1, {
-    type: 'Tonnage band upgrade',
+    type: 'Upgrade tonnage',
     status: 'Granted',
     band: 'Up to 5,000 tonnes',
     sent: dayOf(3, 10),
@@ -139,7 +139,7 @@ export const CHANGE_ITEMS = {
     validTo: dayOf(7, 10)
   }),
   tonnageRefused: item('a', 7, 1, {
-    type: 'Tonnage band upgrade',
+    type: 'Upgrade tonnage',
     status: 'Refused',
     sent: dayOf(6, 25)
   }),
@@ -162,7 +162,7 @@ export const CHANGE_ITEMS = {
     sent: dayOf(8, 20)
   }),
   tonnageDulyMade: item('a', 10, 1, {
-    type: 'Tonnage band upgrade',
+    type: 'Upgrade tonnage',
     status: 'Duly made',
     band: 'Up to 10,000 tonnes',
     sent: dayOf(9, 8)
@@ -193,19 +193,19 @@ export const CHANGE_ITEMS = {
 // The Glass reprocessor's 3 items: tonnage band upgrades only.
 export const REPROCESSOR_CHANGE_ITEMS = {
   tonnageGranted: item('b', 1, 1, {
-    type: 'Tonnage band upgrade',
+    type: 'Upgrade tonnage',
     status: 'Granted',
     sent: dayOf(3, 3),
     validFrom: dayOf(4, 1),
     validTo: dayOf(12, 31)
   }),
   tonnageRefused: item('b', 2, 1, {
-    type: 'Tonnage band upgrade',
+    type: 'Upgrade tonnage',
     status: 'Refused',
     sent: dayOf(5, 19)
   }),
   tonnageSubmitted: item('b', 3, 1, {
-    type: 'Tonnage band upgrade',
+    type: 'Upgrade tonnage',
     status: 'Submitted',
     band: 'Up to 10,000 tonnes',
     sent: dayOf(8, 4)

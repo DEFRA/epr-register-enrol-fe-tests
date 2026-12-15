@@ -522,12 +522,10 @@ describe(`RA-697: view in-year change requests ${DOCKER_ONLY_TAG}`, () => {
       await ChangeRequestsPage.statusFilter.selectByVisibleText('Select status')
 
       await waitForListQuery(LIST_PATH, '?type=update-approved-ors')
-      await ChangeRequestsPage.typeFilter.selectByVisibleText(
-        'Tonnage band upgrade'
-      )
+      await ChangeRequestsPage.typeFilter.selectByVisibleText('Upgrade tonnage')
 
       await waitForListQuery(LIST_PATH, '?type=upgrade-tonnage-band')
-      await expectSelectedFilters('Select status', 'Tonnage band upgrade')
+      await expectSelectedFilters('Select status', 'Upgrade tonnage')
       await expectRows([tonnageDulyMade, tonnageGranted, tonnageRefused], year)
       await expect(ChangeRequestsPage.countLine).toHaveText('Showing 1-3 of 3')
     })
@@ -610,15 +608,13 @@ describe(`RA-697: view in-year change requests ${DOCKER_ONLY_TAG}`, () => {
       await waitForListQuery(LIST_PATH, '?status=Queried')
       await expectRows([rotterdamUpdateQueried], year)
 
-      await ChangeRequestsPage.typeFilter.selectByVisibleText(
-        'Tonnage band upgrade'
-      )
+      await ChangeRequestsPage.typeFilter.selectByVisibleText('Upgrade tonnage')
 
       await waitForListQuery(
         LIST_PATH,
         '?status=Queried&type=upgrade-tonnage-band'
       )
-      await expectSelectedFilters('Queried', 'Tonnage band upgrade')
+      await expectSelectedFilters('Queried', 'Upgrade tonnage')
       await expect(ChangeRequestsPage.noResultsTitle).toHaveText(
         'There are no matching results'
       )
@@ -773,9 +769,11 @@ describe(`RA-697: view in-year change requests ${DOCKER_ONLY_TAG}`, () => {
       )
 
       const detail = ChangeRequestDetailPage
-      await expect(detail.pageHeading).toHaveText('Tonnage band upgrade')
+      await expect(detail.pageHeading).toHaveText('Upgrade tonnage')
       await expect(detail.statusTag).toHaveText('Duly made')
-      await expect(detail.requestedBandLabel).toHaveText('Tonnage band')
+      await expect(detail.requestedBandLabel).toHaveText(
+        'Requested tonnage band'
+      )
       await expect(detail.requestedBand).toHaveText(item.band)
       // No site: no site header, site details or interim sites.
       await expect(detail.headerSiteId).not.toBeExisting()
@@ -862,12 +860,14 @@ describe(`RA-697: view in-year change requests ${DOCKER_ONLY_TAG}`, () => {
       expect(new URL(await browser.getUrl()).pathname).toBe(
         `${REPROCESSOR_LIST_PATH}/${tonnageSubmitted.itemId(year)}`
       )
-      await expect(detail.pageHeading).toHaveText('Tonnage band upgrade')
+      await expect(detail.pageHeading).toHaveText('Upgrade tonnage')
       await expect(detail.statusTag).toHaveText('Submitted')
       await expect(detail.statusTag).toHaveElementClass(
         STATUS_TAG_CLASSES.Submitted
       )
-      await expect(detail.requestedBandLabel).toHaveText('Tonnage band')
+      await expect(detail.requestedBandLabel).toHaveText(
+        'Requested tonnage band'
+      )
       await expect(detail.requestedBand).toHaveText(tonnageSubmitted.band)
       await expect(detail.queryRaisedBanner).not.toBeExisting()
       await expectRequestDetails(tonnageSubmitted, year)

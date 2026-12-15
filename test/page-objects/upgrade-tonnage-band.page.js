@@ -1,6 +1,6 @@
 import { Page } from 'page-objects/page'
 
-// RA-497: "Upgrade tonnage band" (/manage/{org}/{reg}/{mat}/upgrade-tonnage/band),
+// RA-497: "Upgrade tonnage" (/manage/{org}/{reg}/{mat}/upgrade-tonnage/band),
 // where the Upgrade tonnage link starts a request: the current band in an
 // inset, then a radio for each higher band only.
 class UpgradeTonnageBandPage extends Page {
@@ -15,7 +15,7 @@ class UpgradeTonnageBandPage extends Page {
     return $('[data-testid="assumed-band-banner"]')
   }
 
-  // "Your current tonnage band is <band>".
+  // "Your current tonnage is <band>".
   get currentBand() {
     return $('[data-testid="current-band"]')
   }

@@ -117,7 +117,7 @@ describe(`RA-497: upgrade tonnage band ${DOCKER_ONLY_TAG}`, () => {
     await expect(page.chargeDetails('admin-fee')).toHaveText('Admin fee')
     await expect(page.charge('tonnage-band')).toHaveText(tonnageBand)
     await expect(page.chargeDetails('tonnage-band')).toHaveText(
-      'Tonnage band upgrade'
+      'Upgrade tonnage'
     )
     await expect(page.total).toHaveText(total)
     await expect(page.adminFeeNotice).toHaveText(ADMIN_FEE_NOTICE)
@@ -128,12 +128,12 @@ describe(`RA-497: upgrade tonnage band ${DOCKER_ONLY_TAG}`, () => {
     await waitForPath(stepPath('band'))
 
     await expect(UpgradeTonnageBandPage.pageHeading).toHaveText(
-      'Upgrade tonnage band'
+      'Upgrade tonnage'
     )
     // Its band is the seeded one, not assumed.
     await expect(UpgradeTonnageBandPage.assumedBandBanner).not.toBeExisting()
     await expect(UpgradeTonnageBandPage.currentBand).toHaveText(
-      `Your current tonnage band is ${BAND_LABELS.UpTo500}`
+      `Your current tonnage is ${BAND_LABELS.UpTo500}`
     )
     expect(await UpgradeTonnageBandPage.bandValues()).toEqual([
       'UpTo5000',
@@ -197,7 +197,7 @@ describe(`RA-497: upgrade tonnage band ${DOCKER_ONLY_TAG}`, () => {
     await ManageRegistrationAccreditationPage.open(managePath)
     await expect(
       ManageRegistrationAccreditationPage.changeRequestsType('tonnage-draft')
-    ).toHaveText('Tonnage band upgrade')
+    ).toHaveText('Upgrade tonnage')
     await expect(
       ManageRegistrationAccreditationPage.changeRequestsAction('tonnage-draft')
     ).toHaveAttribute('href', stepPath('review'))
@@ -277,7 +277,7 @@ describe(`RA-497: upgrade tonnage band ${DOCKER_ONLY_TAG}`, () => {
     const row = `submission-${requestId}`
     await expect(
       ManageRegistrationAccreditationPage.changeRequestsType(row)
-    ).toHaveText('Tonnage band upgrade')
+    ).toHaveText('Upgrade tonnage')
     await expect(
       ManageRegistrationAccreditationPage.changeRequestsAction(row)
     ).toHaveText(expect.stringContaining('View and pay'))
@@ -300,7 +300,7 @@ describe(`RA-497: upgrade tonnage band ${DOCKER_ONLY_TAG}`, () => {
       expect.stringContaining(`Current tonnage band: ${BAND_LABELS.UpTo500}`)
     )
     await expect(InYearChangeApplicationPage.requestTypes[0]).toHaveText(
-      'Tonnage band upgrade'
+      'Upgrade tonnage'
     )
     // £2,184 - £546 = £1,638, plus the admin fee.
     await expect(InYearChangeApplicationPage.siteCharges[0]).toHaveText(
@@ -337,12 +337,10 @@ describe(`RA-497: upgrade tonnage band ${DOCKER_ONLY_TAG}`, () => {
     }, 'Did not reach the tonnage band upgrade change applications')
     expect(
       await ChangeRequestsPage.selectedFilterText(ChangeRequestsPage.typeFilter)
-    ).toBe('Tonnage band upgrade')
+    ).toBe('Upgrade tonnage')
     await expect(ChangeRequestsPage.rows).toBeElementsArrayOfSize(1)
     await expect(ChangeRequestsPage.typeCells).toBeElementsArrayOfSize(1)
-    await expect(ChangeRequestsPage.typeCells[0]).toHaveText(
-      'Tonnage band upgrade'
-    )
+    await expect(ChangeRequestsPage.typeCells[0]).toHaveText('Upgrade tonnage')
 
     // Its page shows the in-year change reference case management gave it
     // (new references have a 4-digit sequence).
@@ -414,7 +412,7 @@ describe(`RA-497: upgrade tonnage band ${DOCKER_ONLY_TAG}`, () => {
         expect.stringContaining(ASSUMED_BAND_NOTICE)
       )
       await expect(UpgradeTonnageBandPage.currentBand).toHaveText(
-        `Your current tonnage band is ${BAND_LABELS.UpTo500}`
+        `Your current tonnage is ${BAND_LABELS.UpTo500}`
       )
       expect(await UpgradeTonnageBandPage.bandValues()).toEqual([
         'UpTo5000',
