@@ -53,9 +53,14 @@ import {
 //   2a (task 012) check your answers says no interim sites have been added;
 //      add Vigo Depot ("name, country, R codes", Change | Remove, no tag),
 //      change it, add and remove another; Vigo Hub goes on with the ORS
+//   2b (RA-902) BES evidence is offered for every ORS added to the
+//      accreditation: a site in the EU (Lisbon) is asked for it after the
+//      rejected loads, can skip it, and check your answers shows it as Not
+//      provided without a tag
 //   3  a site outside the EU and OECD needs BES evidence: its step follows
-//      the rejected loads, and until it is given check your answers'
-//      Continue goes to it rather than the change application
+//      the rejected loads, and until it is given check your answers marks it
+//      Missing information and Continue goes to it rather than the change
+//      application
 //   4  the first goes on to the change application
 //   5  (task 010) beside a new registered ORS, the change application charges
 //      only the approved one: £328.00 and "-", a total of £328.00
@@ -202,7 +207,10 @@ describe(`RA-667: add a new ORS to the accreditation ${DOCKER_ONLY_TAG}`, () => 
       await AddOrsBaselCodesPage.continue()
       await expect(AddOrsBaselCodesPage.errorSummary).toBeDisplayed()
       await giveAccreditationAnswers()
-      // Plastic: no conditions of export; Portugal: no BES evidence.
+      // Plastic: no conditions of export. RA-902: BES evidence is offered for
+      // Portugal too, but optional, so it can be skipped.
+      await waitForPath('/bes-evidence')
+      await BesEvidencePage.saveAndComeLater()
       await waitForPath('/check-your-answers')
     })
     progress.steps = true
@@ -219,7 +227,13 @@ describe(`RA-667: add a new ORS to the accreditation ${DOCKER_ONLY_TAG}`, () => 
     await expect(
       NewOrsCheckAnswersPage.rowValue('conditions-of-export')
     ).not.toExist()
-    await expect(NewOrsCheckAnswersPage.rowValue('bes-evidence')).not.toExist()
+    // RA-902: optional for this EU site, so Not provided and no tag.
+    await expect(NewOrsCheckAnswersPage.rowValue('bes-evidence')).toHaveText(
+      'Not provided'
+    )
+    await expect(
+      NewOrsCheckAnswersPage.rowMissingTag('bes-evidence')
+    ).not.toExist()
     await expect(NewOrsCheckAnswersPage.changeLink('basel-codes')).toExist()
     await expect($('body')).not.toHaveText(
       expect.stringContaining('existing accreditation')
@@ -298,9 +312,10 @@ describe(`RA-667: add a new ORS to the accreditation ${DOCKER_ONLY_TAG}`, () => 
 
     await BesEvidencePage.saveAndComeLater()
     await waitForPath('/check-your-answers')
-    await expect(NewOrsCheckAnswersPage.rowValue('bes-evidence')).toHaveText(
-      'Not provided'
-    )
+    // RA-902: required here, so marked for completion, not just greyed out.
+    await expect(
+      NewOrsCheckAnswersPage.rowMissingTag('bes-evidence')
+    ).toHaveText('Missing information')
     await NewOrsCheckAnswersPage.continue()
     await waitForPath('/bes-evidence')
     progress.bes = true
