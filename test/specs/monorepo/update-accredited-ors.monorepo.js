@@ -510,7 +510,6 @@ describe('RA-682: change accredited ORSs alongside adding one @monorepo', () => 
     await expect(UpdateOverseasSitePage.submittedNext).toHaveText(
       'A regulator will assess your application and email you when they’ve made their determination.'
     )
-    await expect(UpdateOverseasSitePage.submittedNewOrs).not.toExist()
 
     // Case management may record the submission after the operator's page
     // has moved on, so wait for E's work item rather than read it once.

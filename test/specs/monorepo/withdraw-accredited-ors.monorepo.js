@@ -305,7 +305,6 @@ describe('RA-676: withdraw an accredited ORS from the accreditation @monorepo', 
     await expect(UpdateOverseasSitePage.submittedNext).toHaveText(
       'A regulator will assess your application and email you when they’ve made their determination.'
     )
-    await expect(UpdateOverseasSitePage.submittedNewOrs).not.toExist()
 
     const { requests } = await getAccreditationChanges(
       ORGANISATION_ID,

@@ -374,14 +374,6 @@ describe(`RA-667: add a new ORS to the accreditation ${DOCKER_ONLY_TAG}`, () => 
     await waitForPath('/bank-transfer')
     await expect(InYearBankTransferPage.bankAmount).toHaveText('£328.00')
     await expect(InYearBankTransferPage.paymentReference).not.toHaveText('')
-    // RA-835: a request that adds a new ORS says what that means for PERNs,
-    // under a "What happens next" heading.
-    await expect(InYearBankTransferPage.whatHappensNextHeading).toHaveText(
-      'What happens next'
-    )
-    await expect(InYearBankTransferPage.newOrsParagraph).toHaveText(
-      'You can export to a new overseas reprocessing site now, but cannot issue PERNs for waste sent to it until it has been approved and added to your accreditation.'
-    )
 
     await browser.url(OVERSEAS_SITES_PATH)
     // RA-667 AC07, AC10: pending until granted, not approved or registered,

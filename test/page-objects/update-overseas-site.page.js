@@ -40,11 +40,6 @@ class UpdateOverseasSitePage extends Page {
     return $('[data-testid="submitted-next"]')
   }
 
-  // RA-835: only when the request includes a new ORS.
-  get submittedNewOrs() {
-    return $('[data-testid="submitted-new-ors"]')
-  }
-
   get interimRows() {
     return $('[data-testid="interim-sites"]').$$('.govuk-summary-list__row')
   }
