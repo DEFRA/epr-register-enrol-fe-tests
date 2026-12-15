@@ -21,7 +21,11 @@ import {
   setAccreditationTonnageBand
 } from '../helpers/sandbox-mongo.js'
 import { waitForPath, waitForUrl } from '../helpers/wait-for-url.js'
-import { TOP_BAND_ORG, UPGRADE_ORG } from '../fixtures/tonnage-upgrade-orgs.js'
+import {
+  ASSUMED_BAND_ORG,
+  TOP_BAND_ORG,
+  UPGRADE_ORG
+} from '../fixtures/tonnage-upgrade-orgs.js'
 
 // RA-497: an operator with an Approved current-year accreditation asks, in
 // year, to move it to a higher tonnage band. The Manage accreditation card's
@@ -35,14 +39,15 @@ import { TOP_BAND_ORG, UPGRADE_ORG } from '../fixtures/tonnage-upgrade-orgs.js'
 // and pay does), and one waiting for the regulator's decision opens
 // the In-year change applications list filtered to tonnage band upgrades. An
 // accreditation on the highest band is told there is none higher, and its
-// Return to home goes back to the manage page.
+// Return to home goes back to the manage page. An accreditation with no band
+// (AC17: only seed data or hand edits) is shown as on the lowest band, with
+// a banner saying so.
 //
-// No dev seed gives an accreditation a tonnage band, so `before` puts org
-// 50045 on the lowest band and org 50046 on the highest
-// (test/fixtures/tonnage-upgrade-orgs.js), and `after` takes both bands away
-// again (the seed gives them none, so a killed run can't leave its band behind
-// as the one to restore) and deletes the tonnage band upgrade requests made
-// here. The its run in file
+// The dev seed gives every Approved current-year accreditation a band: org
+// 50045 is on the lowest and org 50048 on the highest
+// (test/fixtures/tonnage-upgrade-orgs.js). The assumed band test takes org
+// 50047's band away and puts back the band it had. `before` and `after`
+// delete the tonnage band upgrade requests on all three. The its run in file
 // order: each starts from where the one before left the request.
 //
 // Charges (the backend's annual accreditation fee table): up to 500 tonnes
@@ -56,33 +61,32 @@ describe(`RA-497: upgrade tonnage band ${DOCKER_ONLY_TAG}`, () => {
   }
   const ADMIN_FEE = '£100.00'
   const ADMIN_FEE_NOTICE = `There is a ${ADMIN_FEE} admin fee on tonnage band upgrade.`
+  const ASSUMED_BAND_NOTICE =
+    'We do not have a tonnage band recorded for this accreditation, so we have shown it as Up to 500 tonnes. If this is wrong, contact your regulator before you continue.'
   const TONNAGE_CHANGE_REQUESTS_QUERY = `?type=${TONNAGE_UPGRADE_TYPE_ID}`
 
-  const { managePath, upgradeTonnagePath } = UPGRADE_ORG
-  const stepPath = (step) => `${upgradeTonnagePath}/${step}`
+  const { managePath } = UPGRADE_ORG
+  const stepPath = (step, org = UPGRADE_ORG) =>
+    `${org.upgradeTonnagePath}/${step}`
+  const ORGS = [UPGRADE_ORG, TOP_BAND_ORG, ASSUMED_BAND_ORG]
 
-  // The orgs `before` has started to give a band, for `after` to clean up
-  // (none when the suite is skipped).
-  const bandedOrgs = []
+  // The orgs `before` has started to clear, for `after` to clear again (none
+  // when the suite is skipped).
+  const clearedOrgs = []
   // The request this run submits, read from its pay page's URL.
   let requestId
 
   before(async function () {
     skipDockerOnlyOnDeployedEnvironment(this)
-    for (const [org, band] of [
-      [UPGRADE_ORG, 'UpTo500'],
-      [TOP_BAND_ORG, 'Over10000']
-    ]) {
-      bandedOrgs.push(org)
+    for (const org of ORGS) {
+      clearedOrgs.push(org)
       await clearTonnageBandUpgrades(org.organisationId)
-      await setAccreditationTonnageBand(org.applicationId, band)
     }
   })
 
   after(async () => {
-    for (const org of bandedOrgs) {
+    for (const org of clearedOrgs) {
       await clearTonnageBandUpgrades(org.organisationId)
-      await setAccreditationTonnageBand(org.applicationId, null)
     }
   })
 
@@ -125,6 +129,8 @@ describe(`RA-497: upgrade tonnage band ${DOCKER_ONLY_TAG}`, () => {
     await expect(UpgradeTonnageBandPage.pageHeading).toHaveText(
       'Tonnage band upgrade'
     )
+    // Its band is the seeded one, not assumed.
+    await expect(UpgradeTonnageBandPage.assumedBandBanner).not.toBeExisting()
     await expect(UpgradeTonnageBandPage.currentBand).toHaveText(
       `Your current tonnage band is ${BAND_LABELS.UpTo500}`
     )
@@ -355,7 +361,7 @@ describe(`RA-497: upgrade tonnage band ${DOCKER_ONLY_TAG}`, () => {
       'Your tonnage band'
     )
     await expect(UpgradeTonnageTopBandPage.bandValue).toHaveText(
-      BAND_LABELS.Over10000
+      BAND_LABELS[TOP_BAND_ORG.band]
     )
     await expect(UpgradeTonnageTopBandPage.noHigherBand).toHaveText(
       "You cannot upgrade your tonnage band because there's no higher band for this accreditation."
@@ -370,5 +376,63 @@ describe(`RA-497: upgrade tonnage band ${DOCKER_ONLY_TAG}`, () => {
       'href',
       TOP_BAND_ORG.managePath
     )
+  })
+
+  // AC17: an accreditation with no band recorded (only seed data or hand
+  // edits: a real application cannot be submitted without one) is upgraded as
+  // if on the lowest band, with a banner saying so.
+  describe('with no tonnage band recorded', () => {
+    // The band org 50047 had before the test took it away (undefined until
+    // then), for `after` to put back.
+    let bandBefore
+
+    before(async () => {
+      bandBefore = await setAccreditationTonnageBand(
+        ASSUMED_BAND_ORG.applicationId,
+        null
+      )
+    })
+
+    after(async () => {
+      if (bandBefore !== undefined) {
+        await setAccreditationTonnageBand(
+          ASSUMED_BAND_ORG.applicationId,
+          bandBefore
+        )
+      }
+    })
+
+    it('shows the band as the lowest, says so, and offers the bands above it', async () => {
+      await followUpgradeTonnageLink(ASSUMED_BAND_ORG)
+      await waitForPath(stepPath('band', ASSUMED_BAND_ORG))
+
+      await expect(UpgradeTonnageBandPage.assumedBandBanner).toBeDisplayed()
+      await expect(UpgradeTonnageBandPage.assumedBandBanner).toHaveText(
+        expect.stringContaining(ASSUMED_BAND_NOTICE)
+      )
+      await expect(UpgradeTonnageBandPage.currentBand).toHaveText(
+        `Your current tonnage band is ${BAND_LABELS.UpTo500}`
+      )
+      expect(await UpgradeTonnageBandPage.bandValues()).toEqual([
+        'UpTo5000',
+        'UpTo10000',
+        'Over10000'
+      ])
+
+      // The review page says so too, and charges from the lowest band.
+      await UpgradeTonnageBandPage.chooseBand('UpTo5000')
+      await waitForPath(stepPath('review', ASSUMED_BAND_ORG))
+      await expect(UpgradeTonnageReviewPage.assumedBandBanner).toHaveText(
+        expect.stringContaining(ASSUMED_BAND_NOTICE)
+      )
+      await expect(UpgradeTonnageReviewPage.currentBand).toHaveText(
+        BAND_LABELS.UpTo500
+      )
+      // £2,184 - £546 = £1,638, plus the admin fee.
+      await expectCharges(UpgradeTonnageReviewPage, {
+        tonnageBand: '£1,638.00',
+        total: '£1,738.00'
+      })
+    })
   })
 })

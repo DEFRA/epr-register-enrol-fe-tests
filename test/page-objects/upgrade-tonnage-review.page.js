@@ -10,6 +10,13 @@ class UpgradeTonnageReviewPage extends withTonnageCharges(Page) {
     return $('[data-testid="page-heading"]')
   }
 
+  // RA-497 AC17: "We do not have a tonnage band recorded for this
+  // accreditation, so we have shown it as Up to 500 tonnes. ...", only when
+  // the accreditation has no band.
+  get assumedBandBanner() {
+    return $('[data-testid="assumed-band-banner"]')
+  }
+
   get requestStatus() {
     return $('[data-testid="request-status"]')
   }

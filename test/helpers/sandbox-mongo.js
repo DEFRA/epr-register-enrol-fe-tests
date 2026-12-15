@@ -725,8 +725,9 @@ const STORED_TONNAGE_BAND_NAMES = Object.fromEntries(
 /**
  * RA-497: puts the accreditation application on tonnage band `band`
  * (UpTo500, UpTo5000, UpTo10000 or Over10000), or takes its band away when
- * `band` is null. No dev seed gives a current Approved accreditation a band,
- * and only a band can be upgraded. Returns the band it had, to put back.
+ * `band` is null (the dev seed gives every Approved current-year accreditation
+ * a band; without one the upgrade assumes the lowest). Returns the band it
+ * had, to put back.
  *
  * @param {string} applicationId
  * @param {string|null} band
