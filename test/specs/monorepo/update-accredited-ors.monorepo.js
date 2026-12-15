@@ -501,15 +501,13 @@ describe('RA-682: change accredited ORSs alongside adding one @monorepo', () => 
 
     // AC06: informed the submission succeeded, under its submission reference.
     await expect(UpdateOverseasSitePage.submittedPanel).toHaveText(
-      expect.stringContaining('In-year change application submitted')
+      expect.stringContaining('Change application submitted')
     )
     await expect(UpdateOverseasSitePage.submittedReference).toHaveText(
       SUBMISSION_REFERENCE
     )
     await expect(UpdateOverseasSitePage.submittedNext).toHaveText(
-      expect.stringContaining(
-        'Your in-year change application will be assessed by your regulator.'
-      )
+      'A regulator will assess your application and email you when they’ve made their determination.'
     )
 
     // Case management may record the submission after the operator's page
