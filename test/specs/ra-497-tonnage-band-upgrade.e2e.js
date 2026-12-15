@@ -171,7 +171,7 @@ describe(`RA-497: upgrade tonnage band ${DOCKER_ONLY_TAG}`, () => {
     )
   })
 
-  it('reviews the new band and its charge, and Change goes back to the bands', async () => {
+  it('reviews the new band and its charge, and View goes back to the bands', async () => {
     await followUpgradeTonnageLink()
     await waitForPath(stepPath('band'))
     await UpgradeTonnageBandPage.chooseBand('UpTo5000')

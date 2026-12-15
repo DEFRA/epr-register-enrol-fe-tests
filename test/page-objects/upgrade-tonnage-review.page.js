@@ -3,7 +3,7 @@ import { Page } from 'page-objects/page'
 // RA-497 (Figma 1:6235): the tonnage band upgrade draft before the
 // declaration (/manage/{org}/{reg}/{mat}/upgrade-tonnage/review), laid out as
 // the submitted in-year change application: one row (the band asked for, its
-// application type and charge, and Change), then the admin fee notice and
+// application type and charge, and View), then the admin fee notice and
 // the total.
 class UpgradeTonnageReviewPage extends Page {
   get pageHeading() {
