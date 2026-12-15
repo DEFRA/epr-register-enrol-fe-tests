@@ -154,6 +154,7 @@ describe('RA-603: several interim sites on one overseas reprocessing site @docke
         .find((interim) => String(interim.siteId) === String(targetId))
     const before = await findRecord()
     expect(before.removedAt).toBeFalsy()
+    expect(before.siteNumber).toBeTruthy()
 
     await OverseasReprocessingSitesPage.removeInterimSite(targetId)
     await expect(browser).toHaveUrl(
