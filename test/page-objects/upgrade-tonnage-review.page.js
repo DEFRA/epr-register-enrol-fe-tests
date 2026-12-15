@@ -1,11 +1,11 @@
 import { Page } from 'page-objects/page'
-import { withTonnageCharges } from 'page-objects/tonnage-charges.mixin'
 
 // RA-497 (Figma 1:6235): the tonnage band upgrade draft before the
-// declaration (/manage/{org}/{reg}/{mat}/upgrade-tonnage/review): the
-// current and new bands, then the charge (admin fee + the bands' fee
-// difference).
-class UpgradeTonnageReviewPage extends withTonnageCharges(Page) {
+// declaration (/manage/{org}/{reg}/{mat}/upgrade-tonnage/review), laid out as
+// the submitted in-year change application: one row (the band asked for, its
+// application type and charge, and Change), then the admin fee notice and
+// the total.
+class UpgradeTonnageReviewPage extends Page {
   get pageHeading() {
     return $('[data-testid="page-heading"]')
   }
@@ -21,16 +21,38 @@ class UpgradeTonnageReviewPage extends withTonnageCharges(Page) {
     return $('[data-testid="request-status"]')
   }
 
-  get currentBand() {
-    return $('[data-testid="row-current-band-value"]')
+  // The first column's heading: Tonnage band.
+  get sitesHeading() {
+    return $('[data-testid="application-sites-heading"]')
+  }
+
+  // The one row: the band asked for, then "Current tonnage band: ...".
+  get bandRow() {
+    return $('[data-testid="application-site"]')
   }
 
   get newBand() {
-    return $('[data-testid="row-new-band-value"]')
+    return this.bandRow.$('strong')
+  }
+
+  get requestType() {
+    return $('[data-testid^="request-type-"]')
+  }
+
+  get charge() {
+    return $('[data-testid="site-charge"]')
   }
 
   get changeNewBandLink() {
-    return $('[data-testid="row-new-band-action"]')
+    return $('[data-testid="change-band-link"]')
+  }
+
+  get adminFeeNotice() {
+    return $('[data-testid="admin-fee-notice"]')
+  }
+
+  get total() {
+    return $('[data-testid="outstanding-total"]')
   }
 
   get continueButton() {

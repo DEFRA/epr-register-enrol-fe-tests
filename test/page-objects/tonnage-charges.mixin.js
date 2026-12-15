@@ -1,7 +1,5 @@
 // RA-497: a tonnage band upgrade's charges card (admin fee, tonnage band and
-// total rows, then the admin fee notice) is shown on both its review page and
-// the pay page, so their page objects need the same locators. Mixed into both
-// classes rather than duplicated so the two can't drift out of sync.
+// total rows, then the admin fee notice) on the pay page.
 const withTonnageCharges = (Base) =>
   class extends Base {
     // A charge row's amount, by its key: admin-fee or tonnage-band.

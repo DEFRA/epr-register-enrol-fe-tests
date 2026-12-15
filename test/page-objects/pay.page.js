@@ -13,9 +13,8 @@ export const PAYMENT_OPTIONS = Object.freeze({
 
 // RA-600: after the declaration, a charged in-year change asks how to pay
 // (/pay): card through GOV.UK Pay or bank transfer. Returning to pay later
-// uses the same page with ?resume=1. RA-497: the charges card it shares with
-// the tonnage band upgrade review page (withTonnageCharges); other in-year
-// changes show only its total.
+// uses the same page with ?resume=1. RA-497: a tonnage band upgrade's charges
+// card (withTonnageCharges); other in-year changes show only its total.
 class PayPage extends withTonnageCharges(Page) {
   get submittedPanel() {
     return $('[data-testid="submitted-panel"]')

@@ -123,6 +123,21 @@ describe(`RA-497: upgrade tonnage band ${DOCKER_ONLY_TAG}`, () => {
     await expect(page.adminFeeNotice).toHaveText(ADMIN_FEE_NOTICE)
   }
 
+  // Figma 1:6235: the review page's row, as the submitted application's, then
+  // the admin fee notice and the total.
+  async function expectReview({ newBand, currentBand, total }) {
+    const page = UpgradeTonnageReviewPage
+    await expect(page.sitesHeading).toHaveText('Tonnage band')
+    await expect(page.newBand).toHaveText(newBand)
+    await expect(page.bandRow).toHaveText(
+      expect.stringContaining(`Current tonnage band: ${currentBand}`)
+    )
+    await expect(page.requestType).toHaveText('Upgrade tonnage')
+    await expect(page.charge).toHaveText(total)
+    await expect(page.adminFeeNotice).toHaveText(ADMIN_FEE_NOTICE)
+    await expect(page.total).toHaveText(total)
+  }
+
   it('offers only the bands above the current one, and asks for one', async () => {
     await followUpgradeTonnageLink()
     await waitForPath(stepPath('band'))
@@ -166,15 +181,10 @@ describe(`RA-497: upgrade tonnage band ${DOCKER_ONLY_TAG}`, () => {
       'In-year change application'
     )
     await expect(UpgradeTonnageReviewPage.requestStatus).toHaveText('Draft')
-    await expect(UpgradeTonnageReviewPage.currentBand).toHaveText(
-      BAND_LABELS.UpTo500
-    )
-    await expect(UpgradeTonnageReviewPage.newBand).toHaveText(
-      BAND_LABELS.UpTo5000
-    )
     // £2,184 - £546 = £1,638, plus the admin fee.
-    await expectCharges(UpgradeTonnageReviewPage, {
-      tonnageBand: '£1,638.00',
+    await expectReview({
+      newBand: BAND_LABELS.UpTo5000,
+      currentBand: BAND_LABELS.UpTo500,
       total: '£1,738.00'
     })
 
@@ -184,12 +194,10 @@ describe(`RA-497: upgrade tonnage band ${DOCKER_ONLY_TAG}`, () => {
     await UpgradeTonnageBandPage.chooseBand('UpTo10000')
 
     await waitForPath(stepPath('review'))
-    await expect(UpgradeTonnageReviewPage.newBand).toHaveText(
-      BAND_LABELS.UpTo10000
-    )
     // £3,276 - £546 = £2,730, plus the admin fee.
-    await expectCharges(UpgradeTonnageReviewPage, {
-      tonnageBand: '£2,730.00',
+    await expectReview({
+      newBand: BAND_LABELS.UpTo10000,
+      currentBand: BAND_LABELS.UpTo500,
       total: '£2,830.00'
     })
 
@@ -430,12 +438,10 @@ describe(`RA-497: upgrade tonnage band ${DOCKER_ONLY_TAG}`, () => {
       await expect(UpgradeTonnageReviewPage.assumedBandBanner).toHaveText(
         expect.stringContaining(ASSUMED_BAND_NOTICE)
       )
-      await expect(UpgradeTonnageReviewPage.currentBand).toHaveText(
-        BAND_LABELS.UpTo500
-      )
       // £2,184 - £546 = £1,638, plus the admin fee.
-      await expectCharges(UpgradeTonnageReviewPage, {
-        tonnageBand: '£1,638.00',
+      await expectReview({
+        newBand: BAND_LABELS.UpTo5000,
+        currentBand: BAND_LABELS.UpTo500,
         total: '£1,738.00'
       })
     })
