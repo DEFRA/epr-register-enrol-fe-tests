@@ -53,6 +53,10 @@ const NOT_QUERIED_MESSAGE =
 const percentagesOf = (application) =>
   BUSINESS_PLAN_PERCENTAGES.map((field) => application.businessPlan[field])
 
+// The section's content as sent: every field but its status, which the close
+// moves on from Queried.
+const withoutSectionStatus = ({ sectionStatus, ...content }) => content
+
 describe('RA-884: a determination closes the open query @docker-only', () => {
   before(function () {
     skipDockerOnlyOnDeployedEnvironment(this)
@@ -84,8 +88,7 @@ describe('RA-884: a determination closes the open query @docker-only', () => {
     const landingUrl = `/operator-accreditation/${organisationId}/${registrationId}/${materialType}/${year}`
 
     const submitted = await getApplication(organisationId, applicationId)
-    const submittedBusinessPlan = percentagesOf(submitted)
-    expect(submittedBusinessPlan).not.toEqual(UNSENT_BUSINESS_PLAN)
+    expect(percentagesOf(submitted)).not.toEqual(UNSENT_BUSINESS_PLAN)
 
     await raiseQuery(organisationId, applicationId, {
       queryNote: QUERY_NOTE,
@@ -112,16 +115,16 @@ describe('RA-884: a determination closes the open query @docker-only', () => {
     await expect(browser).toHaveUrl(
       expect.stringContaining('/accreditation/query-declaration/')
     )
-    await QueryDeclarationPage.fullNameInput.waitForDisplayed()
-    await QueryDeclarationPage.fullNameInput.setValue('Alice Johnson')
-    await QueryDeclarationPage.roleInput.setValue('Compliance Officer')
+    await QueryDeclarationPage.fillDeclaration({
+      fullName: 'Alice Johnson',
+      role: 'Compliance Officer'
+    })
 
     await pushStatusChanged(organisationId, applicationId, {
       toStateId: 'awaiting-decision',
       toStateDisplayName: 'Awaiting decision',
       actionId: 'close-query-for-determination',
-      actionDisplayName: 'Query closed by determination',
-      occurredAt: new Date(Date.now() + 3000).toISOString()
+      actionDisplayName: 'Query closed by determination'
     })
 
     // AC16: the reply is refused with the not-queried message.
@@ -137,19 +140,22 @@ describe('RA-884: a determination closes the open query @docker-only', () => {
     // AC20: the unsent business plan changes are gone.
     const closed = await getApplication(organisationId, applicationId)
     expect(closed.applicationStatus).toBe('AwaitingDecision')
-    expect(closed.query?.querySubmissions ?? []).toHaveLength(0)
+    expect(closed.query.querySubmissions).toEqual([])
     expect(closed.businessPlan.sectionStatus).not.toBe('Queried')
-    expect(percentagesOf(closed)).toEqual(submittedBusinessPlan)
+    expect(withoutSectionStatus(closed.businessPlan)).toEqual(
+      withoutSectionStatus(submitted.businessPlan)
+    )
 
     await browser.url(landingUrl)
     await expect(OperatorAccreditationPage.applicationStatus).toHaveText(
       expect.stringContaining('Awaiting decision')
     )
 
-    // The query pages are closed to the operator now.
+    // The query pages are closed to the operator now: back to the landing page.
     await QueryDeclarationPage.open(applicationId)
-    await expect(browser).not.toHaveUrl(
-      expect.stringContaining('/query-declaration/')
+    await expect(browser).toHaveUrl(expect.stringContaining(landingUrl))
+    await expect(OperatorAccreditationPage.applicationStatus).toHaveText(
+      expect.stringContaining('Awaiting decision')
     )
   })
 })
