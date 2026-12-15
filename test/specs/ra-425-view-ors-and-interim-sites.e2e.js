@@ -234,11 +234,14 @@ describe(`RA-425: view ORSs and interim sites for an existing accreditation ${DO
       )
     })
 
-    // Re/Ex isn't in this stack, so check where the link goes without following it.
-    it('links home to the Re/Ex material page', async () => {
+    // RA-497: home is the manage page.
+    it('links home to the manage page', async () => {
+      await expect(ManageOverseasSitesPage.returnToHomeLink).toHaveText(
+        'Return to home'
+      )
       await expect(ManageOverseasSitesPage.returnToHomeLink).toHaveAttribute(
         'href',
-        urlEndingWith(REEX_REGISTRATION_PATH)
+        urlEndingWith(MANAGE_PATH)
       )
     })
   })

@@ -6,6 +6,7 @@ import SubmitApplicationPage from 'page-objects/submit-application.page'
 import PayPage, { PAYMENT_OPTIONS } from 'page-objects/pay.page'
 import InYearChangeApplicationPage from 'page-objects/in-year-change-application.page'
 import InYearBankTransferPage from 'page-objects/in-year-bank-transfer.page'
+import InYearPaymentSummaryPage from 'page-objects/in-year-payment-summary.page'
 import ChangeRequestsPage from 'page-objects/change-requests.page'
 import {
   addSiteToChangeRequest,
@@ -231,6 +232,24 @@ describe(`RA-875: return to pay for an in-year change ${DOCKER_ONLY_TAG}`, () =>
     await expect(PayPage.payByCard).toBeSelected()
     expect(await recordCardPayment(requestId)).toEqual(
       expect.objectContaining({ items: 1, amountPence: 32800 })
+    )
+
+    // RA-776: the paid application links to its payment summary. RA-497:
+    // whose Return to home goes to the manage page, an exporter's too.
+    await InYearChangeApplicationPage.open(
+      `${MANAGE_PATH}/change-applications/${requestId}`
+    )
+    await InYearChangeApplicationPage.clickAndWaitForNextPage(
+      InYearChangeApplicationPage.paymentSummaryLink
+    )
+    await waitForPath('/payment-summary')
+    await expect(InYearPaymentSummaryPage.totalPaid).toHaveText(CHARGE)
+    await expect(InYearPaymentSummaryPage.returnHomeLink).toHaveText(
+      'Return to home'
+    )
+    await expect(InYearPaymentSummaryPage.returnHomeLink).toHaveAttribute(
+      'href',
+      MANAGE_PATH
     )
 
     // Paid by card: nothing left to pay, so no row, though not yet duly made.

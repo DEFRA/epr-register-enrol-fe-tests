@@ -14,6 +14,10 @@ class InYearBankTransferPage extends Page {
   get paymentReference() {
     return $('[data-testid="bank-payment-reference"]')
   }
+
+  get returnHomeLink() {
+    return $('[data-testid="return-home"]')
+  }
 }
 
 export default new InYearBankTransferPage()

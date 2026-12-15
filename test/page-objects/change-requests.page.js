@@ -103,6 +103,11 @@ class ChangeRequestsPage extends Page {
     return $(`[data-testid="change-request-site-name-${itemId}"]`)
   }
 
+  // RA-497: a tonnage band upgrade's Requested change cell names its band.
+  requestedBand(itemId) {
+    return $(`[data-testid="change-request-requested-band-${itemId}"]`)
+  }
+
   siteAddress(itemId) {
     return $(`[data-testid="change-request-site-address-${itemId}"]`)
   }

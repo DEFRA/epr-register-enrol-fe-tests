@@ -194,6 +194,14 @@ describe(`RA-600: pay for an in-year change ${DOCKER_ONLY_TAG}`, () => {
     await expect(InYearBankTransferPage.paymentReference).toHaveText(
       `PR/PK/EXP/${ORGANISATION_ID}`
     )
+    // RA-497: home is the manage page, an exporter's too.
+    await expect(InYearBankTransferPage.returnHomeLink).toHaveText(
+      'Return to home'
+    )
+    await expect(InYearBankTransferPage.returnHomeLink).toHaveAttribute(
+      'href',
+      MANAGE_PATH
+    )
   })
 
   it('offers only bank transfer over the £5,000 card limit (RA-718 AC04)', async () => {

@@ -341,10 +341,14 @@ describe(`RA-497: upgrade tonnage band ${DOCKER_ONLY_TAG}`, () => {
     await expect(ChangeRequestsPage.rows).toBeElementsArrayOfSize(1)
     await expect(ChangeRequestsPage.typeCells).toBeElementsArrayOfSize(1)
     await expect(ChangeRequestsPage.typeCells[0]).toHaveText('Upgrade tonnage')
+    const [itemId] = await ChangeRequestsPage.rowItemIds()
+    // Its Requested change is the band asked for.
+    await expect(ChangeRequestsPage.requestedBand(itemId)).toHaveText(
+      BAND_LABELS.UpTo5000
+    )
 
     // Its page shows the in-year change reference case management gave it
     // (new references have a 4-digit sequence).
-    const [itemId] = await ChangeRequestsPage.rowItemIds()
     await ChangeRequestsPage.openItem(itemId)
     await expect(ChangeRequestDetailPage.requestReference).toHaveText(
       /^IYC-TON-\d{4}-\d{4}$/

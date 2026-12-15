@@ -15,7 +15,6 @@ import {
   ORGANISATION_NAME,
   MATERIAL,
   MANAGE_PATH,
-  REEX_REGISTRATION_PATH,
   INTERIM,
   CHANGE_ITEMS,
   REPROCESSOR_CHANGE_ITEMS,
@@ -451,9 +450,10 @@ describe(`RA-697: view in-year change requests ${DOCKER_ONLY_TAG}`, () => {
           dragonUpdateRefusedRegistrationOnly.itemId(year)
         )
       ).toHaveText('8 Harbour Avenue, Vietnam')
+      // RA-497: a tonnage band upgrade's Requested change is its band.
       await expect(
-        ChangeRequestsPage.siteName(tonnageDulyMade.itemId(year))
-      ).toHaveText('-')
+        ChangeRequestsPage.requestedBand(tonnageDulyMade.itemId(year))
+      ).toHaveText(tonnageDulyMade.band)
       // RA-875: each chargeable item (adding an ORS to the accreditation)
       // shows its charge; an update has none. RA-497: a tonnage band upgrade
       // is charged the band fee difference plus the admin fee.
@@ -479,10 +479,13 @@ describe(`RA-697: view in-year change requests ${DOCKER_ONLY_TAG}`, () => {
         'href',
         urlEndingWith(MANAGE_PATH)
       )
-      // Re/Ex isn't in this stack, so check where the link goes without following it.
+      // RA-497: home is the manage page.
+      await expect(ChangeRequestsPage.returnToHomeLink).toHaveText(
+        'Return to home'
+      )
       await expect(ChangeRequestsPage.returnToHomeLink).toHaveAttribute(
         'href',
-        urlEndingWith(REEX_REGISTRATION_PATH)
+        urlEndingWith(MANAGE_PATH)
       )
 
       await ChangeRequestsPage.clickAndWaitForNextPage(
@@ -879,8 +882,8 @@ describe(`RA-697: view in-year change requests ${DOCKER_ONLY_TAG}`, () => {
       await expect(ChangeRequestsPage.countLine).toHaveText('Showing 1-3 of 3')
       await expect(ChangeRequestsPage.pagination).not.toBeExisting()
       await expect(
-        ChangeRequestsPage.siteName(tonnageSubmitted.itemId(year))
-      ).toHaveText('-')
+        ChangeRequestsPage.requestedBand(tonnageSubmitted.itemId(year))
+      ).toHaveText(tonnageSubmitted.band)
       await expect(ChangeRequestsPage.backLink).toHaveAttribute(
         'href',
         urlEndingWith(REPROCESSOR_MANAGE_PATH)

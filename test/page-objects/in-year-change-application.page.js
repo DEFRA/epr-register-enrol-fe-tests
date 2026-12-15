@@ -42,6 +42,11 @@ class InYearChangeApplicationPage extends Page {
     return $('[data-testid="pay-application-charge"]')
   }
 
+  // RA-776: once paid by card.
+  get paymentSummaryLink() {
+    return $('[data-testid="payment-summary-link"]')
+  }
+
   get backLink() {
     return $('[data-testid="back-link"]')
   }
