@@ -1,3 +1,4 @@
+import { browser } from '@wdio/globals'
 import { Page } from 'page-objects/page'
 import { withInterimSiteDisclosure } from 'page-objects/interim-site-disclosure.mixin'
 
@@ -177,9 +178,9 @@ class OverseasReprocessingSitesPage extends withInterimSiteDisclosure(Page) {
     return $(`[data-testid="remove-button-interim-site-${interimSiteId}"]`)
   }
 
-  // RA-667: "Remove". The backend deletes a never-approved interim site and
-  // soft-removes a previously approved one, which stays listed with "Add" -
-  // see restoreInterimSite below. No confirmation step,
+  // RA-897: "Withdraw from application". The backend keeps every removed
+  // interim site, which moves to the "Withdrawn interim sites" list - see
+  // restoreInterimSite below. No confirmation step,
   // matching removeAccredited/removeNewSite above.
   async removeInterimSite(interimSiteId) {
     const button = this.removeInterimSiteButton(interimSiteId)
@@ -202,15 +203,50 @@ class OverseasReprocessingSitesPage extends withInterimSiteDisclosure(Page) {
     await link.click()
   }
 
+  // RA-897: withdrawn interim sites sit in their own "Withdrawn interim sites
+  // (n)" govuk-details under the ORS, apart from the active "Interim sites (n)"
+  // one. These selectors take the PARENT ORS's id; the row selectors take the
+  // interim site's own id. The disclosure only exists once something has been
+  // withdrawn.
+  withdrawnInterimSiteDisclosure(siteId) {
+    return $(`[data-testid="withdrawn-interim-sites-disclosure-${siteId}"]`)
+  }
+
+  withdrawnInterimSiteDisclosureSummary(siteId) {
+    return $(
+      `[data-testid="withdrawn-interim-sites-disclosure-summary-${siteId}"]`
+    )
+  }
+
+  withdrawnInterimSiteRow(interimSiteId) {
+    return $(`[data-testid="withdrawn-interim-site-row-${interimSiteId}"]`)
+  }
+
+  // Idempotent, like openInterimSiteDisclosure: the <details> re-renders
+  // collapsed after every POST.
+  async openWithdrawnInterimSiteDisclosure(siteId) {
+    const details = this.withdrawnInterimSiteDisclosure(siteId)
+    await details.waitForExist()
+    await details.scrollIntoView()
+
+    if (!(await details.getProperty('open'))) {
+      await this.withdrawnInterimSiteDisclosureSummary(siteId).click()
+    }
+
+    await browser.waitUntil(() => details.getProperty('open'), {
+      timeoutMsg: `Withdrawn interim sites disclosure for site ${siteId} did not open`
+    })
+  }
+
   restoreInterimSiteButton(interimSiteId) {
     return $(`[data-testid="restore-button-interim-site-${interimSiteId}"]`)
   }
 
-  // RA-667 "Add": a removed previously approved interim site keeps its row,
-  // which offers Add in place of Change | Remove. The backend clears removedAt
-  // and touches nothing else, so the site keeps its siteId and siteNumber.
+  // RA-897 "Add to application": a withdrawn interim site is offered back from
+  // the "Withdrawn interim sites" list. The backend clears removedAt and
+  // touches nothing else, so the site keeps its siteId and siteNumber.
   async restoreInterimSite(siteId, interimSiteId) {
-    await this.openInterimSiteDisclosure(siteId)
+    await this.openWithdrawnInterimSiteDisclosure(siteId)
     const button = this.restoreInterimSiteButton(interimSiteId)
     await button.waitForDisplayed()
     await button.scrollIntoView()

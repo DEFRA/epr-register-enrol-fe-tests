@@ -589,16 +589,16 @@ describe('RA-486: decoupled ORS/interim-site recycling operations @docker-only',
     // The mirror clears, because it always points at the first interim site
     // the operator still has and there is no longer one.
     expect(orsSite.interimSite).toBeFalsy()
-    // RA-667: this interim site was added in this application and never
-    // approved, so Remove deletes the record rather than stamping removedAt.
-    // Matched on the interim site's own id, not its name: an earlier test in
-    // this file renames it, and these tests share one accreditation in file
-    // order.
-    expect(
-      (orsSite.interimSites ?? []).find(
-        (i) => String(i.siteId) === String(siteId)
-      )
-    ).toBeUndefined()
+    // RA-897: this interim site was added in this application and never
+    // approved, but Remove keeps the record and stamps removedAt, so it can be
+    // added back. Matched on the interim site's own id, not its name: an
+    // earlier test in this file renames it, and these tests share one
+    // accreditation in file order.
+    const removed = (orsSite.interimSites ?? []).find(
+      (i) => String(i.siteId) === String(siteId)
+    )
+    expect(removed).toBeDefined()
+    expect(removed.removedAt).toBeTruthy()
   })
 })
 
