@@ -440,7 +440,7 @@ describe(`RA-697: view in-year change requests ${DOCKER_ONLY_TAG}`, () => {
       ).toHaveText('8 Harbour Avenue, Vietnam')
       await expect(
         ChangeRequestsPage.siteName(tonnageDulyMade.itemId(year))
-      ).toHaveText('Not applicable')
+      ).toHaveText('-')
       // RA-875: each chargeable item (adding an ORS to the accreditation)
       // shows its charge; an update or a tonnage band upgrade has none.
       await expect(
@@ -771,9 +771,7 @@ describe(`RA-697: view in-year change requests ${DOCKER_ONLY_TAG}`, () => {
       const detail = ChangeRequestDetailPage
       await expect(detail.pageHeading).toHaveText('Upgrade tonnage')
       await expect(detail.statusTag).toHaveText('Duly made')
-      await expect(detail.requestedBandLabel).toHaveText(
-        'Requested tonnage band'
-      )
+      await expect(detail.requestedBandLabel).toHaveText('New tonnage band')
       await expect(detail.requestedBand).toHaveText(item.band)
       // No site: no site header, site details or interim sites.
       await expect(detail.headerSiteId).not.toBeExisting()
@@ -846,7 +844,7 @@ describe(`RA-697: view in-year change requests ${DOCKER_ONLY_TAG}`, () => {
       await expect(ChangeRequestsPage.pagination).not.toBeExisting()
       await expect(
         ChangeRequestsPage.siteName(tonnageSubmitted.itemId(year))
-      ).toHaveText('Not applicable')
+      ).toHaveText('-')
       await expect(ChangeRequestsPage.backLink).toHaveAttribute(
         'href',
         urlEndingWith(REPROCESSOR_MANAGE_PATH)
@@ -865,9 +863,7 @@ describe(`RA-697: view in-year change requests ${DOCKER_ONLY_TAG}`, () => {
       await expect(detail.statusTag).toHaveElementClass(
         STATUS_TAG_CLASSES.Submitted
       )
-      await expect(detail.requestedBandLabel).toHaveText(
-        'Requested tonnage band'
-      )
+      await expect(detail.requestedBandLabel).toHaveText('New tonnage band')
       await expect(detail.requestedBand).toHaveText(tonnageSubmitted.band)
       await expect(detail.queryRaisedBanner).not.toBeExisting()
       await expectRequestDetails(tonnageSubmitted, year)
