@@ -16,9 +16,10 @@ import { updateQueriedBusinessPlan } from '../helpers/query-response-journey.js'
 
 /**
  * RA-884: the regulator can make a determination while a query is open, which
- * closes the query. Case management pushes the close to the operator backend
- * before it records the determination: the same status push as "submit for
- * decision" (awaiting-decision), sent while the application is Queried. The
+ * closes the query. Case management records the close and the determination in
+ * one write, then pushes the close to the operator backend: an awaiting-decision
+ * status push with actionId close-query-for-determination, sent while the
+ * application is Queried. The
  * sandbox has no case management, so the push is sent directly, as
  * status-push.e2e.js does.
  *
