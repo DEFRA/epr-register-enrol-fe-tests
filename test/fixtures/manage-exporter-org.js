@@ -9,6 +9,7 @@
 
 import { dayOf, seededIds } from './change-request-seed.js'
 import { seededRegistrationYear, yearSuffix } from './year-suffix.js'
+import { tonnageUpgradeCharge } from './tonnage-upgrade-charges.js'
 
 export const ORGANISATION_ID = '50018'
 export const ORGANISATION_NAME = 'Manage Accreditation Test Ltd'
@@ -85,7 +86,8 @@ const ORS_IDS = {
 // ORS withdrawal, on Berlin. `sent` is the
 // request's submitted date (In progress has none), `validFrom`/`validTo` are
 // set only on granted items and Rotterdam's withdrawn update (Dragon's
-// withdrawn New ORS accreditation was never granted).
+// withdrawn New ORS accreditation was never granted). RA-497: a tonnage band
+// upgrade's `charge` is the one the seed stores, from the bands it names.
 export const CHANGE_ITEMS = {
   rotterdamUpdateGranted: item('a', 1, 1, {
     orsId: ORS_IDS.rotterdam,
@@ -113,6 +115,7 @@ export const CHANGE_ITEMS = {
     type: 'Upgrade tonnage',
     status: 'Granted',
     band: 'Up to 5,000 tonnes',
+    charge: tonnageUpgradeCharge('UpTo500', 'UpTo5000'),
     sent: dayOf(3, 10),
     validFrom: dayOf(4, 1),
     validTo: dayOf(12, 31)
@@ -141,6 +144,7 @@ export const CHANGE_ITEMS = {
   tonnageRefused: item('a', 7, 1, {
     type: 'Upgrade tonnage',
     status: 'Refused',
+    charge: tonnageUpgradeCharge('UpTo10000', 'Over10000'),
     sent: dayOf(6, 25)
   }),
   rotterdamUpdateQueried: item('a', 8, 1, {
@@ -165,6 +169,7 @@ export const CHANGE_ITEMS = {
     type: 'Upgrade tonnage',
     status: 'Duly made',
     band: 'Up to 10,000 tonnes',
+    charge: tonnageUpgradeCharge('UpTo5000', 'UpTo10000'),
     sent: dayOf(9, 8)
   }),
   dragonNewInProgress: item('a', 11, 1, {
@@ -190,11 +195,13 @@ export const CHANGE_ITEMS = {
   })
 }
 
-// The Glass reprocessor's 3 items: tonnage band upgrades only.
+// The Glass reprocessor's 3 items: tonnage band upgrades only, each charged
+// as the seed stores it.
 export const REPROCESSOR_CHANGE_ITEMS = {
   tonnageGranted: item('b', 1, 1, {
     type: 'Upgrade tonnage',
     status: 'Granted',
+    charge: tonnageUpgradeCharge('UpTo500', 'UpTo5000'),
     sent: dayOf(3, 3),
     validFrom: dayOf(4, 1),
     validTo: dayOf(12, 31)
@@ -202,12 +209,16 @@ export const REPROCESSOR_CHANGE_ITEMS = {
   tonnageRefused: item('b', 2, 1, {
     type: 'Upgrade tonnage',
     status: 'Refused',
+    charge: tonnageUpgradeCharge('UpTo10000', 'Over10000'),
     sent: dayOf(5, 19)
   }),
   tonnageSubmitted: item('b', 3, 1, {
     type: 'Upgrade tonnage',
     status: 'Submitted',
     band: 'Up to 10,000 tonnes',
+    charge: tonnageUpgradeCharge('UpTo5000', 'UpTo10000'),
+    // The seed records no payment, so its charge is still to pay.
+    owed: true,
     sent: dayOf(8, 4)
   })
 }

@@ -41,6 +41,7 @@ import {
 } from '../fixtures/registration-only-org.js'
 import {
   SUBMITTER_NAME,
+  requestIdOf,
   submissionReferenceOf
 } from '../fixtures/change-request-seed.js'
 
@@ -162,15 +163,26 @@ async function expectRows(items, year) {
     await expect(ChangeRequestsPage.type(item.itemId(year))).toHaveText(
       item.type
     )
-    // RA-875: a draft's rows Continue it. No seeded submission is still to
-    // pay for (its charged requests are refused or withdrawn, and the others
-    // aren't charged), so no row has View and pay: the return-to-pay spec
-    // covers that.
+    // RA-875: a draft's rows Continue it, and a submission still to pay for
+    // has View and pay. The seed records no payments, but only the Glass
+    // reprocessor's Submitted tonnage band upgrade (RA-497: charged) is owed:
+    // the exporter's charged requests are refused, withdrawn, granted or duly
+    // made.
     await expect(ChangeRequestsPage.viewLink(item.itemId(year))).toHaveText(
       expect.stringMatching(
-        item.status === 'Draft' ? /^Continue/ : /^View(?! and pay)/
+        item.status === 'Draft'
+          ? /^Continue/
+          : item.owed
+            ? /^View and pay/
+            : /^View(?! and pay)/
       )
     )
+    // RA-497: a tonnage band upgrade shows its charge, owed or not.
+    if (item.charge) {
+      await expect(ChangeRequestsPage.charge(item.itemId(year))).toHaveText(
+        item.charge
+      )
+    }
   }
 }
 
@@ -301,7 +313,8 @@ describe(`RA-697: view in-year change requests ${DOCKER_ONLY_TAG}`, () => {
 
   describe('Plastic exporter dashboard', () => {
     // RA-875: the seed records no payments, but its only submissions with a
-    // charge are of refused or withdrawn ORSs, so none is owed: the rows are
+    // charge are of refused or withdrawn ORSs and (RA-497) granted, refused
+    // or duly made tonnage band upgrades, so none is owed: the rows are
     // Dragon's draft and Rotterdam's queried update.
     it('lists the draft and the queried ORS to act on, and links to all in-year change applications', async () => {
       await OperatorPage.open()
@@ -442,14 +455,15 @@ describe(`RA-697: view in-year change requests ${DOCKER_ONLY_TAG}`, () => {
         ChangeRequestsPage.siteName(tonnageDulyMade.itemId(year))
       ).toHaveText('-')
       // RA-875: each chargeable item (adding an ORS to the accreditation)
-      // shows its charge; an update or a tonnage band upgrade has none.
+      // shows its charge; an update has none. RA-497: a tonnage band upgrade
+      // is charged the band fee difference plus the admin fee.
       await expect(
         ChangeRequestsPage.charge(dragonNewInProgress.itemId(year))
       ).toHaveText(expect.stringMatching(CHARGE))
       await expect(ChangeRequestsPage.charge(queriedId)).toHaveText('-')
       await expect(
         ChangeRequestsPage.charge(tonnageDulyMade.itemId(year))
-      ).toHaveText('-')
+      ).toHaveText(tonnageDulyMade.charge)
       await expect(ChangeRequestsPage.viewLink(queriedId)).toHaveAttribute(
         'href',
         urlEndingWith(`${LIST_PATH}/${queriedId}`)
@@ -821,12 +835,34 @@ describe(`RA-697: view in-year change requests ${DOCKER_ONLY_TAG}`, () => {
       // A reprocessor has no overseas sites to manage.
       await expect(managePage.manageOverseasSitesCard).not.toBeExisting()
 
-      // RA-875: its submitted tonnage band upgrade has no charge to pay and
-      // no query, so there is nothing to act on.
-      await expect(managePage.changeRequestsTable).not.toBeExisting()
-      await expect(managePage.noActiveChangeRequests).toHaveText(
-        'You currently have no active change applications.'
+      // RA-875: its one row is its submitted tonnage band upgrade, still to
+      // pay for (RA-497: charged), whose View and pay goes to its in-year
+      // change application.
+      const requestId = requestIdOf(tonnageSubmitted, year)
+      const submission = `submission-${requestId}`
+      expect(await managePage.changeRequestsRowKeys()).toEqual([submission])
+      await expect(managePage.changeRequestsApplication(submission)).toHaveText(
+        submissionReferenceOf(tonnageSubmitted, year)
       )
+      await expect(managePage.changeRequestsType(submission)).toHaveText(
+        'Upgrade tonnage'
+      )
+      await expect(managePage.changeRequestsCharge(submission)).toHaveText(
+        tonnageSubmitted.charge
+      )
+      await expect(managePage.changeRequestsStatus(submission)).toHaveText(
+        'Submitted'
+      )
+      await expect(managePage.changeRequestsAction(submission)).toHaveText(
+        expect.stringMatching(/^View and pay/)
+      )
+      await expect(managePage.changeRequestsAction(submission)).toHaveAttribute(
+        'href',
+        urlEndingWith(
+          `${REPROCESSOR_MANAGE_PATH}/change-applications/${requestId}`
+        )
+      )
+      await expect(managePage.noActiveChangeRequests).not.toBeExisting()
       await expect(managePage.viewChangeRequestsLink).toHaveAttribute(
         'href',
         urlEndingWith(REPROCESSOR_LIST_PATH)
@@ -850,14 +886,22 @@ describe(`RA-697: view in-year change requests ${DOCKER_ONLY_TAG}`, () => {
         urlEndingWith(REPROCESSOR_MANAGE_PATH)
       )
 
-      await ChangeRequestsPage.clickAndWaitForNextPage(
+      // RA-497: the submitted upgrade is still to pay for, so its row's View
+      // and pay goes to its in-year change application; its read-only details
+      // are opened by URL.
+      await expect(
         ChangeRequestsPage.viewLink(tonnageSubmitted.itemId(year))
+      ).toHaveAttribute(
+        'href',
+        urlEndingWith(
+          `${REPROCESSOR_MANAGE_PATH}/change-applications/${requestIdOf(tonnageSubmitted, year)}`
+        )
+      )
+      await ChangeRequestDetailPage.open(
+        `${REPROCESSOR_LIST_PATH}/${tonnageSubmitted.itemId(year)}`
       )
 
       const detail = ChangeRequestDetailPage
-      expect(new URL(await browser.getUrl()).pathname).toBe(
-        `${REPROCESSOR_LIST_PATH}/${tonnageSubmitted.itemId(year)}`
-      )
       await expect(detail.pageHeading).toHaveText('Upgrade tonnage')
       await expect(detail.statusTag).toHaveText('Submitted')
       await expect(detail.statusTag).toHaveElementClass(
