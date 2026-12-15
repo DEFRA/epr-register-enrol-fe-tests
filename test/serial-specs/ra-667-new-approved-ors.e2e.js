@@ -14,6 +14,8 @@ import AccreditationRequestsPage from 'page-objects/accreditation-requests.page'
 import SubmitApplicationPage from 'page-objects/submit-application.page'
 import PayPage, { PAYMENT_OPTIONS } from 'page-objects/pay.page'
 import InYearBankTransferPage from 'page-objects/in-year-bank-transfer.page'
+import ChangeRequestsPage from 'page-objects/change-requests.page'
+import InYearChangeApplicationPage from 'page-objects/in-year-change-application.page'
 // Check your answers' interim section is the update page's, with the same
 // test ids, so its interim methods drive both.
 import InterimSitesSection from 'page-objects/update-overseas-site.page'
@@ -29,7 +31,7 @@ import {
   selectedOverseasSiteNames
 } from '../helpers/sandbox-mongo.js'
 import { readSeededYear } from '../helpers/seeded-year.js'
-import { waitForPath } from '../helpers/wait-for-url.js'
+import { waitForPath, waitForUrl } from '../helpers/wait-for-url.js'
 import {
   MANAGE_PATH,
   MATERIAL,
@@ -60,6 +62,9 @@ import {
 //   6  the declaration goes on to pay; by bank transfer it is £328.00, and
 //      the ORS list shows both new ORSs as only Submitted (AC07, AC10: not
 //      Approved or Registered), and neither is selected on the accreditation
+//   7  (RA-899) the submitted in-year change application, opened from the
+//      change requests list, labels them New approved ORS and New registered
+//      ORS
 //
 // Case management (task 010 onwards) is covered by the mgmt-tests specs. The
 // run first deletes 50025's change requests from the sandbox's MongoDB.
@@ -399,5 +404,33 @@ describe(`RA-667: add a new ORS to the accreditation ${DOCKER_ONLY_TAG}`, () => 
         expect(selected).not.toContain(PORTO.siteName)
       }
     )
+    progress.submitted = true
+  })
+
+  it('labels each new ORS with its own type on the submitted change application', async function () {
+    requireStage(this, progress, 'submitted')
+    // Unpaid, each row's action is "View and pay", to the application page.
+    await ChangeRequestsPage.open(`${MANAGE_PATH}/change-requests`)
+    await expect(ChangeRequestsPage.viewLink(lisbonItemId)).toHaveText(
+      expect.stringContaining('View and pay')
+    )
+    await ChangeRequestsPage.clickAndWaitForNextPage(
+      ChangeRequestsPage.viewLink(lisbonItemId)
+    )
+    await waitForUrl(
+      (url) => /\/change-applications\/[^/]+$/.test(new URL(url).pathname),
+      'Did not reach the change application',
+      { timeout: 30000 }
+    )
+    await expect(InYearChangeApplicationPage.pageHeading).toHaveText(
+      'In-year change application'
+    )
+    // RA-899: not "Add registered ORS to accreditation" for both.
+    await expect(
+      InYearChangeApplicationPage.requestType(lisbonItemId)
+    ).toHaveText('New approved ORS')
+    await expect(
+      InYearChangeApplicationPage.requestType(portoItemId)
+    ).toHaveText('New registered ORS')
   })
 })

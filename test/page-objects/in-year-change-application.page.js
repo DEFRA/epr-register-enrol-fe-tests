@@ -29,6 +29,12 @@ class InYearChangeApplicationPage extends Page {
     return $('[data-testid="return-home"]')
   }
 
+  // RA-899: a site's application type, by its change request item id (the
+  // id in its View link, /change-requests/{itemId}).
+  requestType(itemId) {
+    return $(`[data-testid="request-type-${itemId}"]`)
+  }
+
   async payApplicationCharge() {
     await this.clickAndWaitForNextPage(this.payApplicationChargeButton)
   }
