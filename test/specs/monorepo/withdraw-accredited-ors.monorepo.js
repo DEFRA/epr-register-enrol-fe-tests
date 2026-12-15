@@ -296,14 +296,14 @@ describe('RA-676: withdraw an accredited ORS from the accreditation @monorepo', 
     await waitForPath('/submitted')
 
     await expect(UpdateOverseasSitePage.submittedPanel).toHaveText(
-      expect.stringContaining('In-year change application submitted')
+      expect.stringContaining('Change application submitted')
     )
     // RA-659: the submission's one reference.
     await expect(UpdateOverseasSitePage.submittedReference).toHaveText(
       SUBMISSION_REFERENCE
     )
     await expect(UpdateOverseasSitePage.submittedNext).toHaveText(
-      'Your in-year change application will be assessed by your regulator. Your regulator will contact you to confirm their determination or to ask for more information.'
+      'A regulator will assess your application and email you when they’ve made their determination.'
     )
 
     const { requests } = await getAccreditationChanges(
