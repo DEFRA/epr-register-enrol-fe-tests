@@ -573,14 +573,14 @@ describe('RA-486: decoupled ORS/interim-site recycling operations @docker-only',
     )
     // RA-603: assert absence from the DOM, not absence from the screen. The
     // disclosure re-renders collapsed after the POST, so a row that failed to
-    // delete would still be hidden — `not.toBeDisplayed()` here would pass
-    // whether or not the removal actually worked.
+    // move to the withdrawn list would still be hidden — `not.toBeDisplayed()`
+    // here would pass whether or not the removal actually worked.
     await expect(
       OverseasReprocessingSitesPage.interimSiteRow(siteId)
     ).not.toBeExisting()
 
-    // Confirm via the API too: the parent ORS still exists, but its nested
-    // interim site is gone. Found by the id of the ORS the test opened, not by
+    // Confirm via the API too: the parent ORS still exists, and its nested
+    // interim site is withdrawn. Found by the id of the ORS the test opened, not by
     // name: every run adds another "RA-486 Decoupling Proof GmbH" to the same
     // never-reset org, and a name lookup returns the oldest.
     const sites = await getOverseasSites(organisationId, applicationId)

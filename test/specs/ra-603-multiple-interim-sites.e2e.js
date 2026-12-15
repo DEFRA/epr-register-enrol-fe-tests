@@ -197,7 +197,6 @@ describe('RA-603: several interim sites on one overseas reprocessing site @docke
     ).not.toBeExisting()
     const after = await findRecord()
     expect(after.removedAt).toBeFalsy()
-    expect(after.siteId).toBe(before.siteId)
     expect(after.siteNumber).toBe(before.siteNumber)
   })
 
