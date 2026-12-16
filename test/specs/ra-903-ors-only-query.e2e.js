@@ -10,8 +10,10 @@ import QueryDeclarationPage from 'page-objects/query-declaration.page'
 import {
   getApplication,
   raiseQuery,
-  completeOverseasSites
+  completeOverseasSites,
+  getOverseasSites
 } from '../helpers/case-management.js'
+import { addOverseasSiteViaWizard } from '../helpers/overseas-site-wizard.js'
 import { submitExporterApplicationForYear } from '../helpers/accreditation-journey.js'
 import { skipDockerOnlyOnDeployedEnvironment } from '../helpers/docker-only.js'
 import { disposableYear } from '../helpers/disposable-year.js'
@@ -27,6 +29,8 @@ import { STATUS_TAG_CLASSES } from '../helpers/status-tags.js'
 // raiseQuery reproduces the pre-RA-698 shape by sending the ORS key alone.
 // Disposable year on org 50006, like ra-583-bes-status-after-resubmit.e2e.js,
 // so it doesn't race other specs that use the same org.
+const NEW_SITE_NAME = 'RA-903 Hanoi Glass Recycling'
+
 describe('RA-903: BES evidence on an ORS-only query @docker-only', () => {
   before(function () {
     skipDockerOnlyOnDeployedEnvironment(this)
@@ -85,6 +89,22 @@ describe('RA-903: BES evidence on an ORS-only query @docker-only', () => {
       expect.stringContaining('/accreditation/select-overseas-sites')
     )
     await completeOverseasSites(organisationId, applicationId)
+
+    // The ticket's repro: a new site outside the EU and OECD needs BES
+    // evidence, which an ORS-only query used to refuse.
+    await addOverseasSiteViaWizard({
+      siteName: NEW_SITE_NAME,
+      addressLine1: '12 Nguyen Trai',
+      townOrCity: 'Hanoi',
+      country: 'Vietnam',
+      coordinates: '21.0285, 105.8542',
+      contactName: 'Linh Tran',
+      contactEmail: 'linh.tran@example.com',
+      contactPhone: '+84 24 1234 5678',
+      operationCode: 'R5',
+      repatriatedLoadsDescription:
+        'Rejected loads are returned within 30 days at our expense.'
+    })
     await OverseasReprocessingSitesPage.continue()
     await expect(browser).toHaveUrl(
       expect.stringContaining('/confirm-overseas-sites')
@@ -99,6 +119,7 @@ describe('RA-903: BES evidence on an ORS-only query @docker-only', () => {
       )
     )
     await expect($('[data-testid="read-only-notice"]')).not.toExist()
+    await expect(BesEvidencePage.pendingUploadLink).toExist()
     await BesEvidencePage.uploadAllEvidence('business-plan.pdf')
 
     await browser.waitUntil(
@@ -123,6 +144,11 @@ describe('RA-903: BES evidence on an ORS-only query @docker-only', () => {
     const resubmitted = await getApplication(organisationId, applicationId)
     expect(resubmitted.besEvidence.sectionStatus).toBe('Completed')
     expect(resubmitted.overseasSites.sectionStatus).toBe('Completed')
+    const newSite = (
+      await getOverseasSites(organisationId, applicationId)
+    ).find((site) => site.siteName === NEW_SITE_NAME)
+    expect(newSite.besEvidence.besEvidenceUploads.length).toBeGreaterThan(0)
+
     const submission = resubmitted.query.querySubmissions.at(-1)
     expect(submission.sectionKeys).toEqual(
       expect.arrayContaining([
