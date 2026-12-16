@@ -39,8 +39,9 @@ import { seededRegistrationYear } from '../fixtures/year-suffix.js'
  * change request item. The item is the dev seed's Queried one on org 50018's
  * Plastic exporter (Rotterdam Recycling BV, ORS 001, with two interim sites):
  *
- *   - the item's page shows the regulator's note, and a Change link (Upload,
- *     for BES evidence) on only the fields the query leaves open: the ORS name,
+ *   - the item's page does not show the regulator's note (RA-904). It has a
+ *     Change link (Upload, for BES evidence) on only the fields the query
+ *     leaves open: the ORS name,
  *     location, contact details, arrangements for rejected or returned loads
  *     and BES evidence. Recycling operations, Basel codes and conditions of
  *     export stay read-only;
@@ -188,7 +189,7 @@ describe(`RA-698: answer a regulator's query on an in-year change request ${DOCK
     expect(new URL(await browser.getUrl()).pathname).toBe(path)
   }
 
-  it("shows the queried item with the regulator's note and Change links on only the open fields", async () => {
+  it("shows the queried item without the regulator's note, and Change links on only the open fields", async () => {
     await ChangeRequestsPage.open(LIST_PATH)
     await expect(ChangeRequestsPage.status(itemId)).toHaveText('Queried')
     await ChangeRequestsPage.openItem(itemId)
@@ -202,7 +203,9 @@ describe(`RA-698: answer a regulator's query on an in-year change request ${DOCK
         'A query has been raised on this application for change.'
       )
     )
-    await expect(detail.queryNote).toHaveText(QUERY_NOTE)
+    // RA-904: the regulator's note is internal, so the operator never sees it.
+    await expect(detail.queryNote).not.toExist()
+    await expect(await browser.getPageSource()).not.toContain(QUERY_NOTE)
 
     // Relabelled for the response.
     await expect(detail.rowLabel('site-name')).toHaveText('ORS name')

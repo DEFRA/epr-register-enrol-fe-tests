@@ -71,9 +71,10 @@ import {
 //   5 regulator   raises a query on it: the form shows the ORS and one fixed
 //                 "Overseas reprocessing site and BES evidence" scope, with no
 //                 section checkboxes, and the work item becomes Queried
-//   6 operator    sees the query on the item (status Queried, the note), changes
-//                 the ORS's name and contact details, and answers through the
-//                 declaration; the item becomes Updated
+//   6 operator    sees the query on the item (status Queried, the banner; not
+//                 the note, RA-904), changes the ORS's name and contact
+//                 details, and answers through the declaration; the item
+//                 becomes Updated
 //   7 regulator   sees the work item Updated, with the answered name. It
 //                 was queried before it was duly made, so it offers Duly make,
 //                 not Continue review (RA-454); duly making it opens the
@@ -409,7 +410,10 @@ describe('RA-739: an add-ORS change request reaches case management @monorepo', 
       await browser.url(itemPath)
       await ChangeRequestDetailPage.pageHeading.waitForDisplayed()
       await expect(ChangeRequestDetailPage.statusTag).toHaveText('Queried')
-      await expect(ChangeRequestDetailPage.queryNote).toHaveText(
+      await expect(ChangeRequestDetailPage.queryRaisedBanner).toBeDisplayed()
+      // RA-904: the regulator's note is internal, so the operator never sees it.
+      await expect(ChangeRequestDetailPage.queryNote).not.toExist()
+      await expect(await browser.getPageSource()).not.toContain(
         QUERY_RESPONSE.note
       )
     })
