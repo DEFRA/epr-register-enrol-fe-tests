@@ -23,6 +23,8 @@ import {
 import { getAccreditationChanges } from '../../helpers/case-management.js'
 import {
   ADD_OVERSEAS_SITE_TYPE_ID,
+  IN_YEAR_CHANGE_REFERENCE,
+  SUBMISSION_REFERENCE,
   clearChangeRequests,
   orsWorkItemsFor,
   skipUnlessMonorepoRun
@@ -96,9 +98,6 @@ const LYON = {
   siteName: 'Lyon Plastiques SA',
   location: '901910 Industrial Estate, Port, France'
 }
-
-const IN_YEAR_CHANGE_REFERENCE = /^IYC-ORS-\d{4}-\d{5}$/
-const SUBMISSION_REFERENCE = /^SUB-\d{4}-\d{4,}$/
 
 describe('RA-739: an add-ORS change request reaches case management @monorepo', () => {
   // What the run has got to: the submitted request's items by site id, then

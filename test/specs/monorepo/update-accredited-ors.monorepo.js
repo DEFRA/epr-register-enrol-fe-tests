@@ -12,6 +12,8 @@ import { assertDeclarationContent } from '../../helpers/declaration.js'
 import {
   ADD_OVERSEAS_SITE_TYPE_ID as ADD,
   UPDATE_OVERSEAS_SITE_TYPE_ID as UPDATE,
+  IN_YEAR_CHANGE_REFERENCE,
+  SUBMISSION_REFERENCE,
   clearChangeRequests,
   discardOverseasSitesSnapshot,
   orsWorkItemsFor,
@@ -68,9 +70,6 @@ import {
 // resetOverseasSites). The tests share one
 // request and run in order: each skips when the one before did not get as far
 // as it needs.
-
-const IN_YEAR_CHANGE_REFERENCE = /^IYC-ORS-\d{4}-\d{5}$/
-const SUBMISSION_REFERENCE = /^SUB-\d{4}-\d{4,}$/
 
 describe('RA-682: change accredited ORSs alongside adding one @monorepo', () => {
   const progress = {}
