@@ -85,17 +85,16 @@ describe('RA-583: BES status after an ORS+BES query resubmission @docker-only', 
     })
 
     await QueryTaskListPage.open(applicationId)
-    // RA-698: queried together, they are one task.
-    await expect(
-      QueryTaskListPage.taskTag('task-overseas-sites-bes-evidence')
-    ).toHaveText('Queried')
-    await expect(
-      QueryTaskListPage.taskTag('task-overseas-sites-bes-evidence')
-    ).toHaveElementClass(STATUS_TAG_CLASSES.Queried)
-    await expect(QueryTaskListPage.taskTag('task-bes-evidence')).not.toExist()
+    // RA-903: queried together, they are two separate Queried tasks.
+    for (const task of ['task-overseas-sites', 'task-bes-evidence']) {
+      await expect(QueryTaskListPage.taskTag(task)).toHaveText('Queried')
+      await expect(QueryTaskListPage.taskTag(task)).toHaveElementClass(
+        STATUS_TAG_CLASSES.Queried
+      )
+    }
 
     // Operator fixes ORS — re-confirms the same accredited sites.
-    await QueryTaskListPage.taskLink('task-overseas-sites-bes-evidence').click()
+    await QueryTaskListPage.taskLink('task-overseas-sites').click()
     await expect(browser).toHaveUrl(
       expect.stringContaining('/accreditation/select-overseas-sites')
     )
@@ -107,8 +106,9 @@ describe('RA-583: BES status after an ORS+BES query resubmission @docker-only', 
     await ConfirmOverseasSitesPage.confirmAndContinue()
 
     // Operator confirms BES evidence — already uploaded and Clean, so this
-    // just walks through the evidence list to Continue. RA-698: confirming the
-    // sites goes straight to it.
+    // just walks through the evidence list to Continue. RA-903: confirming the
+    // sites returns to the task list, so the BES task is opened from there.
+    await QueryTaskListPage.taskLink('task-bes-evidence').click()
     await expect(browser).toHaveUrl(
       expect.stringContaining(
         '/accreditation/upload-evidence-for-overseas-site/'

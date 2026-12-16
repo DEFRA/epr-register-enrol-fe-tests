@@ -76,15 +76,14 @@ describe('RA-903: BES evidence on an ORS-only query @docker-only', () => {
     })
 
     await QueryTaskListPage.open(applicationId)
-    await expect(
-      QueryTaskListPage.taskTag('task-overseas-sites-bes-evidence')
-    ).toHaveText('Queried')
-    await expect(
-      QueryTaskListPage.taskTag('task-overseas-sites-bes-evidence')
-    ).toHaveElementClass(STATUS_TAG_CLASSES.Queried)
-    await expect(QueryTaskListPage.taskTag('task-bes-evidence')).not.toExist()
+    for (const task of ['task-overseas-sites', 'task-bes-evidence']) {
+      await expect(QueryTaskListPage.taskTag(task)).toHaveText('Queried')
+      await expect(QueryTaskListPage.taskTag(task)).toHaveElementClass(
+        STATUS_TAG_CLASSES.Queried
+      )
+    }
 
-    await QueryTaskListPage.taskLink('task-overseas-sites-bes-evidence').click()
+    await QueryTaskListPage.taskLink('task-overseas-sites').click()
     await expect(browser).toHaveUrl(
       expect.stringContaining('/accreditation/select-overseas-sites')
     )
@@ -111,8 +110,9 @@ describe('RA-903: BES evidence on an ORS-only query @docker-only', () => {
     )
     await ConfirmOverseasSitesPage.confirmAndContinue()
 
-    // Confirming the sites goes straight to the BES evidence, which is
-    // editable rather than the read-only view an ORS-only query used to give.
+    // Confirming the sites returns to the task list. The BES task is editable
+    // rather than the read-only view an ORS-only query used to give.
+    await QueryTaskListPage.taskLink('task-bes-evidence').click()
     await expect(browser).toHaveUrl(
       expect.stringContaining(
         '/accreditation/upload-evidence-for-overseas-site/'

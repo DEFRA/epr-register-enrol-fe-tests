@@ -222,22 +222,18 @@ describe('RA-570: Amend BES evidence @docker-only', () => {
     })
 
     await QueryTaskListPage.open(applicationId)
-    // RA-903: a query on either of the pair opens both, as one task.
-    await expect(
-      QueryTaskListPage.taskTag('task-overseas-sites-bes-evidence')
-    ).toHaveText('Queried')
+    // RA-903: a query on either of the pair marks both as Queried.
+    await expect(QueryTaskListPage.taskTag('task-overseas-sites')).toHaveText(
+      'Queried'
+    )
+    await expect(QueryTaskListPage.taskTag('task-bes-evidence')).toHaveText(
+      'Queried'
+    )
 
-    // AC01: Amend is now available. The combined task opens the sites list
-    // (RA-903), so go on to the evidence list, whose site row links to the
-    // review screen ("Amend evidence") now that files exist for it.
+    // AC01: Amend is now available. Open the BES task, whose site row links to
+    // the review screen ("Amend evidence") now that files exist for it.
     const { siteId } = await getEvidenceSite()
-    await QueryTaskListPage.taskLink('task-overseas-sites-bes-evidence').click()
-    await expect(browser).toHaveUrl(
-      expect.stringContaining('/accreditation/select-overseas-sites')
-    )
-    await browser.url(
-      `/accreditation/upload-evidence-for-overseas-site/${applicationId}`
-    )
+    await QueryTaskListPage.taskLink('task-bes-evidence').click()
     await expect(browser).toHaveUrl(
       expect.stringContaining(
         '/accreditation/upload-evidence-for-overseas-site/'

@@ -186,22 +186,20 @@ export async function updateQueriedSamplingPlan(baseName) {
 }
 
 /**
- * RA-698: the overseas sites and the BES evidence, queried together, are one
- * task on the query task list.
+ * RA-903: the overseas sites and the BES evidence, queried together, are two
+ * separate tasks on the query task list, both tagged Queried.
  */
-export const COMBINED_ORS_BES_TASK = 'task-overseas-sites-bes-evidence'
+export const ORS_TASK = 'task-overseas-sites'
+export const BES_TASK = 'task-bes-evidence'
 
 /**
- * RA-698: after confirming the sites of a combined ORS and BES query, the
- * operator lands straight on the BES evidence list instead of the query task
- * list. Uploads the evidence still outstanding, which goes back to the query
+ * RA-903: confirming the sites returns to the query task list. Opens the BES
+ * task and uploads the evidence still outstanding, which goes back to the query
  * task list with both sections done.
  */
-export async function uploadBesEvidenceForConfirmedSites() {
-  await expect(browser).toHaveUrl(
-    expect.stringContaining('/accreditation/upload-evidence-for-overseas-site/')
-  )
-  await BesEvidencePage.uploadAllEvidence(EVIDENCE_FIXTURE)
+export async function uploadBesEvidenceFromTaskList() {
+  await waitForQueryTaskList()
+  await uploadOutstandingBesEvidence()
   await waitForQueryTaskList()
 }
 

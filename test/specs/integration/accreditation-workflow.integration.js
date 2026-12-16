@@ -40,13 +40,14 @@ import {
   SUBMISSION_INTERIM_SITE_NAME
 } from '../../helpers/integration-organisation/interim-site-statuses.js'
 import {
-  COMBINED_ORS_BES_TASK,
+  BES_TASK,
+  ORS_TASK,
   addOverseasSiteWithInterimSite,
   confirmOverseasSites,
   resubmitApplication,
   updateQueriedBusinessPlan,
   updateQueriedSamplingPlan,
-  uploadBesEvidenceForConfirmedSites
+  uploadBesEvidenceFromTaskList
 } from '../../helpers/query-response-journey.js'
 import {
   completeOutstandingTasks,
@@ -692,11 +693,11 @@ describe(`Accreditation workflow ${accreditationYear} on the run's organisation 
       () => expectOverseasSitesInCaseManagement(submittedSiteNames)
     )
 
-    await openQueriedApplication(application, [COMBINED_ORS_BES_TASK])
+    await openQueriedApplication(application, [ORS_TASK, BES_TASK])
     await reportStep(
       `Operator: add overseas site ${QUERY_SITE.name} with interim site ${QUERY_INTERIM_SITE.name}`,
       async () => {
-        await QueryTaskListPage.taskLink(COMBINED_ORS_BES_TASK).click()
+        await QueryTaskListPage.taskLink(ORS_TASK).click()
         await expect(browser).toHaveUrl(
           expect.stringContaining('/accreditation/select-overseas-sites')
         )
@@ -709,10 +710,11 @@ describe(`Accreditation workflow ${accreditationYear} on the run's organisation 
         await confirmOverseasSites()
       }
     )
-    // RA-698: confirming the sites goes straight on to the BES evidence, which
-    // the query's new site, outside the EU and OECD, requires.
+    // RA-903: confirming the sites returns to the task list, where the BES
+    // evidence task, which the query's new site outside the EU and OECD
+    // requires, is opened.
     await reportStep('Operator: upload the outstanding BES evidence', () =>
-      uploadBesEvidenceForConfirmedSites()
+      uploadBesEvidenceFromTaskList()
     )
     await resubmit()
 

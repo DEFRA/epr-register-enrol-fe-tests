@@ -29,13 +29,14 @@ import {
   submitAccreditation
 } from '../../helpers/monorepo-journey.js'
 import {
-  COMBINED_ORS_BES_TASK,
+  BES_TASK,
+  ORS_TASK,
   addOverseasSiteWithInterimSite,
   confirmOverseasSites,
   resubmitApplication,
   updateQueriedBusinessPlan,
   updateQueriedSamplingPlan,
-  uploadBesEvidenceForConfirmedSites
+  uploadBesEvidenceFromTaskList
 } from '../../helpers/query-response-journey.js'
 import { reportDetails, reportStep } from '../../helpers/report-step.js'
 import { accreditationYear } from '../../config.js'
@@ -124,7 +125,7 @@ const APPLICATIONS = {
     isExporter: true,
     applicantType: 'Exporter',
     querySections: [QUERY_SECTIONS.overseasSitesAndBes],
-    queriedTasks: [COMBINED_ORS_BES_TASK]
+    queriedTasks: [ORS_TASK, BES_TASK]
   }
 }
 
@@ -290,7 +291,7 @@ describe(`Accreditation case management workflow ${accreditationYear} @monorepo`
       `Operator: add overseas site ${QUERY_SITE.name} with interim site ${QUERY_INTERIM_SITE.name}`,
       async () => {
         await openQueriedApplication(APPLICATIONS.exporter)
-        await QueryTaskListPage.taskLink(COMBINED_ORS_BES_TASK).click()
+        await QueryTaskListPage.taskLink(ORS_TASK).click()
         await expect(browser).toHaveUrl(
           expect.stringContaining('/accreditation/select-overseas-sites')
         )
@@ -303,10 +304,10 @@ describe(`Accreditation case management workflow ${accreditationYear} @monorepo`
         await confirmOverseasSites()
       }
     )
-    // RA-698: confirming the sites goes straight on to the BES evidence, which
-    // the new site, outside the EU and OECD, needs.
+    // RA-903: confirming the sites returns to the task list, where the BES
+    // evidence task, which the new site outside the EU and OECD needs, is opened.
     await reportStep('Operator: upload the BES evidence for the new site', () =>
-      uploadBesEvidenceForConfirmedSites()
+      uploadBesEvidenceFromTaskList()
     )
     await resubmit('exporter')
   })

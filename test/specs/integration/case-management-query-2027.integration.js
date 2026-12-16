@@ -17,11 +17,12 @@ import {
   WORK_ITEM_STATES
 } from '../../helpers/case-management-journey.js'
 import {
-  COMBINED_ORS_BES_TASK,
+  BES_TASK,
+  ORS_TASK,
   addOverseasSiteWithInterimSite,
   confirmOverseasSites,
   resubmitApplication,
-  uploadBesEvidenceForConfirmedSites
+  uploadBesEvidenceFromTaskList
 } from '../../helpers/query-response-journey.js'
 import { signInToReex } from '../../helpers/reex-reaccreditation.js'
 import {
@@ -174,20 +175,14 @@ describe(`Case management query and determination ${accreditationYear} - integra
       expect.stringContaining('/accreditation/query-task-list/')
     )
 
-    // RA-698: the two queried sections are unlocked as one task, which appears
-    // once, and neither has a task of its own.
-    await expect(QueryTaskListPage.taskTag(COMBINED_ORS_BES_TASK)).toHaveText(
-      'Queried'
-    )
-    await expect(
-      $$(`[data-testid="${COMBINED_ORS_BES_TASK}"]`)
-    ).toBeElementsArrayOfSize(1)
-    await expect(
-      QueryTaskListPage.taskLink('task-overseas-sites')
-    ).not.toExist()
-    await expect(QueryTaskListPage.taskLink('task-bes-evidence')).not.toExist()
+    // RA-903: the two queried sections are separate tasks, both Queried and
+    // both unlocked.
+    await expect(QueryTaskListPage.taskTag(ORS_TASK)).toHaveText('Queried')
+    await expect(QueryTaskListPage.taskTag(BES_TASK)).toHaveText('Queried')
+    await expect(QueryTaskListPage.taskLink(ORS_TASK)).toExist()
+    await expect(QueryTaskListPage.taskLink(BES_TASK)).toExist()
 
-    await QueryTaskListPage.taskLink(COMBINED_ORS_BES_TASK).click()
+    await QueryTaskListPage.taskLink(ORS_TASK).click()
     await expect(browser).toHaveUrl(
       expect.stringContaining('/accreditation/select-overseas-sites')
     )
@@ -203,9 +198,9 @@ describe(`Case management query and determination ${accreditationYear} - integra
     })
     await confirmOverseasSites()
 
-    // Confirming the sites goes straight on to the BES evidence, and finishing
-    // that completes both sections, which are resubmitted together.
-    await uploadBesEvidenceForConfirmedSites()
+    // Confirming the sites returns to the task list. Finishing the BES evidence
+    // task completes both sections, which are resubmitted together.
+    await uploadBesEvidenceFromTaskList()
     await expect(browser).toHaveUrl(
       expect.stringContaining('/accreditation/query-task-list/')
     )
