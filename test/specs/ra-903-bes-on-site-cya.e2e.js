@@ -99,7 +99,7 @@ describe('RA-903: BES evidence from the site check-your-answers page @docker-onl
     await $('[data-testid="cancel-link"]').click()
     await openSite(oecd.siteId)
     await expect($('[data-testid="bes-status"]')).toHaveText(
-      expect.stringContaining('OECD')
+      expect.stringContaining('Not required for application')
     )
     await expect($('[data-testid="bes-upload-link"]')).toBeDisplayed()
 
