@@ -271,15 +271,20 @@ export async function issueAccreditationNumber(organisationId, applicationId) {
 // Simulates case management approving an application: its accreditation
 // number first (issueAccreditationNumber), then the `approved` status push,
 // which, with DomainModel__DualWrite on, creates the application's
-// accreditation in the domain model.
-export async function approveApplication(organisationId, applicationId) {
+// accreditation in the domain model. occurredAt, now unless given, is the
+// approval time the accreditation keeps as its approvedAt.
+export async function approveApplication(
+  organisationId,
+  applicationId,
+  { occurredAt = new Date().toISOString() } = {}
+) {
   await issueAccreditationNumber(organisationId, applicationId)
   return pushStatusChanged(organisationId, applicationId, {
     toStateId: 'approved',
     toStateDisplayName: 'Approved',
     actionId: 'approve',
     actionDisplayName: 'Approve',
-    occurredAt: new Date().toISOString()
+    occurredAt
   })
 }
 

@@ -1,0 +1,24 @@
+// RA-497: a tonnage band upgrade's charges card (admin fee, tonnage band and
+// total rows, then the admin fee notice) on the pay page.
+const withTonnageCharges = (Base) =>
+  class extends Base {
+    // A charge row's amount, by its key: admin-fee or tonnage-band.
+    charge(key) {
+      return $(`[data-testid="charge-${key}"]`)
+    }
+
+    // A charge row's details, by its key.
+    chargeDetails(key) {
+      return $(`[data-testid="charge-details-${key}"]`)
+    }
+
+    get total() {
+      return $('[data-testid="total"]')
+    }
+
+    get adminFeeNotice() {
+      return $('[data-testid="admin-fee-notice"]')
+    }
+  }
+
+export { withTonnageCharges }

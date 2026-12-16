@@ -55,7 +55,7 @@ class ChangeRequestDetailPage extends Page {
     return $(`[data-testid="row-${id}-value"]`)
   }
 
-  // A tonnage band upgrade's "Tonnage band" row.
+  // A tonnage band upgrade's "New tonnage band" row.
   get requestedBandLabel() {
     return this.rowLabel('requested-band')
   }
@@ -131,9 +131,11 @@ class ChangeRequestDetailPage extends Page {
     return $('[data-testid="request-reference"]')
   }
 
-  // RA-698: a Queried item's page. It shows the regulator's note, a Change (or,
-  // for BES evidence, Upload) link on each field the query leaves open, a
-  // Change link on each interim site, and Save and continue to the declaration.
+  // RA-698: a Queried item's page. It shows a Change (or, for BES evidence,
+  // Upload) link on each field the query leaves open, a Change link on each
+  // interim site, and Save and continue to the declaration. RA-904: it does not
+  // show the regulator's note (internal), so this getter exists only to assert
+  // that the note is absent.
   get queryNote() {
     return $('[data-testid="query-note"]')
   }

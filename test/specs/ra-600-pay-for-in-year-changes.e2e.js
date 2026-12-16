@@ -116,10 +116,11 @@ describe(`RA-600: pay for an in-year change ${DOCKER_ONLY_TAG}`, () => {
     await expect(PayPage.total).toHaveText('£656.00')
     await PayPage.expectPaymentOptions(PAYMENT_OPTIONS.cardOrBankTransfer)
 
-    // Pay later: nothing is paid, so each of the application's rows offers
-    // "View and pay" (RA-659), keeping its own Registered status (RA-876).
+    // Pay later: back to the manage page, an exporter's too (RA-497). Nothing
+    // is paid, so each of the application's rows offers "View and pay"
+    // (RA-659), keeping its own Registered status (RA-876).
     await PayPage.payLater()
-    await ManageRegistrationAccreditationPage.open(MANAGE_PATH)
+    await waitForPath(MANAGE_PATH)
     await ManageRegistrationAccreditationPage.openManageOverseasSites()
     for (const siteId of siteIds) {
       await expect(ManageOverseasSitesPage.orsStatusTag(siteId)).toHaveText(
@@ -194,6 +195,14 @@ describe(`RA-600: pay for an in-year change ${DOCKER_ONLY_TAG}`, () => {
     await expect(InYearBankTransferPage.paymentReference).toHaveText(
       `PR/PK/EXP/${ORGANISATION_ID}`
     )
+    // RA-497: home is the manage page, an exporter's too.
+    await expect(InYearBankTransferPage.returnHomeLink).toHaveText(
+      'Return to home'
+    )
+    await expect(InYearBankTransferPage.returnHomeLink).toHaveAttribute(
+      'href',
+      MANAGE_PATH
+    )
   })
 
   it('offers only bank transfer over the £5,000 card limit (RA-718 AC04)', async () => {
@@ -205,7 +214,7 @@ describe(`RA-600: pay for an in-year change ${DOCKER_ONLY_TAG}`, () => {
     await expect(PayPage.total).toHaveText('£5,248.00')
     await expect(PayPage.cardNotAvailable).toHaveText(
       expect.stringContaining(
-        'is more than the card payment limit of £5,000, so you’ll need to pay by bank transfer.'
+        'is more than the card payment limit of £5,000. You’ll need to pay by bank transfer.'
       )
     )
     await PayPage.payByBankTransfer(PAYMENT_OPTIONS.bankTransferOnly)
