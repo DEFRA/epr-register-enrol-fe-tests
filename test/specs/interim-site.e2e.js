@@ -177,12 +177,14 @@ describe('RA-486: decoupled ORS/interim-site recycling operations @docker-only',
     )
 
     // R12 alone (no R3/R4/R5) must be rejected — R12/R13 is no longer a
-    // sufficient answer on the ORS step.
+    // sufficient answer on the ORS step. RA-884: the error names only the core
+    // code offered for the material, R3 for org 50013's Plastic, not "R3, R4
+    // or R5".
     await AddOrsRecyclingOperationPage.selectOperationCode('R12')
     await AddOrsRecyclingOperationPage.continue()
     await expect(AddOrsRecyclingOperationPage.errorSummary).toBeDisplayed()
     await expect(AddOrsRecyclingOperationPage.errorSummary).toHaveText(
-      expect.stringContaining('Select R3, R4 or R5')
+      expect.stringMatching(/Select R3(?!,| or)/)
     )
 
     // Adding R3 alongside the already-selected (optional) R12 now satisfies
