@@ -133,7 +133,7 @@ describe('RA-486: decoupled ORS/interim-site recycling operations @docker-only',
     await LoginPage.signOut()
   })
 
-  it('requires R3, R4 or R5 on the ORS recycling-operations step, treating R12/R13 as optional there', async () => {
+  it('requires a core code (R3, R4 or R5, as offered for the material) on the ORS recycling-operations step, treating R12/R13 as optional there', async () => {
     await OperatorPage.navigateToInterimSiteTestOrg()
     await OperatorAccreditationPage.clickContinue()
     await expect(browser).toHaveUrl(
