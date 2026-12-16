@@ -131,6 +131,12 @@ class ManageRegistrationAccreditationPage extends Page {
     return keys
   }
 
+  // RA-497: the link reads the accreditation's tonnage band upgrade state and
+  // goes on to the band, top band, review, pay or change requests page.
+  async openUpgradeTonnage() {
+    await this.clickAndWaitForNextPage(this.upgradeTonnageLink)
+  }
+
   async openManageOverseasSites() {
     await this.clickAndWaitForNextPage(this.manageOverseasSitesLink)
   }
