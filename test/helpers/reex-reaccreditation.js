@@ -83,12 +83,13 @@ export async function findApplicableMaterial({ isExporter }) {
   for (const row of accredited) {
     await ReexHomePage.openMaterial(row)
 
-    // A material that is accredited but outside its reapplication window has
-    // no hand-off link at all — nothing to apply for, so move on.
+    // No hand-off at all (before Re-Ex's switch-over, an accredited material
+    // outside its reapplication window has no "apply for" link; after it, a
+    // registration that isn't approved has no manage link): nothing to apply
+    // for, so move on. A material with a hand-off whose application is past
+    // Not started / In progress is ruled out on the landing page below.
     if (
-      !(await ReexRegistrationPage.hasApplyForAccreditationLink(
-        accreditationYear
-      ))
+      !(await ReexRegistrationPage.hasAccreditationHandOff(accreditationYear))
     ) {
       skipped.push(`${describeRow(row)}: no ${accreditationYear} hand-off link`)
       continue
@@ -97,6 +98,9 @@ export async function findApplicableMaterial({ isExporter }) {
     if (hasSeededOrganisation()) {
       await handOffToRegisterEnrol(accreditationYear)
     } else {
+      // After Re-Ex's switch-over, by number from the manage link: a 404
+      // when the register-enrol backend holds no registration with this
+      // number (or the by-number URL is disabled).
       await ReexRegistrationPage.applyForAccreditation(accreditationYear)
       await OperatorAccreditationPage.pageHeading.waitForDisplayed({
         timeout: 30000

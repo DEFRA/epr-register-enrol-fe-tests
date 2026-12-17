@@ -50,6 +50,149 @@ npm run test:local
 npm run test:local:debug
 ```
 
+### Running the integration tests against test from your laptop
+
+The integration tests (`test/specs/integration`) and the accreditation API
+tests (`test/api`) can run from your machine against the CDP **test**
+environment. A run seeds a fresh Re/Ex organisation with every material on
+test, signs in as its Defra ID user, works one reprocessor and one exporter
+application through to a grant in case management, then calls the
+accreditation API for the same organisation. Which integration specs run is
+listed in
+[integration-specs.js](test/helpers/integration-organisation/integration-specs.js).
+
+#### Prerequisites
+
+- **The Defra VPN.** Everything the run calls is on `*.cdp-int.defra.cloud`.
+  Without the VPN a first run only shows timeouts
+  ([wdio.integration.conf.js](wdio.integration.conf.js)).
+- **Google Chrome**, installed locally. wdio downloads a chromedriver to
+  match it.
+- **Node.js** as in [package.json](package.json) (`engines`, `>= 22.13.1`),
+  and `npm install` run (see [Setup](#setup)).
+- **A CDP developer API key** and the secrets below, from your team.
+
+#### 1. Configure `.env`
+
+Copy [.env.example](.env.example) to `.env` (git-ignored) and fill in:
+
+| Variable                                                  | Needed for | Notes                                                                                                                                                                                                                                                  |
+| --------------------------------------------------------- | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `ENVIRONMENT`                                             | everything | `test`                                                                                                                                                                                                                                                 |
+| `X_API_KEY`                                               | everything | Your [CDP developer API key](https://github.com/DEFRA/cdp-documentation/blob/main/how-to/developer-api-key.md). From outside CDP the backends answer 403 without it. Keys expire: a 403 on seeding or the API tests usually means a new one is needed. |
+| `ENTRA_CLIENT_SECRET`, `ENTRA_USERNAME`, `ENTRA_PASSWORD` | seeding    | The regulator (EA) Entra identity the seeding calls run as. Case management on test signs in through its stub login, so needs nothing here.                                                                                                            |
+| `EMAIL_ADDRESS`                                           | seeding    | The organisation's contact email. Notify on test only sends to `REEXServiceTeam@defra.gov.uk`; any other address fails seeding with a 500.                                                                                                             |
+| `ACCREDITATION_API_CLIENT_SECRET`                         | API tests  | The `epr-ReEx-Client` secret. Without it the API tests skip.                                                                                                                                                                                           |
+
+Optional:
+
+| Variable                 | Effect                                                                                                                                         |
+| ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| `SEEDED_ORGANISATION_ID` | Reuse an organisation an earlier run seeded (its Re/Ex id, not the org number) instead of seeding one. A reused organisation is never deleted. |
+| `DEFRA_ID_EMAIL`         | The Defra ID email the organisation is linked to (default: a new `example.com` address).                                                       |
+| `ACCREDITATION_YEAR`     | The year applied for (default `2027`).                                                                                                         |
+| `HEADED=true`            | Show the browser (or use `npm run test:integration:headed`).                                                                                   |
+
+The site URLs (Re/Ex, register-enrol, case management and the backends) are
+worked out from `ENVIRONMENT`, so nothing else needs setting.
+
+**Never put `KEEP_SEEDED_ORGANISATIONS` in `.env`.** Set it on the command
+line only, as in the stage-by-stage example below. Clean-up runs with it unset
+(`env -u KEEP_SEEDED_ORGANISATIONS node --env-file-if-exists=.env …`), but
+`--env-file-if-exists` loads it straight back from `.env`.
+`delete-seeded-organisations.js` then refuses to delete ("set here too"), the
+organisation is kept and the run fails.
+
+#### 2. Seed the organisation, run everything and clean up
+
+One command does the whole thing:
+
+```bash
+npm run test:integration:api
+```
+
+It:
+
+1. **Seeds an organisation** on test: a new Re/Ex organisation with every
+   material, approved and linked to a new Defra ID user. It is recorded in
+   `.integration/created-organisations.jsonl`, and its details (org number,
+   ids, registration numbers, Defra ID email) are written to
+   `.integration/seeded-organisation.json`.
+2. **Runs the frontend integration tests** as that organisation's operator,
+   applying for, querying and granting a reprocessor and an exporter
+   accreditation in case management.
+3. **Runs the accreditation API tests** against the same organisation and
+   the accreditations step 2 granted.
+4. **Deletes the organisation**, whether the tests passed or failed.
+5. **Regenerates the Allure report** with both test runs.
+
+It exits non-zero if any step failed.
+
+To run the stages yourself instead, e.g. to keep the organisation and rerun
+one stage:
+
+```bash
+# 1 and 2: seed the organisation and run the frontend integration tests,
+# keeping the organisation afterwards. (npm run test:integration first
+# clears allure-results/ and allure-report/.)
+KEEP_SEEDED_ORGANISATIONS=true npm run test:integration
+
+# 3: the accreditation API tests, against the organisation in
+# .integration/seeded-organisation.json (or the one named by
+# SEEDED_ORGANISATION_ID).
+npm run test:api:integration
+
+# 4: delete every organisation listed in .integration/created-organisations.jsonl.
+node --env-file-if-exists=.env test/api/delete-seeded-organisations.js
+
+# 5: rebuild the Allure report from both runs.
+npx allure generate allure-results --clean -o allure-report
+```
+
+Without `KEEP_SEEDED_ORGANISATIONS=true`, `npm run test:integration` deletes
+the organisation as soon as the frontend tests finish, leaving none for the
+API tests.
+
+#### 3. Reports
+
+```bash
+npx allure open allure-report
+```
+
+The Allure report holds the frontend and API tests, with screenshots and each
+API request. The API tests also write JUnit XML and every request and response
+to `reports/accreditation-api/`.
+
+#### 4. Cleaning up organisations
+
+Every organisation a run seeds is recorded in
+`.integration/created-organisations.jsonl` (git-ignored). A run deletes its
+own at the end unless run with `KEEP_SEEDED_ORGANISATIONS=true` on the
+command line, and one that fails to delete stays listed and is retried by the
+next run. To delete what is listed (with `KEEP_SEEDED_ORGANISATIONS` unset in
+your shell and absent from `.env`):
+
+```bash
+node --env-file-if-exists=.env test/api/delete-seeded-organisations.js
+```
+
+This deletes **every** organisation in the file, so first remove the lines of
+any you want to keep. `npm run test:integration:api` runs the same deletion
+as its last step.
+
+#### Troubleshooting
+
+- **403 from seeding or the API tests:** `X_API_KEY` is missing or has expired.
+- **Seeding fails with a 500 on apply:** `EMAIL_ADDRESS` is not an address
+  Notify on test sends to.
+- **"offers no 2027 accreditation hand-off":** the Re/Ex registration page
+  showed neither link. From Re/Ex's `REG_ACCRED_MANAGE_LINK_SHOW_FROM` date
+  (2026-01-01 on test) it shows "Manage registration and accreditation" in
+  place of "apply for <year> accreditation". The tests handle both, but only
+  for an approved registration.
+- **A query step sees "Duly made" instead of "Queried":** case management
+  had not yet passed the query on to the register-enrol backend. Rerun.
+
 ### Running the monorepo tests (`@monorepo`)
 
 `test/specs/monorepo` holds full journeys that run only from your machine

@@ -161,7 +161,11 @@ describe(`Case management query and determination ${accreditationYear} - integra
 
     await ReexHomePage.openMaterial(row)
     if (hasSeededOrganisation()) {
-      await handOffToRegisterEnrol(accreditationYear)
+      // The queried application exists, so after Re-Ex's switch-over it is
+      // reopened by number, as the manage page links to it.
+      await handOffToRegisterEnrol(accreditationYear, undefined, {
+        existing: true
+      })
     } else {
       await ReexRegistrationPage.applyForAccreditation(accreditationYear)
     }

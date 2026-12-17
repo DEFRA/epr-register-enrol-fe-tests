@@ -2,6 +2,7 @@ import { browser } from '@wdio/globals'
 import OperatorAccreditationPage from 'page-objects/operator-accreditation.page'
 import ReexRegistrationPage from 'page-objects/reex-registration.page'
 
+import { operatorAccreditationUrl } from './accreditation-links.js'
 import { seededOrganisation } from './seeded-organisation.js'
 import { waitForUrl } from '../wait-for-url.js'
 
@@ -63,24 +64,77 @@ async function signInThroughStub(email, target) {
 }
 
 /**
- * From a Re-Ex registration page, follows its "apply for <year>
- * accreditation" link and signs in to epr-register-enrol-frontend as the
- * seeded operator if it asks. Leaves the browser on the accreditation landing
- * page.
+ * The seeded registration whose Re-Ex page the browser is on, found by the
+ * registration number in its URL (/registrations/{number}/...).
+ *
+ * @param {import('./seeded-organisation.js').SeededOrganisation} organisation
+ */
+async function currentSeededRegistration(organisation) {
+  const url = await browser.getUrl()
+  const number = url.match(/\/registrations\/([^/?#]+)/)?.[1]
+  const registration = organisation.registrations.find(
+    (candidate) => candidate.registrationNumber === number
+  )
+  if (!registration) {
+    throw new Error(
+      `${url} is not one of organisation ${organisation.orgId}'s registrations`
+    )
+  }
+  return registration
+}
+
+/**
+ * From a Re-Ex registration page, hands off to its accreditation landing page
+ * for `year` on epr-register-enrol-frontend, signing in there as the operator
+ * if it asks. Leaves the browser on the landing page.
+ *
+ * Before Re-Ex's switch-over this follows the "apply for <year>
+ * accreditation" link. After it (see ReexRegistrationPage) it opens the
+ * landing page by Re-Ex's ids from the seeded organisation; or, with
+ * `existing`, by organisation and registration number from the manage link,
+ * as the manage page does, which is a 404 when the register-enrol backend
+ * holds no registration with that number (or the by-number URL is
+ * disabled).
  *
  * @param {string} year
  * @param {string} [email] the operator to sign in as, when not the seeded one
+ * @param {object} [options]
+ * @param {import('./seeded-organisation.js').SeededOrganisation} [options.organisation]
+ *   the organisation the registration belongs to, when not the seeded one
+ * @param {import('./seeded-organisation.js').SeededRegistration} [options.registration]
+ *   the registration, when not found from the page's URL
+ * @param {boolean} [options.existing] reopen an existing application by number
  */
 export async function handOffToRegisterEnrol(
   year,
-  email = seededOrganisation().email
+  email = seededOrganisation().email,
+  { organisation = seededOrganisation(), registration, existing = false } = {}
 ) {
-  const link = ReexRegistrationPage.applyForAccreditationLink(year)
-  await link.waitForDisplayed({ timeout: 30000 })
-  const target = await link.getAttribute('href')
+  await browser.waitUntil(
+    () => ReexRegistrationPage.hasAccreditationHandOff(year),
+    {
+      timeout: 30000,
+      timeoutMsg: `The Re-Ex registration page offers no ${year} accreditation hand-off`
+    }
+  )
 
-  await ReexRegistrationPage.applyForAccreditation(year)
-  await signInThroughStub(email, target)
+  if (await ReexRegistrationPage.hasApplyForAccreditationLink(year)) {
+    const target =
+      await ReexRegistrationPage.applyForAccreditationLink(year).getAttribute(
+        'href'
+      )
+    await ReexRegistrationPage.applyForAccreditation(year)
+    await signInThroughStub(email, target)
+  } else {
+    const target = existing
+      ? await ReexRegistrationPage.landingUrlByNumber(year)
+      : operatorAccreditationUrl(
+          organisation,
+          registration ?? (await currentSeededRegistration(organisation)),
+          { year, baseUrl: await ReexRegistrationPage.manageLinkOrigin() }
+        )
+    await openRegisterEnrolPage(target, email)
+  }
 
   await OperatorAccreditationPage.pageHeading.waitForDisplayed({
     timeout: 30000

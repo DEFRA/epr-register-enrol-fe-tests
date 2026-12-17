@@ -16,6 +16,7 @@
 // The seeding itself, also usable on its own, is under seeding/.
 export {
   operatorAccreditationLinks,
+  operatorAccreditationUrl,
   registerEnrolFrontendUrl
 } from './accreditation-links.js'
 export {
