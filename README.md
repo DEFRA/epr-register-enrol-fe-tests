@@ -86,28 +86,55 @@ Optional:
 The site URLs (Re/Ex, register-enrol, case management and the backends) are
 worked out from `ENVIRONMENT`, so nothing else needs setting.
 
-#### 2. Run
+#### 2. Seed the organisation, run everything and clean up
 
-Everything in one go: seed, frontend integration tests, accreditation API
-tests, delete the organisation (pass or fail), and regenerate the Allure
-report:
+One command does the whole thing:
 
 ```bash
 npm run test:integration:api
 ```
 
-Or one part at a time:
+It:
+
+1. **Seeds an organisation** on test: a new Re/Ex organisation with every
+   material, approved and linked to a new Defra ID user. It is recorded in
+   `.integration/created-organisations.jsonl`, and its details (org number,
+   ids, registration numbers, Defra ID email) are written to
+   `.integration/seeded-organisation.json`.
+2. **Runs the frontend integration tests** as that organisation's operator,
+   applying for, querying and granting a reprocessor and an exporter
+   accreditation in case management.
+3. **Runs the accreditation API tests** against the same organisation and
+   the accreditations step 2 granted.
+4. **Deletes the organisation**, whether the tests passed or failed.
+5. **Regenerates the Allure report** with both test runs.
+
+It exits non-zero if any step failed.
+
+To run the stages yourself instead, e.g. to keep the organisation and rerun
+one stage:
 
 ```bash
-# Frontend integration tests only. Deletes the organisation at the end
-# unless KEEP_SEEDED_ORGANISATIONS=true.
-npm run test:integration
+# 1 and 2: seed the organisation and run the frontend integration tests,
+# keeping the organisation afterwards. (npm run test:integration first
+# clears allure-results/ and allure-report/.)
+KEEP_SEEDED_ORGANISATIONS=true npm run test:integration
 
-# Accreditation API tests only, against the organisation kept by the last
-# run (.integration/seeded-organisation.json) or named by
-# SEEDED_ORGANISATION_ID.
+# 3: the accreditation API tests, against the organisation in
+# .integration/seeded-organisation.json (or the one named by
+# SEEDED_ORGANISATION_ID).
 npm run test:api:integration
+
+# 4: delete every organisation listed in .integration/created-organisations.jsonl.
+node --env-file-if-exists=.env test/api/delete-seeded-organisations.js
+
+# 5: rebuild the Allure report from both runs.
+npx allure generate allure-results --clean -o allure-report
 ```
+
+Without `KEEP_SEEDED_ORGANISATIONS=true`, `npm run test:integration` deletes
+the organisation as soon as the frontend tests finish, leaving none for the
+API tests.
 
 #### 3. Reports
 
