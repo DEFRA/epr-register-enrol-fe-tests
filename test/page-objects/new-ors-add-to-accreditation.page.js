@@ -4,8 +4,9 @@ import { Page } from 'page-objects/page'
 
 // RA-667, RA-924: "This site will be added to your registration. Do you also
 // want to add it to your accreditation?", at
-// {managePath}/new-overseas-site/{itemId}/add-to-accreditation, shown after recycling operations when the registration's material has a
-// current-year approved accreditation.
+// {managePath}/new-overseas-site/{itemId}/add-to-accreditation, shown after
+// recycling operations when the registration's material has a current-year
+// approved accreditation.
 class NewOrsAddToAccreditationPage extends Page {
   get yesRadio() {
     return $('[data-testid="radio-yes"]')
