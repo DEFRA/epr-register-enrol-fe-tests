@@ -4,6 +4,7 @@ import OperatorPage from 'page-objects/operator.page'
 import OperatorAccreditationPage from 'page-objects/operator-accreditation.page'
 import OverseasReprocessingSitesPage from 'page-objects/overseas-reprocessing-sites.page'
 import ConfirmOverseasSitesPage from 'page-objects/confirm-overseas-sites.page'
+import BesEvidencePage from 'page-objects/bes-evidence.page'
 import AddOrsCyaPage from 'page-objects/add-ors-cya.page'
 import AddOrsSiteLocationPage from 'page-objects/add-ors-site-location.page'
 import AddOrsSiteContactPage from 'page-objects/add-ors-site-contact.page'
@@ -217,6 +218,9 @@ describe('RA-597: every overseas site in the application must be complete @docke
     await completeOverseasSites(organisationId, applicationId)
 
     await browser.url(listUrl())
+    // Outside a query the BES evidence is part of this task, so a site that
+    // needs it has to have it before the sites can be confirmed.
+    await BesEvidencePage.uploadEvidenceForSitesNeedingIt('business-plan.pdf')
     await OverseasReprocessingSitesPage.continue()
 
     await expect(browser).toHaveUrl(

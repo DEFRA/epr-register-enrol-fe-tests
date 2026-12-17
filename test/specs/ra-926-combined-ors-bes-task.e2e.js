@@ -150,6 +150,7 @@ describe('RA-926: ORS and BES evidence as one task @docker-only', () => {
   })
 
   it('shows the evidence read-only on the site list once the application is submitted', async () => {
+    await OperatorPage.navigateToExporterAccreditationGlass()
     const { applicationId } = await submitExporterApplicationForYear(
       disposableYear(),
       'Glass'
