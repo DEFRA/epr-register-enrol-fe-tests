@@ -69,6 +69,12 @@ export async function getOverseasSites(organisationId, applicationId) {
   return application.overseasSites?.sites ?? []
 }
 
+// One overseas site of an application, by its id, as the backend holds it.
+export async function getOverseasSite(organisationId, applicationId, siteId) {
+  const sites = await getOverseasSites(organisationId, applicationId)
+  return sites.find((site) => site.siteId === siteId)
+}
+
 // RA-597: every overseas site in the application must have everything a fresh
 // add asks for, and ReEx supplies only a name, address and coordinates - never
 // contact details, recycling operations, Basel/OECD codes or repatriated loads.

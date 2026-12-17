@@ -3,11 +3,17 @@ import LoginPage from 'page-objects/login.page'
 import OperatorPage from 'page-objects/operator.page'
 import OverseasReprocessingSitesPage from 'page-objects/overseas-reprocessing-sites.page'
 import AddOrsSiteLocationPage from 'page-objects/add-ors-site-location.page'
-import AddOrsCyaPage from 'page-objects/add-ors-cya.page'
 import QueryTaskListPage from 'page-objects/query-task-list.page'
-import { raiseQuery, getOverseasSites } from '../helpers/case-management.js'
+import {
+  raiseQuery,
+  getOverseasSite,
+  getOverseasSites
+} from '../helpers/case-management.js'
 import { submitExporterApplicationForYear } from '../helpers/accreditation-journey.js'
-import { continueWizardToCheckYourAnswers } from '../helpers/overseas-site-wizard.js'
+import {
+  openSiteLocationToChange,
+  saveChangedSite
+} from '../helpers/overseas-site-wizard.js'
 import { skipDockerOnlyOnDeployedEnvironment } from '../helpers/docker-only.js'
 import { disposableYear } from '../helpers/disposable-year.js'
 
@@ -67,24 +73,14 @@ describe('RA-915: changing a site keeps its BES evidence @docker-only', () => {
       expect.stringContaining('/accreditation/select-overseas-sites')
     )
 
-    await OverseasReprocessingSitesPage.editSite(site.siteId)
-    await expect(browser).toHaveUrl(
-      expect.stringContaining('/check-your-answers')
-    )
-    await AddOrsCyaPage.changeLink('location').click()
-    await expect(browser).toHaveUrl(expect.stringContaining('/site-location'))
+    await openSiteLocationToChange(site.siteId)
     await AddOrsSiteLocationPage.chooseCountry('China')
-    await continueWizardToCheckYourAnswers()
-    await AddOrsCyaPage.submit()
-    await expect(browser).toHaveUrl(
-      expect.stringContaining('/accreditation/select-overseas-sites')
-    )
-    await expect(
-      OverseasReprocessingSitesPage.editSuccessBanner
-    ).toBeDisplayed()
+    await saveChangedSite()
 
-    const saved = (await getOverseasSites(organisationId, applicationId)).find(
-      (candidate) => candidate.siteId === site.siteId
+    const saved = await getOverseasSite(
+      organisationId,
+      applicationId,
+      site.siteId
     )
     expect(saved.country).toBe('China')
     expect(

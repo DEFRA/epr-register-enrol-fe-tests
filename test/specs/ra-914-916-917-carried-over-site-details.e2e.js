@@ -8,12 +8,14 @@ import AddOrsSiteLocationPage from 'page-objects/add-ors-site-location.page'
 import AddOrsCyaPage from 'page-objects/add-ors-cya.page'
 import {
   completeOverseasSites,
+  getOverseasSite,
   getOverseasSites
 } from '../helpers/case-management.js'
 import { openApplicationForYear } from '../helpers/accreditation-journey.js'
 import {
   addOverseasSiteViaWizard,
-  continueWizardToCheckYourAnswers
+  openSiteLocationToChange,
+  saveChangedSite
 } from '../helpers/overseas-site-wizard.js'
 import { skipDockerOnlyOnDeployedEnvironment } from '../helpers/docker-only.js'
 import { disposableYear } from '../helpers/disposable-year.js'
@@ -28,13 +30,17 @@ import { disposableYear } from '../helpers/disposable-year.js'
 //
 // Glass exporter org 50006 on a run-unique year (the ra-597 pattern): a fresh
 // application whose four Re/Ex sites are completed, and three of them given
-// carried-over details, once, through the backend.
+// carried-over details, once, through the backend. Each is keyed by what it
+// tests; stubCountry is the country in the name of the Re/Ex site it is given to.
 const CARRIED_OVER = {
-  Germany: { country: 'Türkiye' },
-  France: { country: 'Hong Kong' },
-  Japan: {
-    townOrCity: 'Frankfurt (Oder)',
-    coordinates: '52.34711234567891, 14.55069876543219'
+  turkiye: { stubCountry: 'Germany', details: { country: 'Türkiye' } },
+  hongKong: { stubCountry: 'France', details: { country: 'Hong Kong' } },
+  punctuatedTown: {
+    stubCountry: 'Japan',
+    details: {
+      townOrCity: 'Frankfurt (Oder)',
+      coordinates: '52.34711234567891, 14.55069876543219'
+    }
   }
 }
 const TRIMMED_COORDINATES = '52.3471123456, 14.5506987654'
@@ -69,10 +75,8 @@ describe('RA-914/916/917: carried-over site details can be kept and saved @docke
 
   const listUrl = () => `/accreditation/select-overseas-sites/${applicationId}`
 
-  async function savedSite(siteId) {
-    const sites = await getOverseasSites(organisationId, applicationId)
-    return sites.find((site) => site.siteId === siteId)
-  }
+  const savedSite = (siteId) =>
+    getOverseasSite(organisationId, applicationId, siteId)
 
   // Every test logs in afresh, and the pages need the session that visiting
   // the landing page creates, so each test returns to the application: the
@@ -88,12 +92,14 @@ describe('RA-914/916/917: carried-over site details can be kept and saved @docke
       const sites = await getOverseasSites(organisationId, applicationId)
       siteIds = {}
       const overrides = {}
-      for (const [stubCountry, details] of Object.entries(CARRIED_OVER)) {
+      for (const [key, { stubCountry, details }] of Object.entries(
+        CARRIED_OVER
+      )) {
         const site = sites.find((candidate) =>
           candidate.siteName.includes(`(${stubCountry})`)
         )
         expect(site).toBeDefined()
-        siteIds[stubCountry] = site.siteId
+        siteIds[key] = site.siteId
         overrides[site.siteId] = details
       }
       await completeOverseasSites(organisationId, applicationId, overrides)
@@ -102,42 +108,24 @@ describe('RA-914/916/917: carried-over site details can be kept and saved @docke
     await browser.url(listUrl())
   }
 
-  async function changeLocation(siteId) {
-    await OverseasReprocessingSitesPage.editSite(siteId)
-    await expect(browser).toHaveUrl(
-      expect.stringContaining('/check-your-answers')
-    )
-    await AddOrsCyaPage.changeLink('location').click()
-    await expect(browser).toHaveUrl(expect.stringContaining('/site-location'))
-  }
-
-  async function saveSite() {
-    await continueWizardToCheckYourAnswers()
-    await AddOrsCyaPage.submit()
-    await expect(browser).toHaveUrl(expect.stringContaining(listUrl()))
-    await expect(
-      OverseasReprocessingSitesPage.editSuccessBanner
-    ).toBeDisplayed()
-  }
-
   it('RA-916: shows a Türkiye site with Turkey selected, and saves it as Turkey', async () => {
     await openApplicationSites()
-    await changeLocation(siteIds.Germany)
+    await openSiteLocationToChange(siteIds.turkiye)
 
     expect(await AddOrsSiteLocationPage.selectedCountry()).toBe('Turkey')
-    await saveSite()
+    await saveChangedSite()
 
-    expect((await savedSite(siteIds.Germany)).country).toBe('Turkey')
+    expect((await savedSite(siteIds.turkiye)).country).toBe('Turkey')
   })
 
   it('RA-916: shows a Hong Kong site with Hong Kong selected, though the list lacks it, and saves it unchanged', async () => {
     await openApplicationSites()
-    await changeLocation(siteIds.France)
+    await openSiteLocationToChange(siteIds.hongKong)
 
     expect(await AddOrsSiteLocationPage.selectedCountry()).toBe('Hong Kong')
-    await saveSite()
+    await saveChangedSite()
 
-    expect((await savedSite(siteIds.France)).country).toBe('Hong Kong')
+    expect((await savedSite(siteIds.hongKong)).country).toBe('Hong Kong')
   })
 
   it('RA-914/917: a saved site with a punctuated town and over-long coordinates is not Incomplete, shows them trimmed and saves them trimmed', async () => {
@@ -147,7 +135,7 @@ describe('RA-914/916/917: carried-over site details can be kept and saved @docke
       OverseasReprocessingSitesPage.incompleteTags
     ).toBeElementsArrayOfSize(0)
 
-    await OverseasReprocessingSitesPage.editSite(siteIds.Japan)
+    await OverseasReprocessingSitesPage.editSite(siteIds.punctuatedTown)
     await expect(AddOrsCyaPage.errorSummary).not.toBeExisting()
     await expect(AddOrsCyaPage.locationRow).toHaveText(
       expect.stringContaining('Frankfurt (Oder)')
@@ -155,13 +143,9 @@ describe('RA-914/916/917: carried-over site details can be kept and saved @docke
     await expect(AddOrsCyaPage.coordinatesRow).toHaveText(
       expect.stringContaining(TRIMMED_COORDINATES)
     )
-    await AddOrsCyaPage.submit()
-    await expect(browser).toHaveUrl(expect.stringContaining(listUrl()))
-    await expect(
-      OverseasReprocessingSitesPage.editSuccessBanner
-    ).toBeDisplayed()
+    await saveChangedSite()
 
-    const saved = await savedSite(siteIds.Japan)
+    const saved = await savedSite(siteIds.punctuatedTown)
     expect(saved.townOrCity).toBe('Frankfurt (Oder)')
     expect(saved.coordinates).toBe(TRIMMED_COORDINATES)
 

@@ -1,4 +1,5 @@
 import { browser, expect, $ } from '@wdio/globals'
+import { Page } from 'page-objects/page'
 import OverseasReprocessingSitesPage from 'page-objects/overseas-reprocessing-sites.page'
 import AddOrsSiteNamePage from 'page-objects/add-ors-site-name.page'
 import AddOrsSiteLocationPage from 'page-objects/add-ors-site-location.page'
@@ -93,6 +94,9 @@ export async function addOverseasSiteViaWizard({
 // operations, Basel/OECD codes and repatriated loads.
 const MAX_STEPS_TO_CHECK_YOUR_ANSWERS = 6
 
+// Whichever wizard step is open: only the base page's click and wait are used.
+const wizardStep = new Page()
+
 // From a wizard step reached through a check-your-answers Change link,
 // continues from it and through each later step, keeping its saved answer,
 // until back on check your answers, as an operator changing one answer does.
@@ -102,10 +106,33 @@ export async function continueWizardToCheckYourAnswers() {
     if (url.includes('/check-your-answers')) {
       return
     }
-    await AddOrsCyaPage.clickReliably($('[data-testid="continue-button"]'))
-    await AddOrsCyaPage.waitToLeave(url)
+    await wizardStep.clickReliably($('[data-testid="continue-button"]'))
+    await wizardStep.waitToLeave(url)
   }
   await expect(browser).toHaveUrl(
     expect.stringContaining('/check-your-answers')
   )
+}
+
+// From select-overseas-sites, opens a saved site's check your answers and
+// follows its location Change link to the site-location step.
+export async function openSiteLocationToChange(siteId) {
+  await OverseasReprocessingSitesPage.editSite(siteId)
+  await expect(browser).toHaveUrl(
+    expect.stringContaining('/check-your-answers')
+  )
+  await AddOrsCyaPage.changeLink('location').click()
+  await expect(browser).toHaveUrl(expect.stringContaining('/site-location'))
+}
+
+// From a site being changed, on check your answers or a wizard step after a
+// Change link, saves it and lands back on select-overseas-sites with the
+// edit success banner.
+export async function saveChangedSite() {
+  await continueWizardToCheckYourAnswers()
+  await AddOrsCyaPage.submit()
+  await expect(browser).toHaveUrl(
+    expect.stringContaining('/select-overseas-sites')
+  )
+  await expect(OverseasReprocessingSitesPage.editSuccessBanner).toBeDisplayed()
 }
