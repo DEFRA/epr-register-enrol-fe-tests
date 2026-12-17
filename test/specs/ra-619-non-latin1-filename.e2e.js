@@ -2,8 +2,6 @@ import { browser, expect } from '@wdio/globals'
 import LoginPage from 'page-objects/login.page'
 import OperatorPage from 'page-objects/operator.page'
 import TaskListPage from 'page-objects/tasklist.page'
-import OverseasReprocessingSitesPage from 'page-objects/overseas-reprocessing-sites.page'
-import ConfirmOverseasSitesPage from 'page-objects/confirm-overseas-sites.page'
 import BesEvidencePage from 'page-objects/bes-evidence.page'
 import {
   completePrnBusinessPlanSamplingPlan,
@@ -65,16 +63,9 @@ describe('RA-619: uploads with filenames outside Latin-1 @docker-only', () => {
     // continue while any site in the application is missing them. This journey
     // is about something else, so fill them in rather than walk each by hand.
     await completeOverseasSites(organisationId, applicationId)
-    await OverseasReprocessingSitesPage.continue()
-    await expect(browser).toHaveUrl(
-      expect.stringContaining('/confirm-overseas-sites')
-    )
-    await ConfirmOverseasSitesPage.confirmAndContinue()
 
-    // BES evidence flow.
-    await expect(browser).toHaveUrl(expect.stringContaining(TASK_LIST_PATH))
-    await TaskListPage.besLink.click()
-    await BesEvidencePage.pendingUploadLink.click()
+    // BES evidence flow, from the site's own page.
+    await BesEvidencePage.startUploadForFirstSiteNeedingIt()
     await BesEvidencePage.uploadFile('business-plan.pdf', {
       baseName: BES_EVIDENCE_NAME
     })

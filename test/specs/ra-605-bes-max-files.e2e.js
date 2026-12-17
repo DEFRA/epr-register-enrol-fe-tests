@@ -2,8 +2,6 @@ import { browser, expect } from '@wdio/globals'
 import LoginPage from 'page-objects/login.page'
 import OperatorPage from 'page-objects/operator.page'
 import TaskListPage from 'page-objects/tasklist.page'
-import OverseasReprocessingSitesPage from 'page-objects/overseas-reprocessing-sites.page'
-import ConfirmOverseasSitesPage from 'page-objects/confirm-overseas-sites.page'
 import BesEvidencePage from 'page-objects/bes-evidence.page'
 import {
   completePrnBusinessPlanSamplingPlan,
@@ -52,11 +50,8 @@ describe('RA-605: file-count limit on BES evidence uploads @docker-only', () => 
 
     await TaskListPage.overseasSitesLink.click()
     await completeOverseasSites(organisationId, applicationId)
-    await OverseasReprocessingSitesPage.continue()
-    await ConfirmOverseasSitesPage.confirmAndContinue()
 
-    await TaskListPage.besLink.click()
-    await BesEvidencePage.pendingUploadLink.click()
+    await BesEvidencePage.startUploadForFirstSiteNeedingIt()
 
     for (let i = 0; i < MAX_FILES; i++) {
       await BesEvidencePage.uploadFile('business-plan.pdf')

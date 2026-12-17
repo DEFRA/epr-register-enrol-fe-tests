@@ -342,7 +342,8 @@ describe(`Accreditation workflow ${accreditationYear} on the run's organisation 
       expect.stringContaining('/accreditation/task-list/')
     )
     await expect(TaskListPage.overseasSitesStatus).toHaveText('Completed')
-    // What is left: BES evidence.
+    // Nothing should be left, but this also picks up an application an earlier
+    // run left part-finished.
     await completeOutstandingTasks({ isExporter: true, checkPage })
 
     return {

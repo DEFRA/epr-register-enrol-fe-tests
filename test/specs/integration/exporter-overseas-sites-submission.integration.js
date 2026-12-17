@@ -130,6 +130,9 @@ describe(`Exporter accreditation ${accreditationYear} with overseas sites - test
       `Added interim sites ${interimSites.map(({ orsId, interimSiteId }) => `${interimSiteId} (ORS ${orsId})`).join(', ')}\n`
     )
 
+    // Required for every site outside the EU and OECD: the seeded ones in
+    // India, and the new one. Uploaded from each site's own page.
+    await BesEvidencePage.uploadEvidenceForSitesNeedingIt('business-plan.pdf')
     await OverseasReprocessingSitesPage.continue()
     await expect(browser).toHaveUrl(
       expect.stringContaining('/confirm-overseas-sites')
@@ -140,20 +143,6 @@ describe(`Exporter accreditation ${accreditationYear} with overseas sites - test
       expect.stringContaining('/accreditation/task-list/')
     )
     await expect(TaskListPage.overseasSitesStatus).toHaveText('Completed')
-
-    // Required for every site outside the EU and OECD: the seeded ones in
-    // India, and the new one.
-    await TaskListPage.besLink.click()
-    await expect(browser).toHaveUrl(
-      expect.stringContaining(
-        '/accreditation/upload-evidence-for-overseas-site/'
-      )
-    )
-    await checkPage('BES evidence sites')
-    await BesEvidencePage.uploadAllEvidence('business-plan.pdf')
-    await expect(browser).toHaveUrl(
-      expect.stringContaining('/accreditation/task-list/')
-    )
 
     await TaskListPage.assertAllTasksCompleted({ isExporter: true })
     await TaskListPage.continueToSubmit()

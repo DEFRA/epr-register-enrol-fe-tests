@@ -358,29 +358,14 @@ describe('Accessibility — operator journey @docker-only', () => {
       reach: () => AddInterimSiteCyaPage.submit()
     },
     {
-      page: 'Confirm overseas sites',
-      url: '/confirm-overseas-sites',
+      page: 'BES evidence - upload',
+      url: '/accreditation/',
       reach: async () => {
         // RA-597: ReEx seeds sites with gaps the list will not continue past.
         await completeOverseasSites(organisationId, applicationId)
         await browser.refresh()
-        await OverseasReprocessingSitesPage.continue()
-      }
-    },
-    {
-      page: 'BES evidence - site list',
-      url: '/upload-evidence-for-overseas-site',
-      reach: async () => {
-        await ConfirmOverseasSitesPage.confirmAndContinue()
-        await waitForUrlContaining('/accreditation/task-list/')
-        await TaskListPage.besLink.click()
-      }
-    },
-    {
-      page: 'BES evidence - upload',
-      url: '/accreditation/',
-      reach: async () => {
-        await BesEvidencePage.pendingUploadLink.click()
+        // RA-928: the evidence is uploaded from the site's own page.
+        await BesEvidencePage.startUploadForFirstSiteNeedingIt()
         await BesEvidencePage.fileInput.waitForExist()
       }
     },
@@ -395,14 +380,29 @@ describe('Accessibility — operator journey @docker-only', () => {
       reach: () => BesEvidencePage.selectNo()
     },
     {
+      page: 'Check your answers for a site - with BES evidence',
+      url: '/check-your-answers',
+      reach: () => BesEvidencePage.confirmEvidence()
+    },
+    {
+      page: 'Confirm overseas sites',
+      url: '/confirm-overseas-sites',
+      reach: async () => {
+        await AddOrsCyaPage.submit()
+        await waitForUrlContaining('/accreditation/select-overseas-sites')
+        // Any other site still needing evidence, uploaded without checks: the
+        // upload pages were checked once above.
+        await BesEvidencePage.uploadEvidenceForSitesNeedingIt(
+          'business-plan.pdf'
+        )
+        await OverseasReprocessingSitesPage.continue()
+      }
+    },
+    {
       page: 'Submit application - declaration',
       url: '/accreditation/submit-declaration/',
       reach: async () => {
-        await BesEvidencePage.confirmEvidence()
-        await waitForUrlContaining('/upload-evidence-for-overseas-site')
-        // Any other site still needing evidence, uploaded without checks:
-        // the upload pages were checked once above.
-        await BesEvidencePage.uploadAllEvidence('business-plan.pdf')
+        await ConfirmOverseasSitesPage.confirmAndContinue()
         await waitForUrlContaining('/accreditation/task-list/')
         await TaskListPage.assertAllTasksCompleted({ isExporter: true })
         await TaskListPage.continueToSubmit()
