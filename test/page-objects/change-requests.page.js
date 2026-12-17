@@ -125,15 +125,13 @@ class ChangeRequestsPage extends Page {
   }
 
   // RA-875: the row's action, Continue on a draft, View and pay on a
-  // submission still to pay for, and View otherwise. RA-884: a Queried row the
-  // operator answers on its item page is View, paid for or not.
+  // submission still to pay for, and View otherwise.
   viewLink(itemId) {
     return $(`[data-testid="change-request-view-${itemId}"]`)
   }
 
   // RA-698: opens an item's page from its row's View link (not a draft's,
-  // nor one still to pay for unless it's a Queried row the operator answers,
-  // which RA-884 makes View).
+  // nor one still to pay for).
   async openItem(itemId) {
     await this.clickAndWaitForNextPage(this.viewLink(itemId))
   }
