@@ -19,10 +19,11 @@ export function registerEnrolFrontendUrl(
 }
 
 /**
- * One registration's accreditation landing page by Re/Ex's ids: the URL
- * that opens a new application as well as an existing one. (The landing page
- * by organisation and registration number only opens an application the
- * register-enrol backend already holds.)
+ * One registration's accreditation landing page by Re/Ex's ids, which opens
+ * (creating it if need be) the year's application. Unlike the landing page by
+ * organisation and registration number, it needs no registration in the
+ * register-enrol backend: that one is a 404 when the backend holds none with
+ * the number.
  *
  * @param {{id: string}} organisation
  * @param {{registrationId: string, material: string}} registration

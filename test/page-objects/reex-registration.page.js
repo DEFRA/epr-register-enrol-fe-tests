@@ -1,3 +1,4 @@
+import { browser } from '@wdio/globals'
 import { Page } from 'page-objects/page'
 
 // A single site/material registration page on the Re-Ex frontend. Its
@@ -45,9 +46,10 @@ class ReexRegistrationPage extends Page {
 
   /**
    * The accreditation landing page for `year` by organisation and registration
-   * number (RA-765), from the manage link. Only for reopening an application
-   * the register-enrol backend already holds: its by-number lookup 404s a
-   * registration with none.
+   * number (RA-765), from the manage link. It opens (creating it if need be)
+   * the year's application, but is a 404 when the register-enrol backend
+   * holds no current registration with that number, or when the by-number
+   * URL is disabled (the frontend's inYearChangesEnabled flag is off).
    *
    * @param {string | number} year
    * @returns {Promise<string>}
@@ -62,10 +64,33 @@ class ReexRegistrationPage extends Page {
     return `${manage.origin}/operator-accreditation/${organisationNumber}/${registrationNumber}/${material}/${year}`
   }
 
+  /**
+   * Hands off to the accreditation for `year` without the seeded
+   * organisation's ids: follows the "apply for" link, or after the
+   * switch-over opens the landing page by number from the manage link (see
+   * landingUrlByNumber). Fails with a message that says which went wrong,
+   * rather than a timeout.
+   *
+   * @param {string | number} year
+   */
   async applyForAccreditation(year) {
-    const link = this.applyForAccreditationLink(year)
-    await link.waitForDisplayed({ timeout: 30000 })
-    await this.clickReliably(link)
+    await browser.waitUntil(() => this.hasAccreditationHandOff(year), {
+      timeout: 30000,
+      timeoutMsg: `${await browser.getUrl()} offers neither an "apply for ${year} accreditation" link nor, after Re-Ex's REG_ACCRED_MANAGE_LINK_SHOW_FROM switch-over, a "Manage registration and accreditation" link: the registration is not approved, or its accreditation is not open for ${year}`
+    })
+
+    if (await this.hasApplyForAccreditationLink(year)) {
+      await this.clickReliably(this.applyForAccreditationLink(year))
+      return
+    }
+
+    const target = await this.landingUrlByNumber(year)
+    await browser.url(target)
+    if ((await browser.getTitle()).startsWith('Page not found')) {
+      throw new Error(
+        `${target} is a 404: the register-enrol backend holds no current registration with this number, or the by-number URL is disabled (the frontend's inYearChangesEnabled flag is off)`
+      )
+    }
   }
 }
 

@@ -90,10 +90,11 @@ async function currentSeededRegistration(organisation) {
  *
  * Before Re-Ex's switch-over this follows the "apply for <year>
  * accreditation" link. After it (see ReexRegistrationPage) it opens the
- * landing page by Re-Ex's ids, which opens a new application as well as an
- * existing one; or, with `existing`, by organisation and registration number
- * from the manage link, as the manage page does, which only opens an
- * application the register-enrol backend already holds.
+ * landing page by Re-Ex's ids from the seeded organisation; or, with
+ * `existing`, by organisation and registration number from the manage link,
+ * as the manage page does, which is a 404 when the register-enrol backend
+ * holds no registration with that number (or the by-number URL is
+ * disabled).
  *
  * @param {string} year
  * @param {string} [email] the operator to sign in as, when not the seeded one
