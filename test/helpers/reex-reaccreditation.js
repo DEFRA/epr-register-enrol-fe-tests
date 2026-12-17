@@ -223,9 +223,6 @@ export async function completeOutstandingTasks({
     if (await outstandingTask(TaskListPage.overseasSitesLink)) {
       await completeOverseasSites(checkPage)
     }
-    if (await outstandingTask(TaskListPage.besLink)) {
-      await completeBesEvidence(checkPage)
-    }
   }
 
   await expect(browser).toHaveUrl(
@@ -320,6 +317,10 @@ async function completeOverseasSites(checkPage) {
       .split(/[/?]/)[0]
     await completeIncompleteOverseasSites(applicationId, { checkPage })
   }
+  // RA-928: the BES evidence is part of this task, uploaded on each site that
+  // needs it. EU/OECD sites need none, so an accreditation whose sites are all
+  // EU/OECD uploads nothing at all.
+  await BesEvidencePage.uploadEvidenceForSitesNeedingIt(EVIDENCE_FIXTURE)
   // Keeps whichever sites the registration is already accredited against —
   // adding one is its own journey, covered by exporter-accreditation.e2e.js.
   await OverseasReprocessingSitesPage.continue()
@@ -329,18 +330,6 @@ async function completeOverseasSites(checkPage) {
   )
   await checkPage('Confirm overseas sites')
   await ConfirmOverseasSitesPage.confirmAndContinue()
-}
-
-async function completeBesEvidence(checkPage) {
-  await TaskListPage.besLink.click()
-  await expect(browser).toHaveUrl(
-    expect.stringContaining('/accreditation/upload-evidence-for-overseas-site/')
-  )
-  await checkPage('BES evidence sites')
-  // Uploads for every site still showing "Not uploaded", then continues.
-  // EU/OECD sites read "Not required for application" and are left alone, so
-  // an accreditation whose sites are all EU/OECD uploads nothing at all.
-  await BesEvidencePage.uploadAllEvidence(EVIDENCE_FIXTURE)
 }
 
 /**

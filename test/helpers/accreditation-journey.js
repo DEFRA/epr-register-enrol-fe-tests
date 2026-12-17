@@ -158,18 +158,15 @@ export async function submitExporterApplicationForYear(
   if (proposedInterimSite) {
     await addInterimSite(proposedInterimSite)
   }
+  // RA-928: BES evidence is uploaded on each site that needs it, before the
+  // sites are confirmed.
+  await BesEvidencePage.uploadEvidenceForSitesNeedingIt('business-plan.pdf')
   await OverseasReprocessingSitesPage.continue()
   await expect(browser).toHaveUrl(
     expect.stringContaining('/confirm-overseas-sites')
   )
   await ConfirmOverseasSitesPage.confirmAndContinue()
   await expect(browser).toHaveUrl(expect.stringContaining(TASK_LIST_PATH))
-
-  await TaskListPage.besLink.click()
-  await expect(browser).toHaveUrl(
-    expect.stringContaining('/accreditation/upload-evidence-for-overseas-site/')
-  )
-  await BesEvidencePage.uploadAllEvidence('business-plan.pdf')
 
   await TaskListPage.assertAllTasksCompleted({ isExporter: true })
   await TaskListPage.continueToSubmit()

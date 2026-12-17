@@ -1,6 +1,7 @@
 import { browser } from '@wdio/globals'
 import { Page } from 'page-objects/page'
 import { uploadableFixture } from '../helpers/upload-fixture.js'
+import AddOrsCyaPage from 'page-objects/add-ors-cya.page'
 
 class BesEvidencePage extends Page {
   // Evidence list page (/upload-evidence-for-overseas-site/)
@@ -282,6 +283,56 @@ class BesEvidencePage extends Page {
   // section can never end up with zero files).
   get errorSummary() {
     return $('[data-testid="error-summary"]')
+  }
+
+  // RA-928: outside a query the evidence is managed from each site's
+  // check-your-answers page. Starting on the site list, opens every site tagged
+  // "Evidence needed" with Change, uploads a file there, and saves the site back
+  // to the list. Leaves the operator on the site list, ready to continue.
+  get evidenceNeededTags() {
+    return $$('[data-testid*="-bes-needed-"]')
+  }
+
+  get siteUploadLink() {
+    return $('[data-testid="bes-upload-link"]')
+  }
+
+  // `fileCount` uploads that many files for each site.
+  // Opens the first site tagged "Evidence needed" and goes on to its upload
+  // form, leaving the operator there.
+  async startUploadForFirstSiteNeedingIt() {
+    const [tag] = await this.evidenceNeededTags
+    const testId = await tag.getAttribute('data-testid')
+    const siteId = /bes-needed-(\d+)$/.exec(testId)[1]
+    await this.clickReliably($(`a[href$="/edit/${siteId}"]`))
+    await this.siteUploadLink.waitForDisplayed()
+    await this.clickReliably(this.siteUploadLink)
+  }
+
+  async uploadEvidenceForSitesNeedingIt(filename, { fileCount = 1 } = {}) {
+    let tags = await this.evidenceNeededTags
+    while (tags.length > 0) {
+      await this.startUploadForFirstSiteNeedingIt()
+      await this.uploadFile(filename)
+      for (let n = 1; n < fileCount; n++) {
+        await this.selectYes()
+        await this.uploadFile(filename)
+      }
+      await this.selectNo()
+      await this.confirmEvidence()
+      await AddOrsCyaPage.submit()
+      await browser.waitUntil(
+        async () =>
+          (await browser.getUrl()).includes(
+            '/accreditation/select-overseas-sites'
+          ),
+        {
+          timeout: 10000,
+          timeoutMsg: 'Did not return to the site list after saving the site'
+        }
+      )
+      tags = await this.evidenceNeededTags
+    }
   }
 
   async uploadAllEvidence(filename) {
