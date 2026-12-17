@@ -103,13 +103,14 @@ export async function openSeededAccreditation(
   await ReexHomePage.openMaterial(row)
 
   if (
-    !(await ReexRegistrationPage.hasApplyForAccreditationLink(
-      accreditationYear
-    ))
+    !(await ReexRegistrationPage.hasAccreditationHandOff(accreditationYear))
   ) {
     return null
   }
-  await handOffToRegisterEnrol(accreditationYear, organisation.email)
+  await handOffToRegisterEnrol(accreditationYear, organisation.email, {
+    organisation,
+    registration
+  })
   return OperatorAccreditationPage.applicationStatus.getText()
 }
 
