@@ -156,7 +156,7 @@ describe('Exporter Accreditation - Full Journey (Plastic 2027) @docker-only', ()
     // continue while any site in the application is missing them. This journey
     // is about something else, so fill them in rather than walk each by hand.
     await completeOverseasSites(organisationId, applicationId)
-    // RA-928: BES evidence is uploaded on each site that needs it, before the
+    // RA-926: BES evidence is uploaded on each site that needs it, before the
     // sites are confirmed.
     await BesEvidencePage.uploadEvidenceForSitesNeedingIt('business-plan.pdf')
     await OverseasReprocessingSitesPage.continue()
@@ -1303,7 +1303,7 @@ describe('Exporter Accreditation - Full Journey (Plastic 2027) @docker-only', ()
       expect.stringContaining('/accreditation/select-overseas-sites')
     )
     await completeOverseasSites(organisationId, applicationId)
-    // RA-928: BES evidence is uploaded on each site that needs it, before the
+    // RA-926: BES evidence is uploaded on each site that needs it, before the
     // sites are confirmed.
     await BesEvidencePage.uploadEvidenceForSitesNeedingIt('business-plan.pdf')
     await OverseasReprocessingSitesPage.continue()

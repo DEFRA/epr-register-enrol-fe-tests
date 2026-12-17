@@ -317,7 +317,7 @@ async function completeOverseasSites(checkPage) {
       .split(/[/?]/)[0]
     await completeIncompleteOverseasSites(applicationId, { checkPage })
   }
-  // RA-928: the BES evidence is part of this task, uploaded on each site that
+  // RA-926: the BES evidence is part of this task, uploaded on each site that
   // needs it. EU/OECD sites need none, so an accreditation whose sites are all
   // EU/OECD uploads nothing at all.
   await BesEvidencePage.uploadEvidenceForSitesNeedingIt(EVIDENCE_FIXTURE)

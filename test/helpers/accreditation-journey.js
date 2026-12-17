@@ -158,7 +158,7 @@ export async function submitExporterApplicationForYear(
   if (proposedInterimSite) {
     await addInterimSite(proposedInterimSite)
   }
-  // RA-928: BES evidence is uploaded on each site that needs it, before the
+  // RA-926: BES evidence is uploaded on each site that needs it, before the
   // sites are confirmed.
   await BesEvidencePage.uploadEvidenceForSitesNeedingIt('business-plan.pdf')
   await OverseasReprocessingSitesPage.continue()

@@ -17,7 +17,7 @@ class TaskListPage extends Page {
     return $('[data-testid="task-sampling-plan-tag"]')
   }
 
-  // RA-928: outside a query the sites and their BES evidence are one task.
+  // RA-926: outside a query the sites and their BES evidence are one task.
   get overseasSitesStatus() {
     return $('[data-testid="task-overseas-sites-bes-evidence-tag"]')
   }

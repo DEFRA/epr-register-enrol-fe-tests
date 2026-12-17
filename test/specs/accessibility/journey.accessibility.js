@@ -364,7 +364,7 @@ describe('Accessibility — operator journey @docker-only', () => {
         // RA-597: ReEx seeds sites with gaps the list will not continue past.
         await completeOverseasSites(organisationId, applicationId)
         await browser.refresh()
-        // RA-928: the evidence is uploaded from the site's own page.
+        // RA-926: the evidence is uploaded from the site's own page.
         await BesEvidencePage.startUploadForFirstSiteNeedingIt()
         await BesEvidencePage.fileInput.waitForExist()
       }

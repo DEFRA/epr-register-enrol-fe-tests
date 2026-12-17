@@ -15,7 +15,7 @@ import { completeOverseasSites } from '../helpers/case-management.js'
 import { skipDockerOnlyOnDeployedEnvironment } from '../helpers/docker-only.js'
 import { disposableYear } from '../helpers/disposable-year.js'
 
-// RA-928: outside a query the overseas sites and their BES evidence are one
+// RA-926: outside a query the overseas sites and their BES evidence are one
 // task. Evidence is managed on each site's check-your-answers page, and
 // confirming the sites is the only point that completes the task.
 //
@@ -43,7 +43,7 @@ async function confirmSites() {
   await ConfirmOverseasSitesPage.confirmAndContinue()
 }
 
-describe('RA-928: ORS and BES evidence as one task @docker-only', () => {
+describe('RA-926: ORS and BES evidence as one task @docker-only', () => {
   before(function () {
     skipDockerOnlyOnDeployedEnvironment(this)
   })

@@ -285,7 +285,7 @@ class BesEvidencePage extends Page {
     return $('[data-testid="error-summary"]')
   }
 
-  // RA-928: outside a query the evidence is managed from each site's
+  // RA-926: outside a query the evidence is managed from each site's
   // check-your-answers page. Starting on the site list, opens every site tagged
   // "Evidence needed" with Change, uploads a file there, and saves the site back
   // to the list. Leaves the operator on the site list, ready to continue.
