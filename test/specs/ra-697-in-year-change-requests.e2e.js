@@ -942,7 +942,7 @@ describe(`RA-697: view in-year change requests ${DOCKER_ONLY_TAG}`, () => {
       )
       await expect(managePage.changeRequestsTable).not.toBeExisting()
       await expect(managePage.noActiveChangeRequests).toHaveText(
-        'You currently have no active change applications.'
+        'You currently have no applications that are ready to submit and none that have been queried.'
       )
       await expect(managePage.viewChangeRequestsLink).toHaveText(
         'View all in-year change applications'
