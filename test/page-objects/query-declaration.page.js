@@ -48,13 +48,14 @@ class QueryDeclarationPage extends Page {
     return names[Math.floor(Math.random() * names.length)]
   }
 
-  async submitResubmission({ fullName, role } = {}) {
-    const name = fullName ?? this.randomFullName()
-    const jobRole = role ?? 'Compliance Officer'
-
+  async fillDeclaration({ fullName, role } = {}) {
     await this.fullNameInput.waitForDisplayed()
-    await this.fullNameInput.setValue(name)
-    await this.roleInput.setValue(jobRole)
+    await this.fullNameInput.setValue(fullName ?? this.randomFullName())
+    await this.roleInput.setValue(role ?? 'Compliance Officer')
+  }
+
+  async submitResubmission({ fullName, role } = {}) {
+    await this.fillDeclaration({ fullName, role })
     await this.clickReliably(this.resubmitButton)
   }
 

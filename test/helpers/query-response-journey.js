@@ -30,9 +30,10 @@ const EVIDENCE_FIXTURE = 'business-plan.pdf'
  * are added in one walk rather than as separate steps.
  *
  * `additionalCodes` are the codes to add on top of the site's primary
- * recycling code: R12 and R13 on their own are rejected with "Select R3, R4 or
- * R5", and which primary code is offered depends on the material, so it is
- * taken from the page rather than passed in.
+ * recycling code: R12 and R13 on their own are rejected with an error naming
+ * the primary code offered for the material (such as "Select R3" for Plastic),
+ * and which one is offered depends on the material, so it is taken from the
+ * page rather than passed in.
  */
 export async function addOverseasSiteWithInterimSite({
   site,

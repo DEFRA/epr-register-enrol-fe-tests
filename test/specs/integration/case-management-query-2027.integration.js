@@ -196,8 +196,9 @@ describe(`Case management query and determination ${accreditationYear} - integra
       site: NEW_SITE,
       interimSite: INTERIM_SITE,
       // R12 and R13 are rejected without a primary recycling code alongside
-      // them ("Select R3, R4 or R5"). Which primary code applies depends on the
-      // material, so the helper takes it from the page.
+      // them (the error names the one for the material, such as "Select R3").
+      // Which primary code applies depends on the material, so the helper
+      // takes it from the page.
       additionalCodes: ['R12', 'R13'],
       interimRecyclingOperationCodes: ['R12', 'R13']
     })
