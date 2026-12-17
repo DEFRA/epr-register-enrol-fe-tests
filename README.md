@@ -61,6 +61,17 @@ accreditation API for the same organisation. Which integration specs run is
 listed in
 [integration-specs.js](test/helpers/integration-organisation/integration-specs.js).
 
+#### Prerequisites
+
+- **The Defra VPN.** Everything the run calls is on `*.cdp-int.defra.cloud`.
+  Without the VPN a first run only shows timeouts
+  ([wdio.integration.conf.js](wdio.integration.conf.js)).
+- **Google Chrome**, installed locally. wdio downloads a chromedriver to
+  match it.
+- **Node.js** as in [package.json](package.json) (`engines`, `>= 22.13.1`),
+  and `npm install` run (see [Setup](#setup)).
+- **A CDP developer API key** and the secrets below, from your team.
+
 #### 1. Configure `.env`
 
 Copy [.env.example](.env.example) to `.env` (git-ignored) and fill in:
@@ -75,16 +86,22 @@ Copy [.env.example](.env.example) to `.env` (git-ignored) and fill in:
 
 Optional:
 
-| Variable                         | Effect                                                                                                                                         |
-| -------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
-| `KEEP_SEEDED_ORGANISATIONS=true` | Keep the seeded organisation after the run, e.g. to inspect a failure or run the API tests against it later.                                   |
-| `SEEDED_ORGANISATION_ID`         | Reuse an organisation an earlier run seeded (its Re/Ex id, not the org number) instead of seeding one. A reused organisation is never deleted. |
-| `DEFRA_ID_EMAIL`                 | The Defra ID email the organisation is linked to (default: a new `example.com` address).                                                       |
-| `ACCREDITATION_YEAR`             | The year applied for (default `2027`).                                                                                                         |
-| `HEADED=true`                    | Show the browser (or use `npm run test:integration:headed`).                                                                                   |
+| Variable                 | Effect                                                                                                                                         |
+| ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| `SEEDED_ORGANISATION_ID` | Reuse an organisation an earlier run seeded (its Re/Ex id, not the org number) instead of seeding one. A reused organisation is never deleted. |
+| `DEFRA_ID_EMAIL`         | The Defra ID email the organisation is linked to (default: a new `example.com` address).                                                       |
+| `ACCREDITATION_YEAR`     | The year applied for (default `2027`).                                                                                                         |
+| `HEADED=true`            | Show the browser (or use `npm run test:integration:headed`).                                                                                   |
 
 The site URLs (Re/Ex, register-enrol, case management and the backends) are
 worked out from `ENVIRONMENT`, so nothing else needs setting.
+
+**Never put `KEEP_SEEDED_ORGANISATIONS` in `.env`.** Set it on the command
+line only, as in the stage-by-stage example below. Clean-up runs with it unset
+(`env -u KEEP_SEEDED_ORGANISATIONS node --env-file-if-exists=.env …`), but
+`--env-file-if-exists` loads it straight back from `.env`.
+`delete-seeded-organisations.js` then refuses to delete ("set here too"), the
+organisation is kept and the run fails.
 
 #### 2. Seed the organisation, run everything and clean up
 
@@ -150,8 +167,10 @@ to `reports/accreditation-api/`.
 
 Every organisation a run seeds is recorded in
 `.integration/created-organisations.jsonl` (git-ignored). A run deletes its
-own at the end unless `KEEP_SEEDED_ORGANISATIONS=true`, and one that fails to
-delete stays listed and is retried by the next run. To delete what is listed:
+own at the end unless run with `KEEP_SEEDED_ORGANISATIONS=true` on the
+command line, and one that fails to delete stays listed and is retried by the
+next run. To delete what is listed (with `KEEP_SEEDED_ORGANISATIONS` unset in
+your shell and absent from `.env`):
 
 ```bash
 node --env-file-if-exists=.env test/api/delete-seeded-organisations.js

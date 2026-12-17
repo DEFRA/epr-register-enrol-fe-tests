@@ -98,8 +98,9 @@ export async function findApplicableMaterial({ isExporter }) {
     if (hasSeededOrganisation()) {
       await handOffToRegisterEnrol(accreditationYear)
     } else {
-      // After Re-Ex's switch-over, by number: an accredited material's
-      // registration is one the register-enrol backend holds.
+      // After Re-Ex's switch-over, by number from the manage link: a 404
+      // when the register-enrol backend holds no registration with this
+      // number (or the by-number URL is disabled).
       await ReexRegistrationPage.applyForAccreditation(accreditationYear)
       await OperatorAccreditationPage.pageHeading.waitForDisplayed({
         timeout: 30000

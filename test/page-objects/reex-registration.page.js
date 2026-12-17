@@ -46,9 +46,10 @@ class ReexRegistrationPage extends Page {
 
   /**
    * The accreditation landing page for `year` by organisation and registration
-   * number (RA-765), from the manage link. Only for reopening an application
-   * the register-enrol backend already holds: its by-number lookup 404s a
-   * registration with none.
+   * number (RA-765), from the manage link. It opens (creating it if need be)
+   * the year's application, but is a 404 when the register-enrol backend
+   * holds no current registration with that number, or when the by-number
+   * URL is disabled (the frontend's inYearChangesEnabled flag is off).
    *
    * @param {string | number} year
    * @returns {Promise<string>}
@@ -66,10 +67,9 @@ class ReexRegistrationPage extends Page {
   /**
    * Hands off to the accreditation for `year` without the seeded
    * organisation's ids: follows the "apply for" link, or after the
-   * switch-over opens the landing page by number from the manage link, which
-   * opens an application the register-enrol backend already holds (an
-   * accredited material's, or a queried one) but 404s for one it doesn't.
-   * Fails with a message that says which, rather than a timeout.
+   * switch-over opens the landing page by number from the manage link (see
+   * landingUrlByNumber). Fails with a message that says which went wrong,
+   * rather than a timeout.
    *
    * @param {string | number} year
    */
@@ -88,7 +88,7 @@ class ReexRegistrationPage extends Page {
     await browser.url(target)
     if ((await browser.getTitle()).startsWith('Page not found')) {
       throw new Error(
-        `${target} is a 404: after Re-Ex's switch-over the landing page by organisation and registration number only opens an application the register-enrol backend already holds, so a new one needs Re-Ex's ids (handOffToRegisterEnrol with a seeded organisation)`
+        `${target} is a 404: the register-enrol backend holds no current registration with this number, or the by-number URL is disabled (the frontend's inYearChangesEnabled flag is off)`
       )
     }
   }
