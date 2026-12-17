@@ -26,11 +26,12 @@ import { updateQueriedBusinessPlan } from '../helpers/query-response-journey.js'
  * The operator has started answering the query: the queried business plan is
  * changed and saved, and the declaration is filled in but not sent. Once the
  * query is closed:
- *   - AC16: sending the declaration is refused with "no longer awaiting a
+ *   - AC06: sending the declaration is refused with "no longer awaiting a
  *     response to a query", not a generic error, and the application reads
  *     Awaiting decision;
- *   - AC20: the business plan changes, which the regulator never saw, are
- *     gone: the section holds what was submitted.
+ *   - the operator's unsent edits are discarded: the business plan changes,
+ *     which the regulator never saw, are gone and the section holds what was
+ *     submitted.
  *
  * The case management side (the determination, its audit, the banner) is
  * covered by the mgmt-tests suite. Org 50003 (Delta Green Ltd, Plastic) on a
@@ -128,7 +129,7 @@ describe('RA-884: a determination closes the open query @docker-only', () => {
       actionDisplayName: 'Query closed by determination'
     })
 
-    // AC16: the reply is refused with the not-queried message.
+    // AC06: the reply is refused with the not-queried message.
     await QueryDeclarationPage.clickResubmit()
     await expect(QueryDeclarationPage.errorSummary).toBeDisplayed()
     await expect(QueryDeclarationPage.errorSummary).toHaveText(
@@ -138,7 +139,7 @@ describe('RA-884: a determination closes the open query @docker-only', () => {
       expect.stringContaining('/accreditation/query-declaration/')
     )
 
-    // AC20: the unsent business plan changes are gone.
+    // RA-884: a close by determination discards the unsent business plan changes.
     const closed = await getApplication(organisationId, applicationId)
     expect(closed.applicationStatus).toBe('AwaitingDecision')
     expect(closed.query.querySubmissions).toEqual([])
