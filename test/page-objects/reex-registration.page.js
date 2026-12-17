@@ -10,10 +10,9 @@ import { Page } from 'page-objects/page'
 // date (2026-01-01 on test, 2027-01-01 on prod: DEFRA/epr-frontend#1501) it
 // offers a "Manage registration and accreditation" link instead, to
 // /manage/{organisation number}/{registration number}/{material}, for any
-// approved registration. The accreditation landing page then takes the same
-// three values (RA-765), so the hand-off is built from that link.
+// approved registration, whatever its accreditation.
 //
-// No link at all is the signal to try another material rather than a failure.
+// Neither link is the signal to try another material rather than a failure.
 class ReexRegistrationPage extends Page {
   applyForAccreditationLink(year) {
     return $(`a*=apply for ${year} accreditation`)
@@ -23,50 +22,50 @@ class ReexRegistrationPage extends Page {
     return $('main a[href*="/manage/"]')
   }
 
+  /** The "apply for <year> accreditation" link, before the switch-over. */
   async hasApplyForAccreditationLink(year) {
-    return (await this.accreditationHandOffUrl(year)) !== null
+    return this.applyForAccreditationLink(year).isExisting()
   }
 
   /**
-   * Where the hand-off for `year` goes: the "apply for" link's target or,
-   * from Re-Ex's switch-over, the accreditation landing page by organisation
-   * and registration number built from the manage link. Null when the page
-   * offers neither.
+   * Whether the page hands off to the accreditation for `year` at all: the
+   * "apply for" link before the switch-over, the manage link after it.
+   */
+  async hasAccreditationHandOff(year) {
+    return (
+      (await this.hasApplyForAccreditationLink(year)) ||
+      this.manageLink.isExisting()
+    )
+  }
+
+  /** The register-enrol frontend's origin, from the manage link. */
+  async manageLinkOrigin() {
+    return new URL(await this.manageLink.getAttribute('href')).origin
+  }
+
+  /**
+   * The accreditation landing page for `year` by organisation and registration
+   * number (RA-765), from the manage link. Only for reopening an application
+   * the register-enrol backend already holds: its by-number lookup 404s a
+   * registration with none.
    *
    * @param {string | number} year
-   * @returns {Promise<string | null>}
+   * @returns {Promise<string>}
    */
-  async accreditationHandOffUrl(year) {
-    const apply = this.applyForAccreditationLink(year)
-    if (await apply.isExisting()) {
-      return apply.getAttribute('href')
-    }
-    if (!(await this.manageLink.isExisting())) {
-      return null
-    }
+  async landingUrlByNumber(year) {
     const manage = new URL(await this.manageLink.getAttribute('href'))
     const [, organisationNumber, registrationNumber, material] =
       manage.pathname.match(/\/manage\/([^/]+)\/([^/]+)\/([^/]+)/) ?? []
     if (!material) {
-      return null
+      throw new Error(`The manage link ${manage.href} names no registration`)
     }
     return `${manage.origin}/operator-accreditation/${organisationNumber}/${registrationNumber}/${material}/${year}`
   }
 
   async applyForAccreditation(year) {
     const link = this.applyForAccreditationLink(year)
-    if (await link.isExisting()) {
-      await link.waitForDisplayed({ timeout: 30000 })
-      await this.clickReliably(link)
-      return
-    }
-    const target = await this.accreditationHandOffUrl(year)
-    if (!target) {
-      throw new Error(
-        `The Re-Ex registration page offers neither an "apply for ${year} accreditation" nor a manage link`
-      )
-    }
-    await browser.url(target)
+    await link.waitForDisplayed({ timeout: 30000 })
+    await this.clickReliably(link)
   }
 }
 

@@ -19,6 +19,27 @@ export function registerEnrolFrontendUrl(
 }
 
 /**
+ * One registration's accreditation landing page by Re/Ex's ids: the URL
+ * that opens a new application as well as an existing one. (The landing page
+ * by organisation and registration number only opens an application the
+ * register-enrol backend already holds.)
+ *
+ * @param {{id: string}} organisation
+ * @param {{registrationId: string, material: string}} registration
+ * @param {object} options
+ * @param {number | string} options.year the year applied for
+ * @param {string} [options.baseUrl]
+ * @returns {string}
+ */
+export function operatorAccreditationUrl(
+  organisation,
+  registration,
+  { year, baseUrl = registerEnrolFrontendUrl() }
+) {
+  return `${baseUrl}/operator-accreditation/${organisation.id}/${registration.registrationId}/${registration.material}/${year}`
+}
+
+/**
  * @param {import('./seeded-organisation.js').SeededOrganisation} organisation
  * @param {object} [options]
  * @param {number} [options.year] the year applied for; next year when unset
@@ -37,6 +58,9 @@ export function operatorAccreditationLinks(
     material: registration.material,
     glassRecyclingProcess: registration.glassRecyclingProcess,
     registrationNumber: registration.registrationNumber,
-    url: `${baseUrl}/operator-accreditation/${organisation.id}/${registration.registrationId}/${registration.material}/${year}`
+    url: operatorAccreditationUrl(organisation, registration, {
+      year,
+      baseUrl
+    })
   }))
 }
