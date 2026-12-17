@@ -117,13 +117,24 @@ function fillMissingDetails(site, materialType) {
   return filled
 }
 
-export async function completeOverseasSites(organisationId, applicationId) {
+// `overrides`, keyed by site id, replaces those sites' details after the gaps are
+// filled, for a journey that needs a site saved with data the wizard would not
+// produce itself (RA-914/916/917: a carried-over country, town or coordinates).
+// The PATCH stores what it is sent without validating it, as it would data
+// brought in from ReEx.
+export async function completeOverseasSites(
+  organisationId,
+  applicationId,
+  overrides = {}
+) {
   const application = await getApplication(organisationId, applicationId)
-  const sites = (application.overseasSites?.sites ?? []).map((site) =>
-    site.selected === false
-      ? site
-      : fillMissingDetails(site, application.materialType)
-  )
+  const sites = (application.overseasSites?.sites ?? []).map((site) => {
+    const completed =
+      site.selected === false
+        ? site
+        : fillMissingDetails(site, application.materialType)
+    return { ...completed, ...overrides[site.siteId] }
+  })
 
   const { statusCode, body } = await request(
     apiUrl(`/${organisationId}/${applicationId}/overseas-sites`),

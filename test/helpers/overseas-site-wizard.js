@@ -1,4 +1,4 @@
-import { browser, expect } from '@wdio/globals'
+import { browser, expect, $ } from '@wdio/globals'
 import OverseasReprocessingSitesPage from 'page-objects/overseas-reprocessing-sites.page'
 import AddOrsSiteNamePage from 'page-objects/add-ors-site-name.page'
 import AddOrsSiteLocationPage from 'page-objects/add-ors-site-location.page'
@@ -86,4 +86,26 @@ export async function addOverseasSiteViaWizard({
     expect.stringContaining('/select-overseas-sites')
   )
   await expect(OverseasReprocessingSitesPage.successBanner).toBeDisplayed()
+}
+
+// The add-overseas-site wizard steps from the location on: location, contact
+// details, conditions of export (steel and aluminium only), recycling
+// operations, Basel/OECD codes and repatriated loads.
+const MAX_STEPS_TO_CHECK_YOUR_ANSWERS = 6
+
+// From a wizard step reached through a check-your-answers Change link,
+// continues from it and through each later step, keeping its saved answer,
+// until back on check your answers, as an operator changing one answer does.
+export async function continueWizardToCheckYourAnswers() {
+  for (let step = 0; step < MAX_STEPS_TO_CHECK_YOUR_ANSWERS; step++) {
+    const url = await browser.getUrl()
+    if (url.includes('/check-your-answers')) {
+      return
+    }
+    await AddOrsCyaPage.clickReliably($('[data-testid="continue-button"]'))
+    await AddOrsCyaPage.waitToLeave(url)
+  }
+  await expect(browser).toHaveUrl(
+    expect.stringContaining('/check-your-answers')
+  )
 }
