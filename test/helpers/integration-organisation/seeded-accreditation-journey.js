@@ -103,13 +103,28 @@ export async function openSeededAccreditation(
   await ReexHomePage.openMaterial(row)
 
   if (
-    !(await ReexRegistrationPage.hasApplyForAccreditationLink(
+    await ReexRegistrationPage.applyForAccreditationLink(
       accreditationYear
-    ))
+    ).isExisting()
   ) {
+    await handOffToRegisterEnrol(accreditationYear, organisation.email)
+    return OperatorAccreditationPage.applicationStatus.getText()
+  }
+
+  // From Re-Ex's switch-over (REG_ACCRED_MANAGE_LINK_SHOW_FROM, 2026-01-01 on
+  // test) the page offers a manage link instead, for any approved
+  // registration. The landing page by organisation and registration number
+  // only opens an application the register-enrol backend already holds (its
+  // by-number lookup 404s a registration with none), so a new application is
+  // opened by Re-Ex's ids, as the "apply for" link did.
+  if (!(await ReexRegistrationPage.manageLink.isExisting())) {
     return null
   }
-  await handOffToRegisterEnrol(accreditationYear, organisation.email)
+  const target = `${new URL(await ReexRegistrationPage.manageLink.getAttribute('href')).origin}/operator-accreditation/${organisation.id}/${registration.registrationId}/${registration.material}/${accreditationYear}`
+  await openRegisterEnrolPage(target, organisation.email)
+  await OperatorAccreditationPage.pageHeading.waitForDisplayed({
+    timeout: 30000
+  })
   return OperatorAccreditationPage.applicationStatus.getText()
 }
 

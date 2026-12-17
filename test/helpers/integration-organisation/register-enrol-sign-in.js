@@ -64,7 +64,8 @@ async function signInThroughStub(email, target) {
 
 /**
  * From a Re-Ex registration page, follows its "apply for <year>
- * accreditation" link and signs in to epr-register-enrol-frontend as the
+ * accreditation" link, or from Re-Ex's switch-over opens the landing page its
+ * manage link names (ReexRegistrationPage.accreditationHandOffUrl), and signs in to epr-register-enrol-frontend as the
  * seeded operator if it asks. Leaves the browser on the accreditation landing
  * page.
  *
@@ -75,9 +76,15 @@ export async function handOffToRegisterEnrol(
   year,
   email = seededOrganisation().email
 ) {
-  const link = ReexRegistrationPage.applyForAccreditationLink(year)
-  await link.waitForDisplayed({ timeout: 30000 })
-  const target = await link.getAttribute('href')
+  await browser.waitUntil(
+    async () =>
+      (await ReexRegistrationPage.accreditationHandOffUrl(year)) !== null,
+    {
+      timeout: 30000,
+      timeoutMsg: `The Re-Ex registration page offers no ${year} accreditation hand-off`
+    }
+  )
+  const target = await ReexRegistrationPage.accreditationHandOffUrl(year)
 
   await ReexRegistrationPage.applyForAccreditation(year)
   await signInThroughStub(email, target)
