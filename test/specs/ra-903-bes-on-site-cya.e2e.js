@@ -6,6 +6,7 @@ import ConfirmOverseasSitesPage from 'page-objects/confirm-overseas-sites.page'
 import BesEvidencePage from 'page-objects/bes-evidence.page'
 import QueryTaskListPage from 'page-objects/query-task-list.page'
 import QueryDeclarationPage from 'page-objects/query-declaration.page'
+import AddOrsCyaPage from 'page-objects/add-ors-cya.page'
 import {
   getApplication,
   raiseQuery,
@@ -86,11 +87,13 @@ describe('RA-903: BES evidence from the site check-your-answers page @docker-onl
     await expect(browser).toHaveUrl(expect.stringContaining(CYA_PATH))
     await expect(besFiles()).toBeElementsArrayOfSize(2)
 
-    await $(`[data-testid="bes-remove-${originalFileId}"]`).click()
+    await AddOrsCyaPage.clickReliably(
+      $(`[data-testid="bes-remove-${originalFileId}"]`)
+    )
     await expect(besFiles()).toBeElementsArrayOfSize(1)
 
     // The last file can't be removed.
-    await $('[data-testid^="bes-remove-"]').click()
+    await AddOrsCyaPage.clickReliably($('[data-testid^="bes-remove-"]'))
     await expect($('[data-testid="error-summary"]')).toHaveText(
       expect.stringContaining('At least one BES evidence file is required')
     )
@@ -103,7 +106,7 @@ describe('RA-903: BES evidence from the site check-your-answers page @docker-onl
     )
     await expect($('[data-testid="bes-upload-link"]')).toBeDisplayed()
 
-    await $('[data-testid="submit-button"]').click()
+    await AddOrsCyaPage.submit()
     await OverseasReprocessingSitesPage.continue()
     await expect(browser).toHaveUrl(
       expect.stringContaining('/confirm-overseas-sites')
@@ -114,7 +117,9 @@ describe('RA-903: BES evidence from the site check-your-answers page @docker-onl
         '/accreditation/upload-evidence-for-overseas-site/'
       )
     )
-    await BesEvidencePage.uploadAllEvidence('business-plan.pdf')
+    // Evidence was added on the site pages, so every site is done here.
+    await expect($$('.govuk-tag--grey')).toBeElementsArrayOfSize(0)
+    await BesEvidencePage.clickReliably(BesEvidencePage.continueButton)
 
     await browser.waitUntil(
       async () =>
