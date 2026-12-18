@@ -11,9 +11,14 @@ import {
   startDisposableGlassExporterApplication,
   submitExporterApplicationForYear
 } from '../helpers/accreditation-journey.js'
-import { completeOverseasSites } from '../helpers/case-management.js'
+import {
+  completeOverseasSites,
+  getOverseasSites,
+  raiseQuery
+} from '../helpers/case-management.js'
 import { skipDockerOnlyOnDeployedEnvironment } from '../helpers/docker-only.js'
 import { disposableYear } from '../helpers/disposable-year.js'
+import { uploadEvidenceForSitesNeedingIt } from '../helpers/bes-evidence-journey.js'
 
 // RA-926: outside a query the overseas sites and their BES evidence are one
 // task. Evidence is managed on each site's check-your-answers page, and
@@ -43,7 +48,7 @@ async function confirmSites() {
   await ConfirmOverseasSitesPage.confirmAndContinue()
 }
 
-describe('RA-926: ORS and BES evidence as one task @docker-only', () => {
+describe('ORS and BES evidence as one task @docker-only', () => {
   before(function () {
     skipDockerOnlyOnDeployedEnvironment(this)
   })
@@ -67,16 +72,32 @@ describe('RA-926: ORS and BES evidence as one task @docker-only', () => {
   })
 
   it('refuses to confirm sites without evidence, then completes once it is uploaded, amended and removed on the site page', async () => {
-    await reachSiteList()
-    await expect(
-      BesEvidencePage.evidenceNeededTags
-    ).not.toBeElementsArrayOfSize(0)
+    const { organisationId, applicationId } = await reachSiteList()
+    const tags = await BesEvidencePage.evidenceNeededTags
+    expect(tags.length).toBeGreaterThan(0)
+    const neededIds = []
+    for (const tag of tags) {
+      const testId = await tag.getAttribute('data-testid')
+      neededIds.push(/bes-needed-(\d+)$/.exec(testId)[1])
+    }
+    const sites = await getOverseasSites(organisationId, applicationId)
+    const neededNames = sites
+      .filter((site) => neededIds.includes(String(site.siteId)))
+      .map((site) => site.siteName)
 
     await confirmSites()
     await expect(browser).toHaveUrl(expect.stringContaining(SITE_LIST_PATH))
     await expect(OverseasReprocessingSitesPage.errorSummary).toHaveText(
       expect.stringContaining('Upload evidence of broadly equivalent standards')
     )
+    // One entry for each site that needs evidence, each naming its own site.
+    const errors = await OverseasReprocessingSitesPage.incompleteSiteErrors
+    expect(errors).toHaveLength(neededNames.length)
+    for (const name of neededNames) {
+      await expect(OverseasReprocessingSitesPage.errorSummary).toHaveText(
+        expect.stringContaining(name)
+      )
+    }
 
     // The error links to the site, whose page takes the evidence.
     await BesEvidencePage.clickReliably(
@@ -118,7 +139,7 @@ describe('RA-926: ORS and BES evidence as one task @docker-only', () => {
     await expect(browser).toHaveUrl(expect.stringContaining(SITE_LIST_PATH))
 
     // Any other site still needing evidence, then the task completes.
-    await BesEvidencePage.uploadEvidenceForSitesNeedingIt('business-plan.pdf')
+    await uploadEvidenceForSitesNeedingIt('business-plan.pdf')
     await confirmSites()
     await expect(browser).toHaveUrl(
       expect.stringContaining('/accreditation/task-list/')
@@ -159,6 +180,21 @@ describe('RA-926: ORS and BES evidence as one task @docker-only', () => {
     await browser.url(`${SITE_LIST_PATH}/${applicationId}`)
 
     await expect($('[data-testid="read-only-notice"]')).toBeDisplayed()
+    await expect($('[data-testid*="-bes-disclosure-"]')).toBeDisplayed()
+    await expect(BesEvidencePage.evidenceNeededTags).toBeElementsArrayOfSize(0)
+  })
+
+  it('keeps the evidence read-only on the site list while another section is queried', async () => {
+    await OperatorPage.navigateToExporterAccreditationGlass()
+    const { organisationId, applicationId } =
+      await submitExporterApplicationForYear(disposableYear(), 'Glass')
+    await raiseQuery(organisationId, applicationId, {
+      queryNote: 'Please review the business plan.',
+      sectionKeys: ['business-plan']
+    })
+
+    await browser.url(`${SITE_LIST_PATH}/${applicationId}`)
+
     await expect($('[data-testid*="-bes-disclosure-"]')).toBeDisplayed()
     await expect(BesEvidencePage.evidenceNeededTags).toBeElementsArrayOfSize(0)
   })

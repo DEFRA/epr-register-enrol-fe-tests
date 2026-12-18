@@ -19,6 +19,7 @@ import {
 import { completePrnBusinessPlanSamplingPlan } from '../helpers/accreditation-journey.js'
 import { skipDockerOnlyOnDeployedEnvironment } from '../helpers/docker-only.js'
 import { disposableYear } from '../helpers/disposable-year.js'
+import { uploadEvidenceForSitesNeedingIt } from '../helpers/bes-evidence-journey.js'
 
 // RA-570: "Amend BES evidence". Mirrors the RA-481 section-lock pattern
 // already proven end to end for other sections (query-resubmit.e2e.js,
@@ -133,7 +134,7 @@ describe('RA-570: Amend BES evidence @docker-only', () => {
     // negative (last-file) case indistinguishable from the positive one.
     // A site that already has evidence is skipped, so re-entering this helper
     // is idempotent.
-    await BesEvidencePage.uploadEvidenceForSitesNeedingIt('business-plan.pdf', {
+    await uploadEvidenceForSitesNeedingIt('business-plan.pdf', {
       fileCount: 2
     })
     await OverseasReprocessingSitesPage.continue()

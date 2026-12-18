@@ -1,7 +1,6 @@
 import { browser } from '@wdio/globals'
 import { Page } from 'page-objects/page'
 import { uploadableFixture } from '../helpers/upload-fixture.js'
-import AddOrsCyaPage from 'page-objects/add-ors-cya.page'
 
 class BesEvidencePage extends Page {
   // Evidence list page (/upload-evidence-for-overseas-site/)
@@ -304,43 +303,6 @@ class BesEvidencePage extends Page {
     await this.clickReliably($(`a[href$="/edit/${siteId}"]`))
     await this.siteUploadLink.waitForDisplayed()
     await this.clickReliably(this.siteUploadLink)
-  }
-
-  // RA-926: outside a query the evidence is managed from each site's
-  // check-your-answers page. Starting on the site list, opens every site tagged
-  // "Evidence needed" with Change, uploads `fileCount` files there, and saves
-  // the site back to the list. Leaves the operator on the site list, ready to
-  // continue. Fails if a site is still tagged after its evidence was saved.
-  async uploadEvidenceForSitesNeedingIt(filename, { fileCount = 1 } = {}) {
-    let tags = await this.evidenceNeededTags
-    const maxSites = tags.length
-    for (let done = 0; tags.length > 0; done++) {
-      if (done >= maxSites) {
-        throw new Error(
-          `${tags.length} site(s) still need evidence after uploading for ${maxSites}`
-        )
-      }
-      await this.startUploadForFirstSiteNeedingIt()
-      await this.uploadFile(filename)
-      for (let n = 1; n < fileCount; n++) {
-        await this.selectYes()
-        await this.uploadFile(filename)
-      }
-      await this.selectNo()
-      await this.confirmEvidence()
-      await AddOrsCyaPage.submit()
-      await browser.waitUntil(
-        async () =>
-          (await browser.getUrl()).includes(
-            '/accreditation/select-overseas-sites'
-          ),
-        {
-          timeout: 10000,
-          timeoutMsg: 'Did not return to the site list after saving the site'
-        }
-      )
-      tags = await this.evidenceNeededTags
-    }
   }
 
   async uploadAllEvidence(filename) {

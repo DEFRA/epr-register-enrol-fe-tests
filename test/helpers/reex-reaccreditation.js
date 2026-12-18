@@ -14,7 +14,6 @@ import BusinessPlanCheckAnswersPage from 'page-objects/business-plan-check-answe
 import SamplingPlanPage from 'page-objects/sampling-plan.page'
 import OverseasReprocessingSitesPage from 'page-objects/overseas-reprocessing-sites.page'
 import ConfirmOverseasSitesPage from 'page-objects/confirm-overseas-sites.page'
-import BesEvidencePage from 'page-objects/bes-evidence.page'
 import SubmitApplicationPage from 'page-objects/submit-application.page'
 import ApplicationSubmittedPage from 'page-objects/application-submitted.page'
 import { accreditationYear, reexPassword, reexUsername } from '../config.js'
@@ -27,6 +26,7 @@ import {
   APPLICABLE_STATUSES,
   completeIncompleteOverseasSites
 } from './integration-organisation/seeded-accreditation-journey.js'
+import { uploadEvidenceForSitesNeedingIt } from './bes-evidence-journey.js'
 
 const BUSINESS_PLAN_PERCENTAGES = [15, 15, 15, 15, 15, 15, 10]
 const EVIDENCE_FIXTURE = 'business-plan.pdf'
@@ -321,7 +321,7 @@ async function completeOverseasSites(checkPage) {
   // RA-926: the BES evidence is part of this task, uploaded on each site that
   // needs it. EU/OECD sites need none, so an accreditation whose sites are all
   // EU/OECD uploads nothing at all.
-  await BesEvidencePage.uploadEvidenceForSitesNeedingIt(EVIDENCE_FIXTURE)
+  await uploadEvidenceForSitesNeedingIt(EVIDENCE_FIXTURE)
   // Keeps whichever sites the registration is already accredited against —
   // adding one is its own journey, covered by exporter-accreditation.e2e.js.
   await OverseasReprocessingSitesPage.continue()

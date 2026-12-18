@@ -39,6 +39,7 @@ import {
 import { skipDockerOnlyOnDeployedEnvironment } from '../../helpers/docker-only.js'
 import { waitForUrl } from '../../helpers/wait-for-url.js'
 import { disposableYear } from '../../helpers/disposable-year.js'
+import { uploadEvidenceForSitesNeedingIt } from '../../helpers/bes-evidence-journey.js'
 
 const CHECK_ANSWERS_HEADING = 'Check your answers before continuing'
 
@@ -392,9 +393,7 @@ describe('Accessibility — operator journey @docker-only', () => {
         await waitForUrlContaining('/accreditation/select-overseas-sites')
         // Any other site still needing evidence, uploaded without checks: the
         // upload pages were checked once above.
-        await BesEvidencePage.uploadEvidenceForSitesNeedingIt(
-          'business-plan.pdf'
-        )
+        await uploadEvidenceForSitesNeedingIt('business-plan.pdf')
         await OverseasReprocessingSitesPage.continue()
       }
     },

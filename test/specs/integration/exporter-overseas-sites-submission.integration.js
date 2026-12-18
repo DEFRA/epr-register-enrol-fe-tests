@@ -2,7 +2,6 @@ import { browser, expect, $$ } from '@wdio/globals'
 import TaskListPage from 'page-objects/tasklist.page'
 import OverseasReprocessingSitesPage from 'page-objects/overseas-reprocessing-sites.page'
 import ConfirmOverseasSitesPage from 'page-objects/confirm-overseas-sites.page'
-import BesEvidencePage from 'page-objects/bes-evidence.page'
 
 import { createAccessibilityAudit } from '../../helpers/accessibility.js'
 import {
@@ -21,6 +20,7 @@ import {
   submitAndAssertConfirmation
 } from '../../helpers/reex-reaccreditation.js'
 import { accreditationYear } from '../../config.js'
+import { uploadEvidenceForSitesNeedingIt } from '../../helpers/bes-evidence-journey.js'
 
 // Test environment scenario 2: on the organisation seeded for the run, the
 // operator applies for exporter accreditation for the material seeded with
@@ -133,7 +133,7 @@ describe(`Exporter accreditation ${accreditationYear} with overseas sites - test
     // Required for every site outside the EU and OECD: the seeded ones in
     // India, and the new one. Uploaded from each site's own page.
     await checkPage('Select overseas sites with BES evidence needed')
-    await BesEvidencePage.uploadEvidenceForSitesNeedingIt('business-plan.pdf')
+    await uploadEvidenceForSitesNeedingIt('business-plan.pdf')
     await OverseasReprocessingSitesPage.continue()
     await expect(browser).toHaveUrl(
       expect.stringContaining('/confirm-overseas-sites')

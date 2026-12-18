@@ -18,6 +18,7 @@ import BusinessPlanDetailPage from 'page-objects/business-plan-detail.page'
 import BusinessPlanCheckAnswersPage from 'page-objects/business-plan-check-answers.page'
 import SamplingPlanPage from 'page-objects/sampling-plan.page'
 import { addInterimSite } from './interim-site-journey.js'
+import { uploadEvidenceForSitesNeedingIt } from './bes-evidence-journey.js'
 
 const EVIDENCE_FIXTURE = 'business-plan.pdf'
 
@@ -120,7 +121,7 @@ export async function addOverseasSiteWithInterimSite({
 export async function confirmOverseasSites({
   checkPage = async () => {}
 } = {}) {
-  await BesEvidencePage.uploadEvidenceForSitesNeedingIt(EVIDENCE_FIXTURE)
+  await uploadEvidenceForSitesNeedingIt(EVIDENCE_FIXTURE)
   await OverseasReprocessingSitesPage.continue()
 
   await expect(browser).toHaveUrl(

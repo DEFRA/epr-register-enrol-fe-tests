@@ -5,7 +5,6 @@ import OperatorAccreditationPage from 'page-objects/operator-accreditation.page'
 import TaskListPage from 'page-objects/tasklist.page'
 import OverseasReprocessingSitesPage from 'page-objects/overseas-reprocessing-sites.page'
 import ConfirmOverseasSitesPage from 'page-objects/confirm-overseas-sites.page'
-import BesEvidencePage from 'page-objects/bes-evidence.page'
 import SubmitApplicationPage from 'page-objects/submit-application.page'
 import ApplicationSubmittedPage from 'page-objects/application-submitted.page'
 import AddOrsSiteNamePage from 'page-objects/add-ors-site-name.page'
@@ -31,6 +30,7 @@ import { assertEligiblePersonWording } from '../helpers/declaration.js'
 import { completePrnBusinessPlanSamplingPlan } from '../helpers/accreditation-journey.js'
 import { skipDockerOnlyOnDeployedEnvironment } from '../helpers/docker-only.js'
 import { addOverseasSiteViaWizard } from '../helpers/overseas-site-wizard.js'
+import { uploadEvidenceForSitesNeedingIt } from '../helpers/bes-evidence-journey.js'
 
 describe('Exporter Accreditation - Full Journey (Plastic 2027) @docker-only', () => {
   before(function () {
@@ -158,7 +158,7 @@ describe('Exporter Accreditation - Full Journey (Plastic 2027) @docker-only', ()
     await completeOverseasSites(organisationId, applicationId)
     // RA-926: BES evidence is uploaded on each site that needs it, before the
     // sites are confirmed.
-    await BesEvidencePage.uploadEvidenceForSitesNeedingIt('business-plan.pdf')
+    await uploadEvidenceForSitesNeedingIt('business-plan.pdf')
     await OverseasReprocessingSitesPage.continue()
     await expect(browser).toHaveUrl(
       expect.stringContaining('/confirm-overseas-sites')
@@ -1305,7 +1305,7 @@ describe('Exporter Accreditation - Full Journey (Plastic 2027) @docker-only', ()
     await completeOverseasSites(organisationId, applicationId)
     // RA-926: BES evidence is uploaded on each site that needs it, before the
     // sites are confirmed.
-    await BesEvidencePage.uploadEvidenceForSitesNeedingIt('business-plan.pdf')
+    await uploadEvidenceForSitesNeedingIt('business-plan.pdf')
     await OverseasReprocessingSitesPage.continue()
     await expect(browser).toHaveUrl(
       expect.stringContaining('/confirm-overseas-sites')

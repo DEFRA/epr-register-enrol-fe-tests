@@ -13,11 +13,11 @@ import SubmitApplicationPage from 'page-objects/submit-application.page'
 import ApplicationSubmittedPage from 'page-objects/application-submitted.page'
 import OverseasReprocessingSitesPage from 'page-objects/overseas-reprocessing-sites.page'
 import ConfirmOverseasSitesPage from 'page-objects/confirm-overseas-sites.page'
-import BesEvidencePage from 'page-objects/bes-evidence.page'
 import { completeOverseasSites } from './case-management.js'
 import { addOverseasSiteViaWizard } from './overseas-site-wizard.js'
 import { addInterimSite } from './interim-site-journey.js'
 import { disposableYear } from './disposable-year.js'
+import { uploadEvidenceForSitesNeedingIt } from './bes-evidence-journey.js'
 
 const TASK_LIST_PATH = '/accreditation/task-list/'
 
@@ -160,7 +160,7 @@ export async function submitExporterApplicationForYear(
   }
   // RA-926: BES evidence is uploaded on each site that needs it, before the
   // sites are confirmed.
-  await BesEvidencePage.uploadEvidenceForSitesNeedingIt('business-plan.pdf')
+  await uploadEvidenceForSitesNeedingIt('business-plan.pdf')
   await OverseasReprocessingSitesPage.continue()
   await expect(browser).toHaveUrl(
     expect.stringContaining('/confirm-overseas-sites')
