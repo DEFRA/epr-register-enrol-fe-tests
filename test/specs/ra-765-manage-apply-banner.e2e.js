@@ -146,6 +146,28 @@ describe(`RA-765: the manage page offers the accreditation year to apply for ${D
     })
   }
 
+  // RA-927: an accreditation from an earlier year isn't the current one, so
+  // the summary shows the registration only, as for a never-accredited
+  // exporter, and the banner still offers the current year.
+  it('shows only the registration to an exporter last accredited last year, with the banner', async () => {
+    const org = REAPPLY_CURRENT_YEAR_ORG
+    const managePage = ManageRegistrationAccreditationPage
+
+    await OperatorPage.navigateToReapplyOrg(org)
+
+    await expect(managePage.pageCaption).toHaveText(
+      expect.stringContaining(org.organisationName)
+    )
+    await expect(managePage.registrationStatusTag).toHaveText('Granted')
+    await expect(managePage.registrationNumber).toHaveText(
+      org.registrationNumber(seededRegistrationYear())
+    )
+    await expect(managePage.applicationStatusTag).not.toBeExisting()
+    await expect(managePage.accreditationNumber).not.toBeExisting()
+    await expect(managePage.expiryDate).not.toBeExisting()
+    await expectApplyBanner(org.offeredYear, org.applyPath)
+  })
+
   it('offers next year again after its application was refused, opening the refused application with "start new"', async () => {
     const org = REFUSED_NEXT_YEAR_ORG
     const year = org.offeredYear
