@@ -132,6 +132,7 @@ describe(`Exporter accreditation ${accreditationYear} with overseas sites - test
 
     // Required for every site outside the EU and OECD: the seeded ones in
     // India, and the new one. Uploaded from each site's own page.
+    await checkPage('Select overseas sites with BES evidence needed')
     await BesEvidencePage.uploadEvidenceForSitesNeedingIt('business-plan.pdf')
     await OverseasReprocessingSitesPage.continue()
     await expect(browser).toHaveUrl(

@@ -285,10 +285,8 @@ class BesEvidencePage extends Page {
     return $('[data-testid="error-summary"]')
   }
 
-  // RA-926: outside a query the evidence is managed from each site's
-  // check-your-answers page. Starting on the site list, opens every site tagged
-  // "Evidence needed" with Change, uploads a file there, and saves the site back
-  // to the list. Leaves the operator on the site list, ready to continue.
+  // RA-926: the "Evidence needed" tags on the site list, one per site that still
+  // needs evidence. There are none while the application is queried.
   get evidenceNeededTags() {
     return $$('[data-testid*="-bes-needed-"]')
   }
@@ -297,7 +295,6 @@ class BesEvidencePage extends Page {
     return $('[data-testid="bes-upload-link"]')
   }
 
-  // `fileCount` uploads that many files for each site.
   // Opens the first site tagged "Evidence needed" and goes on to its upload
   // form, leaving the operator there.
   async startUploadForFirstSiteNeedingIt() {
@@ -309,9 +306,20 @@ class BesEvidencePage extends Page {
     await this.clickReliably(this.siteUploadLink)
   }
 
+  // RA-926: outside a query the evidence is managed from each site's
+  // check-your-answers page. Starting on the site list, opens every site tagged
+  // "Evidence needed" with Change, uploads `fileCount` files there, and saves
+  // the site back to the list. Leaves the operator on the site list, ready to
+  // continue. Fails if a site is still tagged after its evidence was saved.
   async uploadEvidenceForSitesNeedingIt(filename, { fileCount = 1 } = {}) {
     let tags = await this.evidenceNeededTags
-    while (tags.length > 0) {
+    const maxSites = tags.length
+    for (let done = 0; tags.length > 0; done++) {
+      if (done >= maxSites) {
+        throw new Error(
+          `${tags.length} site(s) still need evidence after uploading for ${maxSites}`
+        )
+      }
       await this.startUploadForFirstSiteNeedingIt()
       await this.uploadFile(filename)
       for (let n = 1; n < fileCount; n++) {
