@@ -127,7 +127,8 @@ function fillMissingDetails(site, materialType) {
 // filled, for a journey that needs a site saved with data the wizard would not
 // produce itself (RA-914/916/917: a carried-over country, town or coordinates).
 // The PATCH stores what it is sent without validating it, as it would data
-// brought in from ReEx.
+// brought in from ReEx, except coordinates, which the backend trims to 10
+// decimal places.
 export async function completeOverseasSites(
   organisationId,
   applicationId,

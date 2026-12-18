@@ -26,7 +26,9 @@ import { disposableYear } from '../helpers/disposable-year.js'
 //   list entry (Turkey); one the list lacks (Hong Kong) is added and selected.
 // - RA-917: any town or city with a letter in it is valid: Frankfurt (Oder),
 //   ’s-Hertogenbosch.
-// - RA-914: coordinates with more than 10 decimal places are trimmed to 10.
+// - RA-914: coordinates saved with more than 10 decimal places are shown and
+//   saved trimmed to 10. The backend trims them when it saves or reads them, so
+//   the frontend never gets more than 10; its own trimming is unit tested.
 //
 // Glass exporter org 50006 on a run-unique year (the ra-597 pattern): a fresh
 // application whose four Re/Ex sites are completed, and three of them given
@@ -128,7 +130,7 @@ describe('RA-914/916/917: carried-over site details can be kept and saved @docke
     expect((await savedSite(siteIds.hongKong)).country).toBe('Hong Kong')
   })
 
-  it('RA-914/917: a saved site with a punctuated town and over-long coordinates is not Incomplete, shows them trimmed and saves them trimmed', async () => {
+  it('RA-914/917: a saved site with a punctuated town and over-long coordinates, trimmed by the backend, is not Incomplete and shows and saves them trimmed', async () => {
     await openApplicationSites()
 
     await expect(
