@@ -19,6 +19,7 @@ import {
 import { completePrnBusinessPlanSamplingPlan } from '../helpers/accreditation-journey.js'
 import { skipDockerOnlyOnDeployedEnvironment } from '../helpers/docker-only.js'
 import { disposableYear } from '../helpers/disposable-year.js'
+import { uploadEvidenceForSitesNeedingIt } from '../helpers/bes-evidence-journey.js'
 
 // RA-570: "Amend BES evidence". Mirrors the RA-481 section-lock pattern
 // already proven end to end for other sections (query-resubmit.e2e.js,
@@ -127,47 +128,20 @@ describe('RA-570: Amend BES evidence @docker-only', () => {
     // continue while any site in the application is missing them. This journey
     // is about something else, so fill them in rather than walk each by hand.
     await completeOverseasSites(organisationId, applicationId)
+    // Upload two files for the one required site, so the amend flow below
+    // has a non-last file to delete before it ever hits the zero-files
+    // guard — deleting straight down to one file would make the
+    // negative (last-file) case indistinguishable from the positive one.
+    // A site that already has evidence is skipped, so re-entering this helper
+    // is idempotent.
+    await uploadEvidenceForSitesNeedingIt('business-plan.pdf', {
+      fileCount: 2
+    })
     await OverseasReprocessingSitesPage.continue()
     await expect(browser).toHaveUrl(
       expect.stringContaining('/confirm-overseas-sites')
     )
     await ConfirmOverseasSitesPage.confirmAndContinue()
-
-    await expect(browser).toHaveUrl(
-      expect.stringContaining('/accreditation/task-list/')
-    )
-    await TaskListPage.besLink.click()
-    await expect(browser).toHaveUrl(
-      expect.stringContaining(
-        '/accreditation/upload-evidence-for-overseas-site/'
-      )
-    )
-
-    // Upload two files for the one required site, so the amend flow below
-    // has a non-last file to delete before it ever hits the zero-files
-    // guard — deleting straight down to one file would make the
-    // negative (last-file) case indistinguishable from the positive one.
-    // Skipped when a previous run of this helper already uploaded evidence
-    // (no site is still "Not uploaded"), so re-entering it is idempotent.
-    if (await BesEvidencePage.pendingUploadLink.isExisting()) {
-      await BesEvidencePage.pendingUploadLink.click()
-      await BesEvidencePage.uploadFile('business-plan.pdf')
-      await BesEvidencePage.selectYes()
-      await BesEvidencePage.uploadFile('business-plan.pdf')
-      await BesEvidencePage.selectNo()
-      await BesEvidencePage.confirmEvidence()
-      await browser.waitUntil(
-        async () =>
-          (await browser.getUrl()).includes(
-            '/upload-evidence-for-overseas-site'
-          ),
-        {
-          timeout: 10000,
-          timeoutMsg: 'Did not return to evidence list after confirming'
-        }
-      )
-    }
-    await BesEvidencePage.clickReliably(BesEvidencePage.continueButton)
 
     await TaskListPage.assertAllTasksCompleted({ isExporter: true })
     await TaskListPage.continueToSubmit()
