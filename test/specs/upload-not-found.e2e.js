@@ -3,8 +3,6 @@ import LoginPage from 'page-objects/login.page'
 import OperatorPage from 'page-objects/operator.page'
 import TaskListPage from 'page-objects/tasklist.page'
 import SamplingPlanPage from 'page-objects/sampling-plan.page'
-import OverseasReprocessingSitesPage from 'page-objects/overseas-reprocessing-sites.page'
-import ConfirmOverseasSitesPage from 'page-objects/confirm-overseas-sites.page'
 import BesEvidencePage from 'page-objects/bes-evidence.page'
 import UploadNotFoundPage from 'page-objects/upload-not-found.page'
 import {
@@ -121,11 +119,8 @@ describe('Upload status page for an expired or unknown upload @docker-only', () 
 
     await TaskListPage.overseasSitesLink.click()
     await completeOverseasSites(organisationId, applicationId)
-    await OverseasReprocessingSitesPage.continue()
-    await ConfirmOverseasSitesPage.confirmAndContinue()
 
-    await TaskListPage.besLink.click()
-    await BesEvidencePage.pendingUploadLink.click()
+    await BesEvidencePage.startUploadForFirstSiteNeedingIt()
     await BesEvidencePage.fileInput.waitForExist()
 
     // /accreditation/upload-bes-evidence/{applicationId}/{siteId}

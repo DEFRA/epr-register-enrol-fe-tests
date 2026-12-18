@@ -284,6 +284,27 @@ class BesEvidencePage extends Page {
     return $('[data-testid="error-summary"]')
   }
 
+  // RA-926: the "Evidence needed" tags on the site list, one per site that still
+  // needs evidence. There are none while the application is queried.
+  get evidenceNeededTags() {
+    return $$('[data-testid*="-bes-needed-"]')
+  }
+
+  get siteUploadLink() {
+    return $('[data-testid="bes-upload-link"]')
+  }
+
+  // Opens the first site tagged "Evidence needed" and goes on to its upload
+  // form, leaving the operator there.
+  async startUploadForFirstSiteNeedingIt() {
+    const [tag] = await this.evidenceNeededTags
+    const testId = await tag.getAttribute('data-testid')
+    const siteId = /bes-needed-(\d+)$/.exec(testId)[1]
+    await this.clickReliably($(`a[href$="/edit/${siteId}"]`))
+    await this.siteUploadLink.waitForDisplayed()
+    await this.clickReliably(this.siteUploadLink)
+  }
+
   async uploadAllEvidence(filename) {
     // Loop only while there are sites with "Not uploaded" status (govuk-tag--grey).
     // Upload links are rendered for every site now (EU/OECD sites can upload
