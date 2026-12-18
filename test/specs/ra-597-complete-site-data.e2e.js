@@ -17,6 +17,7 @@ import {
 import { completePrnBusinessPlanSamplingPlan } from '../helpers/accreditation-journey.js'
 import { skipDockerOnlyOnDeployedEnvironment } from '../helpers/docker-only.js'
 import { disposableYear } from '../helpers/disposable-year.js'
+import { uploadEvidenceForSitesNeedingIt } from '../helpers/bes-evidence-journey.js'
 
 // RA-597: every overseas site in the application must have everything a fresh
 // add asks for - wherever its data came from. ReEx supplies a name, address and
@@ -217,6 +218,9 @@ describe('RA-597: every overseas site in the application must be complete @docke
     await completeOverseasSites(organisationId, applicationId)
 
     await browser.url(listUrl())
+    // Outside a query the BES evidence is part of this task, so a site that
+    // needs it has to have it before the sites can be confirmed.
+    await uploadEvidenceForSitesNeedingIt('business-plan.pdf')
     await OverseasReprocessingSitesPage.continue()
 
     await expect(browser).toHaveUrl(

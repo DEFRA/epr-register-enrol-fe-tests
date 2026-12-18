@@ -5,7 +5,6 @@ import OperatorAccreditationPage from 'page-objects/operator-accreditation.page'
 import TaskListPage from 'page-objects/tasklist.page'
 import OverseasReprocessingSitesPage from 'page-objects/overseas-reprocessing-sites.page'
 import ConfirmOverseasSitesPage from 'page-objects/confirm-overseas-sites.page'
-import BesEvidencePage from 'page-objects/bes-evidence.page'
 import SubmitApplicationPage from 'page-objects/submit-application.page'
 import ApplicationSubmittedPage from 'page-objects/application-submitted.page'
 import AddOrsSiteNamePage from 'page-objects/add-ors-site-name.page'
@@ -31,6 +30,7 @@ import { assertEligiblePersonWording } from '../helpers/declaration.js'
 import { completePrnBusinessPlanSamplingPlan } from '../helpers/accreditation-journey.js'
 import { skipDockerOnlyOnDeployedEnvironment } from '../helpers/docker-only.js'
 import { addOverseasSiteViaWizard } from '../helpers/overseas-site-wizard.js'
+import { uploadEvidenceForSitesNeedingIt } from '../helpers/bes-evidence-journey.js'
 
 describe('Exporter Accreditation - Full Journey (Plastic 2027) @docker-only', () => {
   before(function () {
@@ -156,23 +156,14 @@ describe('Exporter Accreditation - Full Journey (Plastic 2027) @docker-only', ()
     // continue while any site in the application is missing them. This journey
     // is about something else, so fill them in rather than walk each by hand.
     await completeOverseasSites(organisationId, applicationId)
+    // RA-926: BES evidence is uploaded on each site that needs it, before the
+    // sites are confirmed.
+    await uploadEvidenceForSitesNeedingIt('business-plan.pdf')
     await OverseasReprocessingSitesPage.continue()
     await expect(browser).toHaveUrl(
       expect.stringContaining('/confirm-overseas-sites')
     )
     await ConfirmOverseasSitesPage.confirmAndContinue()
-
-    // BES evidence
-    await expect(browser).toHaveUrl(
-      expect.stringContaining('/accreditation/task-list/')
-    )
-    await TaskListPage.besLink.click()
-    await expect(browser).toHaveUrl(
-      expect.stringContaining(
-        '/accreditation/upload-evidence-for-overseas-site/'
-      )
-    )
-    await BesEvidencePage.uploadAllEvidence('business-plan.pdf')
 
     await TaskListPage.continueToSubmit()
 
@@ -1312,23 +1303,14 @@ describe('Exporter Accreditation - Full Journey (Plastic 2027) @docker-only', ()
       expect.stringContaining('/accreditation/select-overseas-sites')
     )
     await completeOverseasSites(organisationId, applicationId)
+    // RA-926: BES evidence is uploaded on each site that needs it, before the
+    // sites are confirmed.
+    await uploadEvidenceForSitesNeedingIt('business-plan.pdf')
     await OverseasReprocessingSitesPage.continue()
     await expect(browser).toHaveUrl(
       expect.stringContaining('/confirm-overseas-sites')
     )
     await ConfirmOverseasSitesPage.confirmAndContinue()
-
-    // Task list — BES evidence
-    await expect(browser).toHaveUrl(
-      expect.stringContaining('/accreditation/task-list/')
-    )
-    await TaskListPage.besLink.click()
-    await expect(browser).toHaveUrl(
-      expect.stringContaining(
-        '/accreditation/upload-evidence-for-overseas-site/'
-      )
-    )
-    await BesEvidencePage.uploadAllEvidence('business-plan.pdf')
 
     await TaskListPage.continueToSubmit()
     // Declaration

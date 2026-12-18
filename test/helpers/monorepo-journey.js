@@ -129,8 +129,9 @@ export async function submitAccreditation({ org, isExporter }) {
 /**
  * Exporter tasks: the shared ones first, as the overseas sites task only
  * opens once they are done. Then the stub overseas sites, which need filling
- * in before they can be confirmed (monorepo-overseas-sites.js), and last the
- * BES evidence. Leaves the browser on the task list.
+ * in before they can be confirmed (monorepo-overseas-sites.js). Their BES
+ * evidence is uploaded on each site as they are confirmed. Leaves the browser
+ * on the task list.
  *
  * @returns {Promise<string>} the material, as the journey names it
  */
@@ -144,7 +145,8 @@ async function completeExporterTasks() {
   await confirmOverseasSites()
   await expect(TaskListPage.overseasSitesStatus).toHaveText('Completed')
 
-  // What is left: BES evidence.
+  // Nothing should be left, but this also picks up an application an earlier
+  // run left part-finished.
   await completeOutstandingTasks({ isExporter: true })
   return material
 }

@@ -18,6 +18,7 @@ import BusinessPlanDetailPage from 'page-objects/business-plan-detail.page'
 import BusinessPlanCheckAnswersPage from 'page-objects/business-plan-check-answers.page'
 import SamplingPlanPage from 'page-objects/sampling-plan.page'
 import { addInterimSite } from './interim-site-journey.js'
+import { uploadEvidenceForSitesNeedingIt } from './bes-evidence-journey.js'
 
 const EVIDENCE_FIXTURE = 'business-plan.pdf'
 
@@ -108,7 +109,10 @@ export async function addOverseasSiteWithInterimSite({
 }
 
 /**
- * Confirms the overseas sites, completing the queried ORS section.
+ * Confirms the overseas sites. In a query that completes the queried ORS
+ * section; otherwise it completes the task, so the BES evidence every site
+ * still needs is uploaded from that site's own page first. While queried no
+ * site is tagged "Evidence needed", so nothing is uploaded.
  *
  * @param {object} [options]
  * @param {(pageName: string) => Promise<void>} [options.checkPage] e.g. an
@@ -117,6 +121,7 @@ export async function addOverseasSiteWithInterimSite({
 export async function confirmOverseasSites({
   checkPage = async () => {}
 } = {}) {
+  await uploadEvidenceForSitesNeedingIt(EVIDENCE_FIXTURE)
   await OverseasReprocessingSitesPage.continue()
 
   await expect(browser).toHaveUrl(

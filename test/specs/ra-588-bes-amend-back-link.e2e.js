@@ -3,8 +3,7 @@ import LoginPage from 'page-objects/login.page'
 import OperatorPage from 'page-objects/operator.page'
 import OperatorAccreditationPage from 'page-objects/operator-accreditation.page'
 import TaskListPage from 'page-objects/tasklist.page'
-import OverseasReprocessingSitesPage from 'page-objects/overseas-reprocessing-sites.page'
-import ConfirmOverseasSitesPage from 'page-objects/confirm-overseas-sites.page'
+import AddOrsCyaPage from 'page-objects/add-ors-cya.page'
 import BesEvidencePage from 'page-objects/bes-evidence.page'
 import {
   getOverseasSites,
@@ -95,8 +94,8 @@ describe('RA-588: back navigation out of the amend-BES evidence screen @docker-o
     await LoginPage.signOut()
   })
 
-  function evidenceListUrl() {
-    return `/accreditation/upload-evidence-for-overseas-site/${applicationId}`
+  function siteListUrl() {
+    return `/accreditation/select-overseas-sites/${applicationId}`
   }
 
   function reviewUrl(siteId) {
@@ -160,37 +159,21 @@ describe('RA-588: back navigation out of the amend-BES evidence screen @docker-o
     // continue while any site in the application is missing them. This journey
     // is about something else, so fill them in rather than walk each by hand.
     await completeOverseasSites(organisationId, applicationId)
-    await OverseasReprocessingSitesPage.continue()
-    await expect(browser).toHaveUrl(
-      expect.stringContaining('/confirm-overseas-sites')
-    )
-    await ConfirmOverseasSitesPage.confirmAndContinue()
 
-    await expect(browser).toHaveUrl(
-      expect.stringContaining('/accreditation/task-list/')
-    )
-    await TaskListPage.besLink.click()
-    await expect(browser).toHaveUrl(
-      expect.stringContaining(
-        '/accreditation/upload-evidence-for-overseas-site/'
-      )
-    )
-
-    // Upload evidence for exactly one site. One file is enough: it is the
-    // presence of uploads, not their number, that turns that site's row link
-    // into the amend/review entry point the bug was reported from. Leaving
-    // the other sites pending also proves the back link is not accidentally
-    // correct only once the whole section is complete.
-    await BesEvidencePage.pendingUploadLink.click()
+    // Upload evidence for exactly one site, from that site's own page. One file
+    // is enough: it is the presence of uploads that makes the review screen
+    // reachable. Leaving the other sites without evidence also proves the back
+    // link is not accidentally correct only once every site is complete.
+    await BesEvidencePage.startUploadForFirstSiteNeedingIt()
     await BesEvidencePage.uploadFile('business-plan.pdf')
     await BesEvidencePage.selectNo()
     await BesEvidencePage.confirmEvidence()
+    await AddOrsCyaPage.submit()
     await browser.waitUntil(
-      async () =>
-        (await browser.getUrl()).includes('/upload-evidence-for-overseas-site'),
+      async () => (await currentPath()) === siteListUrl(),
       {
         timeout: 10000,
-        timeoutMsg: 'Did not return to evidence list after confirming'
+        timeoutMsg: 'Did not return to the site list after saving the site'
       }
     )
   }
@@ -205,21 +188,16 @@ describe('RA-588: back navigation out of the amend-BES evidence screen @docker-o
     expect(uploadedSite).toBeDefined()
     const { siteId } = uploadedSite
 
-    // Step 1-2 of the bug report: the site's row link now points at the CYA
-    // review screen ("Amend Evidence") rather than back at the upload form.
-    const siteActionLink = BesEvidencePage.siteActionLink(siteId)
-    await expect(siteActionLink).toBeDisplayed()
-    expect(await siteActionLink.getAttribute('href')).toContain(
-      reviewUrl(siteId)
-    )
-    await BesEvidencePage.clickReliably(siteActionLink)
+    // Step 1-2 of the bug report: the evidence review screen ("Amend
+    // Evidence"), reached from the site list outside any site edit.
+    await browser.url(reviewUrl(siteId))
     await expect(browser).toHaveUrl(expect.stringContaining(reviewUrl(siteId)))
 
     // RA-588 core. The back link is server-rendered, so assert the href the
     // controller produced as well as clicking it - the href is the thing that
     // regressed, and asserting it names the defect precisely if this fails.
     const backHref = await BesEvidencePage.backLinkHref()
-    expect(backHref).toContain(evidenceListUrl())
+    expect(backHref).toContain(siteListUrl())
     expect(backHref).not.toContain('/accreditation/upload-more-evidence/')
 
     // Step 3: one back click must land on the site list itself. Compared as
@@ -227,7 +205,7 @@ describe('RA-588: back navigation out of the amend-BES evidence screen @docker-o
     // pass as "close enough".
     await BesEvidencePage.clickBack()
     await browser.waitUntil(
-      async () => (await currentPath()) === evidenceListUrl(),
+      async () => (await currentPath()) === siteListUrl(),
       {
         timeout: 10000,
         timeoutMsg: `Back from the evidence review screen did not land on the overseas site list (was ${await browser.getUrl()})`

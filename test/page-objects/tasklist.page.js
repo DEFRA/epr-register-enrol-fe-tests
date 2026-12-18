@@ -17,12 +17,13 @@ class TaskListPage extends Page {
     return $('[data-testid="task-sampling-plan-tag"]')
   }
 
+  // RA-926: outside a query the sites and their BES evidence are one task.
   get overseasSitesStatus() {
-    return $('[data-testid="task-overseas-sites-tag"]')
+    return $('[data-testid="task-overseas-sites-bes-evidence-tag"]')
   }
 
   get besStatus() {
-    return $('[data-testid="task-bes-evidence-tag"]')
+    return this.overseasSitesStatus
   }
 
   get PRNTonnageLink() {
@@ -38,11 +39,7 @@ class TaskListPage extends Page {
   }
 
   get overseasSitesLink() {
-    return $('[data-testid="task-overseas-sites-link"]')
-  }
-
-  get besLink() {
-    return $('a*=Evidence of broadly equivalent')
+    return $('[data-testid="task-overseas-sites-bes-evidence-link"]')
   }
 
   get continueButton() {
@@ -59,7 +56,6 @@ class TaskListPage extends Page {
     await expect(this.SIPlanStatus).toHaveText('Completed')
     if (isExporter) {
       await expect(this.overseasSitesStatus).toHaveText('Completed')
-      await expect(this.besStatus).toHaveText('Completed')
     }
   }
 
