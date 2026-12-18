@@ -38,7 +38,9 @@ import { seededRegistrationYear } from '../fixtures/year-suffix.js'
  *     RA-425 and RA-697): Approved Y, so offers Y+1
  *   - 50021 (test/fixtures/registration-only-org.js): never accredited, so no
  *     banner
- *   - 50026-50029 (test/fixtures/reapply-orgs.js), one per banner case
+ *   - 50026-50029 (test/fixtures/reapply-orgs.js), one per banner case;
+ *     50026 and 50029, accredited only in earlier years, have no current
+ *     accreditation, so their summaries show the registration only (RA-927)
  *
  * Re-runnable without changing any data: nothing here starts an application.
  * Landing on a year with no application seeds one, so the link would read
@@ -136,12 +138,25 @@ describe(`RA-765: the manage page offers the accreditation year to apply for ${D
       LAPSED_ACCREDITATION_ORG
     ]
   ]) {
-    it(`offers the current year to ${scenario}`, async () => {
+    it(`offers the current year to ${scenario}, showing only the registration`, async () => {
+      const managePage = ManageRegistrationAccreditationPage
+
       await OperatorPage.navigateToReapplyOrg(org)
 
-      await expect(ManageRegistrationAccreditationPage.pageCaption).toHaveText(
+      await expect(managePage.pageCaption).toHaveText(
         expect.stringContaining(org.organisationName)
       )
+      // RA-927: an accreditation from an earlier year isn't the current one,
+      // so the summary shows the registration only, as for a never-accredited
+      // exporter.
+      await expect(managePage.registrationStatusTag).toHaveText('Granted')
+      await expect(managePage.registrationNumber).toHaveText(
+        org.registrationNumber(seededRegistrationYear())
+      )
+      await expect(managePage.applicationStatusTag).not.toBeExisting()
+      await expect(managePage.accreditationNumber).not.toBeExisting()
+      await expect(managePage.expiryDate).not.toBeExisting()
+      await expect(managePage.manageAccreditationCard).not.toBeExisting()
       await expectApplyBanner(org.offeredYear, org.applyPath)
     })
   }
