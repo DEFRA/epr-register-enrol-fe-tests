@@ -41,7 +41,7 @@ import {
 } from '../fixtures/in-year-update-org.js'
 
 // RA-667: an operator with an approved accreditation adds a brand-new ORS
-// and, answering Yes to "add it to an existing accreditation?", gives the
+// and, answering Yes to "add it to your accreditation?", gives the
 // accreditation answers, up to check your answers. Org 50025
 // (test/fixtures/in-year-update-org.js) is an accredited Plastic exporter,
 // so conditions of export are never asked.
@@ -187,7 +187,7 @@ describe(`RA-667: add a new ORS to the accreditation ${DOCKER_ONLY_TAG}`, () => 
         await expect(NewOrsAddToAccreditationPage.errorSummary).toBeDisplayed()
         await expect(NewOrsAddToAccreditationPage.errorMessage).toHaveText(
           expect.stringContaining(
-            'Select whether to add this overseas reprocessing site to an existing accreditation'
+            'Select whether to also add this overseas reprocessing site to your accreditation'
           )
         )
         await NewOrsAddToAccreditationPage.answer(true)
@@ -236,7 +236,9 @@ describe(`RA-667: add a new ORS to the accreditation ${DOCKER_ONLY_TAG}`, () => 
     ).not.toExist()
     await expect(NewOrsCheckAnswersPage.changeLink('basel-codes')).toExist()
     await expect($('body')).not.toHaveText(
-      expect.stringContaining('existing accreditation')
+      expect.stringContaining(
+        'Do you also want to add it to your accreditation'
+      )
     )
 
     await NewOrsCheckAnswersPage.change('rejected-loads')
