@@ -88,6 +88,15 @@ class OverseasReprocessingSitesPage extends withInterimSiteDisclosure(Page) {
     return $(`[data-testid="${prefix}-row-${siteId}"] a[href*="/edit/"]`)
   }
 
+  // Opens any site on the list, whichever section it is in, on the
+  // add-overseas-site wizard's check-your-answers page.
+  async editSite(siteId) {
+    const link = $(`a[href$="/edit/${siteId}"]`)
+    await link.waitForDisplayed()
+    await link.scrollIntoView()
+    await link.click()
+  }
+
   removeAccreditedButton(siteId) {
     return $(`[data-testid="remove-button-accredited-${siteId}"]`)
   }

@@ -1,4 +1,9 @@
-import { enterAutocompleteValue } from 'page-objects/accessible-autocomplete'
+import {
+  enterAutocompleteValue,
+  waitForAutocomplete
+} from 'page-objects/accessible-autocomplete'
+import { browser, expect } from '@wdio/globals'
+import { Key } from 'webdriverio'
 import { Page } from 'page-objects/page'
 
 class AddOrsSiteLocationPage extends Page {
@@ -72,6 +77,30 @@ class AddOrsSiteLocationPage extends Page {
     if (coordinates) {
       await this.coordinatesInput.setValue(coordinates)
     }
+  }
+
+  // The country the enhanced country field shows once it has loaded, i.e. the
+  // option the page selected. RA-916: a carried-over spelling (Türkiye) shows
+  // as its list name (Turkey); a name the list lacks (Hong Kong) is added to
+  // it and shown.
+  async selectedCountry() {
+    await waitForAutocomplete(this.countryInput, { label: 'Country' })
+    return this.countryInput.getValue()
+  }
+
+  // Replaces the country already shown, by picking it from the suggestions.
+  async chooseCountry(country) {
+    await waitForAutocomplete(this.countryInput, { label: 'Country' })
+    // setValue's clear goes unseen by the autocomplete, which then searches
+    // for the old and new names run together, so clear it as a user would.
+    await this.countryInput.click()
+    await browser.keys([Key.Ctrl, 'a'])
+    await browser.keys(Key.Backspace)
+    await this.countryInput.addValue(country)
+    const option = $('#country__listbox').$(`li=${country}`)
+    await option.waitForDisplayed()
+    await option.click()
+    await expect($('select[name="country"]')).toHaveValue(country)
   }
 
   async continue() {

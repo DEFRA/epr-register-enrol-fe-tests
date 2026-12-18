@@ -13,10 +13,12 @@ import SamplingPlanPage from 'page-objects/sampling-plan.page'
 import OverseasReprocessingSitesPage from 'page-objects/overseas-reprocessing-sites.page'
 import AddOrsSiteNamePage from 'page-objects/add-ors-site-name.page'
 import AddOrsSiteLocationPage from 'page-objects/add-ors-site-location.page'
+import AddOrsSiteContactPage from 'page-objects/add-ors-site-contact.page'
 import { skipDockerOnlyOnDeployedEnvironment } from '../helpers/docker-only.js'
 
 // RA-580-2: the site-location coordinates field now accepts 4-10 decimal
-// places inclusive (was an unbounded "4+" floor) — see
+// places inclusive (was an unbounded "4+" floor; RA-914 trims more than 10
+// to 10 instead of refusing them) — see
 // epr-register-enrol-frontend's site-location/controller.js and
 // epr-register-enrol-backend's CoordinatesValidation.cs for the matching
 // backend rule. DMS (degrees/minutes/seconds) input is a ReEx-import-only
@@ -229,22 +231,27 @@ describe('RA-580-2: coordinate decimal-place precision on Add ORS site location 
     )
   })
 
-  it('rejects coordinates given to more than 10 decimal places', async () => {
-    await goToAddOrsSiteLocation('RA-580-2 Precision 11dp GmbH')
+  // RA-914: values pasted from a map often carry more than 10 decimal places.
+  // They are trimmed to 10 (cut, not rounded) instead of refused, and the
+  // trimmed value is what the wizard keeps.
+  it('trims coordinates given to more than 10 decimal places to 10', async () => {
+    await goToAddOrsSiteLocation('RA-914 Precision 14dp GmbH')
     await AddOrsSiteLocationPage.enterLocation({
-      addressLine1: 'Praezisionsstrasse 11',
+      addressLine1: 'Praezisionsstrasse 14',
       townOrCity: 'Hamburg',
       country: 'Germany',
-      coordinates: '53.55110000001, 9.99370000001'
+      coordinates: '53.55112345678909, 9.99376543210987'
     })
     await AddOrsSiteLocationPage.continue()
 
+    await expect(browser).toHaveUrl(
+      expect.stringContaining('/site-contact-details')
+    )
+
+    await AddOrsSiteContactPage.backLink.click()
     await expect(browser).toHaveUrl(expect.stringContaining('/site-location'))
-    await expect(AddOrsSiteLocationPage.errorSummary).toBeDisplayed()
-    await expect(AddOrsSiteLocationPage.errorSummary).toHaveText(
-      expect.stringContaining(
-        'Enter the latitude and longitude to between 4 and 10 decimal places'
-      )
+    await expect(AddOrsSiteLocationPage.coordinatesInput).toHaveValue(
+      '53.5511234567, 9.9937654321'
     )
   })
 })
