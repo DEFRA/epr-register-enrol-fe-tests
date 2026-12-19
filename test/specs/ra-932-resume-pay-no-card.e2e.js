@@ -36,6 +36,7 @@ import {
 // can be re-run, and submits one charged change: adding registered ORS 002.
 describe(`RA-932: resume to pay with no card goes to bank transfer ${DOCKER_ONLY_TAG}`, () => {
   const [SITE_ID] = registeredSiteIds(2, 1)
+  const CHARGE = '£328.00'
 
   let applicationId
 
@@ -87,7 +88,7 @@ describe(`RA-932: resume to pay with no card goes to bank transfer ${DOCKER_ONLY
     await waitForPath('/pay')
     await expect(PayPage.submittedPanel).toBeDisplayed()
     await expect(PayPage.payByCard).not.toBeExisting()
-    const charge = await PayPage.total.getText()
+    await expect(PayPage.total).toHaveText(CHARGE)
     await PayPage.payLater()
     await waitForPath(MANAGE_PATH)
 
@@ -96,30 +97,26 @@ describe(`RA-932: resume to pay with no card goes to bank transfer ${DOCKER_ONLY
       'In-year change application'
     )
     await expect(InYearChangeApplicationPage.outstandingTotal).toHaveText(
-      charge
+      CHARGE
     )
     await InYearChangeApplicationPage.payApplicationCharge()
 
-    // Straight to the bank details: no choice page on the way.
-    await waitForPath('/bank-transfer')
+    // Straight to the bank details: the page the click loads is
+    // /bank-transfer, not the "How would you like to pay?" page (/pay).
+    expect(new URL(await browser.getUrl()).pathname).toMatch(/\/bank-transfer$/)
     await expect(InYearBankTransferPage.pageHeading).toHaveText(
       'Pay by bank transfer'
     )
-    await expect(InYearBankTransferPage.bankAmount).toHaveText(charge)
-    await expect(PayPage.payByCard).not.toBeExisting()
-    await expect(PayPage.payByBankTransferOption).not.toBeExisting()
-    await expect(
-      $('//*[normalize-space()="How would you like to pay?"]')
-    ).not.toBeExisting()
+    await expect(InYearBankTransferPage.bankAmount).toHaveText(CHARGE)
 
     // Back goes to the application page, not to /pay?resume=1, which would
     // only come straight back here.
-    await expect(InYearChangeApplicationPage.backLink).toHaveAttribute(
+    await expect(InYearBankTransferPage.backLink).toHaveAttribute(
       'href',
-      expect.stringContaining(`${MANAGE_PATH}${applicationPath}`)
+      `${MANAGE_PATH}${applicationPath}`
     )
     await InYearBankTransferPage.clickAndWaitForNextPage(
-      InYearChangeApplicationPage.backLink
+      InYearBankTransferPage.backLink
     )
     await waitForPath(applicationPath)
     await expect(InYearChangeApplicationPage.pageHeading).toHaveText(

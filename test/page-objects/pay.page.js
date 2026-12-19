@@ -5,9 +5,7 @@ import { withTonnageCharges } from 'page-objects/tonnage-charges.mixin'
 // The two ways /pay can ask how to pay. Under the card limit, for a regulator
 // GOV.UK Pay serves, the operator chooses card or bank transfer; over the
 // limit there is no choice, only the card-not-available message, and Continue
-// goes to the bank details. RA-932: returning to pay (?resume=1) for a
-// regulator that takes no card payments (SEPA, NIEA) skips /pay and goes
-// straight to the bank details.
+// goes to the bank details.
 export const PAYMENT_OPTIONS = Object.freeze({
   cardOrBankTransfer: 'card-or-bank-transfer',
   bankTransferOnly: 'bank-transfer-only'
@@ -29,9 +27,7 @@ class PayPage extends withTonnageCharges(Page) {
   }
 
   // Returning to pay (?resume=1): "How would you like to pay?" is the page's
-  // heading (RA-932: never seen when the regulator takes no card payments, as
-  // the operator goes straight to bank transfer). Straight after submit the
-  // submitted panel heads the page instead.
+  // heading. Straight after submit the submitted panel heads the page instead.
   get howToPayHeading() {
     return $('[data-testid="page-heading"]')
   }
