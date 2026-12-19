@@ -3,9 +3,11 @@ import { Page } from 'page-objects/page'
 import { withTonnageCharges } from 'page-objects/tonnage-charges.mixin'
 
 // The two ways /pay can ask how to pay. Under the card limit, for a regulator
-// GOV.UK Pay serves, the operator chooses card or bank transfer; otherwise
-// there is no choice, only the card-not-available message, and Continue goes
-// to the bank details.
+// GOV.UK Pay serves, the operator chooses card or bank transfer; over the
+// limit there is no choice, only the card-not-available message, and Continue
+// goes to the bank details. RA-932: returning to pay (?resume=1) for a
+// regulator that takes no card payments (SEPA, NIEA) skips /pay and goes
+// straight to the bank details.
 export const PAYMENT_OPTIONS = Object.freeze({
   cardOrBankTransfer: 'card-or-bank-transfer',
   bankTransferOnly: 'bank-transfer-only'
@@ -13,8 +15,10 @@ export const PAYMENT_OPTIONS = Object.freeze({
 
 // RA-600: after the declaration, a charged in-year change asks how to pay
 // (/pay): card through GOV.UK Pay or bank transfer. Returning to pay later
-// uses the same page with ?resume=1. RA-497: a tonnage band upgrade's charges
-// card (withTonnageCharges); other in-year changes show only its total.
+// uses the same page with ?resume=1, unless the regulator takes no card
+// payments, when it goes straight to bank transfer (RA-932). RA-497: a
+// tonnage band upgrade's charges card (withTonnageCharges); other in-year
+// changes show only its total.
 class PayPage extends withTonnageCharges(Page) {
   get submittedPanel() {
     return $('[data-testid="submitted-panel"]')
@@ -25,7 +29,9 @@ class PayPage extends withTonnageCharges(Page) {
   }
 
   // Returning to pay (?resume=1): "How would you like to pay?" is the page's
-  // heading. Straight after submit the submitted panel heads the page instead.
+  // heading (RA-932: never seen when the regulator takes no card payments, as
+  // the operator goes straight to bank transfer). Straight after submit the
+  // submitted panel heads the page instead.
   get howToPayHeading() {
     return $('[data-testid="page-heading"]')
   }
