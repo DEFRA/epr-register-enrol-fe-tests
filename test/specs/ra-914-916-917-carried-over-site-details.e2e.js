@@ -6,7 +6,6 @@ import ConfirmOverseasSitesPage from 'page-objects/confirm-overseas-sites.page'
 import AddOrsSiteNamePage from 'page-objects/add-ors-site-name.page'
 import AddOrsSiteLocationPage from 'page-objects/add-ors-site-location.page'
 import AddOrsCyaPage from 'page-objects/add-ors-cya.page'
-import { waitForAutocomplete } from 'page-objects/accessible-autocomplete'
 import {
   completeOverseasSites,
   getOverseasSite,
@@ -132,7 +131,8 @@ describe('RA-914/916/917: carried-over site details can be kept and saved @docke
   })
 
   // A name pasted into the country box and never picked from the list is not
-  // a country we know, so the page asks for one rather than saving another.
+  // a country we know, so the page asks for one rather than saving the country
+  // picked before it (Afghanistan).
   it('RA-916: refuses a pasted country the list lacks (Türkiye) with "Select a country"', async () => {
     await openApplicationSites()
 
@@ -140,9 +140,7 @@ describe('RA-914/916/917: carried-over site details can be kept and saved @docke
     await OverseasReprocessingSitesPage.addNewOrsButton.click()
     await AddOrsSiteNamePage.enterSiteName('RA-916 Pasted Country AS')
     await AddOrsSiteNamePage.continue()
-    await waitForAutocomplete(AddOrsSiteLocationPage.countryInput, {
-      label: 'Country'
-    })
+    await AddOrsSiteLocationPage.chooseCountry('Afghanistan')
     await AddOrsSiteLocationPage.enterLocation({
       addressLine1: 'Liman Caddesi 1',
       townOrCity: 'Izmir',
