@@ -34,8 +34,7 @@ import {
   confirmOverseasSites,
   resubmitApplication,
   updateQueriedBusinessPlan,
-  updateQueriedSamplingPlan,
-  uploadBesEvidenceForConfirmedSites
+  updateQueriedSamplingPlan
 } from '../../helpers/query-response-journey.js'
 import { reportDetails, reportStep } from '../../helpers/report-step.js'
 import { accreditationYear } from '../../config.js'
@@ -302,11 +301,6 @@ describe(`Accreditation case management workflow ${accreditationYear} @monorepo`
         })
         await confirmOverseasSites()
       }
-    )
-    // RA-698: confirming the sites goes straight on to the BES evidence, which
-    // the new site, outside the EU and OECD, needs.
-    await reportStep('Operator: upload the BES evidence for the new site', () =>
-      uploadBesEvidenceForConfirmedSites()
     )
     await resubmit('exporter')
   })

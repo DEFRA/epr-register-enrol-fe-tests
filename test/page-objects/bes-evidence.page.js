@@ -3,18 +3,8 @@ import { Page } from 'page-objects/page'
 import { uploadableFixture } from '../helpers/upload-fixture.js'
 
 class BesEvidencePage extends Page {
-  // Evidence list page (/upload-evidence-for-overseas-site/)
   get pageHeading() {
     return $('h1')
-  }
-
-  get pendingUploadLink() {
-    // Scoped to a row with a "Not uploaded" (grey) status tag, since upload
-    // links are also rendered for EU/OECD sites that don't need evidence and
-    // whose status never turns grey/green, unlike sites still pending upload.
-    return $(
-      '//tr[.//strong[contains(@class, "govuk-tag--grey")]]//a[starts-with(@data-testid, "upload-link-")]'
-    )
   }
 
   get continueButton() {
@@ -192,14 +182,6 @@ class BesEvidencePage extends Page {
     await this.clickReliably(this.backLink)
   }
 
-  // The per-site action link on the evidence list
-  // (/upload-evidence-for-overseas-site/{applicationId}). Its target flips
-  // from the upload form to the CYA review screen once that site has uploads
-  // - the "Amend Evidence" entry point RA-588 was reported from.
-  siteActionLink(siteId) {
-    return $(`[data-testid="upload-link-${siteId}"]`)
-  }
-
   // RA-570: Amend BES evidence, on the evidence review screen
   // (/cya-evidence-for-overseas-site/{applicationId}/{siteId}). Each file row
   // carries an Amend link (dates) and a Delete button; both are only rendered
@@ -285,7 +267,7 @@ class BesEvidencePage extends Page {
   }
 
   // RA-926: the "Evidence needed" tags on the site list, one per site that still
-  // needs evidence. There are none while the application is queried.
+  // needs evidence.
   get evidenceNeededTags() {
     return $$('[data-testid*="-bes-needed-"]')
   }
@@ -303,36 +285,6 @@ class BesEvidencePage extends Page {
     await this.clickReliably($(`a[href$="/edit/${siteId}"]`))
     await this.siteUploadLink.waitForDisplayed()
     await this.clickReliably(this.siteUploadLink)
-  }
-
-  async uploadAllEvidence(filename) {
-    // Loop only while there are sites with "Not uploaded" status (govuk-tag--grey).
-    // Upload links are rendered for every site now (EU/OECD sites can upload
-    // voluntarily even though it's not required), so we must target the link
-    // for a still-pending row specifically rather than the first link in the DOM.
-    let pending = await $$('.govuk-tag--grey')
-    while (pending.length > 0) {
-      await this.pendingUploadLink.click()
-      // Upload file → status page → Upload More Evidence page
-      await this.uploadFile(filename)
-      // Select No (no more uploads for this site) → CYA page
-      await this.selectNo()
-      // Confirm on CYA → redirects back to evidence list
-      await this.confirmEvidence()
-      await browser.waitUntil(
-        async () =>
-          (await browser.getUrl()).includes(
-            '/upload-evidence-for-overseas-site'
-          ),
-        {
-          timeout: 10000,
-          timeoutMsg: 'Did not return to evidence list after confirming'
-        }
-      )
-      pending = await $$('.govuk-tag--grey')
-    }
-    // All required sites are Uploaded — click Continue to complete the section
-    await this.clickReliably(this.continueButton)
   }
 }
 
