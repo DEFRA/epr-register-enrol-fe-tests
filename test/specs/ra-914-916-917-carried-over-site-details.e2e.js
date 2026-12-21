@@ -133,7 +133,7 @@ describe('RA-914/916/917: carried-over site details can be kept and saved @docke
   // A name pasted into the country box and never picked from the list is not
   // a country we know, so the page asks for one rather than saving the country
   // picked before it (Afghanistan).
-  it('RA-916: refuses a pasted country the list lacks (Türkiye) with "Select a country"', async () => {
+  it('RA-916: refuses a pasted country the list lacks (Türkiye) with "Enter the country"', async () => {
     await openApplicationSites()
 
     await OverseasReprocessingSitesPage.addNewOrsButton.waitForDisplayed()
@@ -149,10 +149,10 @@ describe('RA-914/916/917: carried-over site details can be kept and saved @docke
 
     await expect(browser).toHaveUrl(expect.stringContaining('/site-location'))
     await expect(AddOrsSiteLocationPage.errorSummary).toHaveText(
-      expect.stringContaining('Select a country')
+      expect.stringContaining('Enter the country')
     )
     await expect(AddOrsSiteLocationPage.countryError).toHaveText(
-      expect.stringContaining('Select a country')
+      expect.stringContaining('Enter the country')
     )
   })
 
