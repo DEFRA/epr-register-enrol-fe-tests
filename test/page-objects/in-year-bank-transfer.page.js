@@ -15,6 +15,10 @@ class InYearBankTransferPage extends Page {
     return $('[data-testid="bank-payment-reference"]')
   }
 
+  get backLink() {
+    return $('[data-testid="back-link"]')
+  }
+
   get returnHomeLink() {
     return $('[data-testid="return-home"]')
   }
