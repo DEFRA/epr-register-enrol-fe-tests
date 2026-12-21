@@ -45,8 +45,7 @@ import {
   confirmOverseasSites,
   resubmitApplication,
   updateQueriedBusinessPlan,
-  updateQueriedSamplingPlan,
-  uploadBesEvidenceForConfirmedSites
+  updateQueriedSamplingPlan
 } from '../../helpers/query-response-journey.js'
 import {
   completeOutstandingTasks,
@@ -709,11 +708,6 @@ describe(`Accreditation workflow ${accreditationYear} on the run's organisation 
         })
         await confirmOverseasSites()
       }
-    )
-    // RA-698: confirming the sites goes straight on to the BES evidence, which
-    // the query's new site, outside the EU and OECD, requires.
-    await reportStep('Operator: upload the outstanding BES evidence', () =>
-      uploadBesEvidenceForConfirmedSites()
     )
     await resubmit()
 

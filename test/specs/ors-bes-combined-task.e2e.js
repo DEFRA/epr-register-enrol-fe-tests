@@ -5,6 +5,7 @@ import TaskListPage from 'page-objects/tasklist.page'
 import OverseasReprocessingSitesPage from 'page-objects/overseas-reprocessing-sites.page'
 import ConfirmOverseasSitesPage from 'page-objects/confirm-overseas-sites.page'
 import BesEvidencePage from 'page-objects/bes-evidence.page'
+import QueryTaskListPage from 'page-objects/query-task-list.page'
 import AddOrsCyaPage from 'page-objects/add-ors-cya.page'
 import {
   completePrnBusinessPlanSamplingPlan,
@@ -16,6 +17,7 @@ import {
   getOverseasSites,
   raiseQuery
 } from '../helpers/case-management.js'
+import { addOverseasSiteViaWizard } from '../helpers/overseas-site-wizard.js'
 import { skipDockerOnlyOnDeployedEnvironment } from '../helpers/docker-only.js'
 import { disposableYear } from '../helpers/disposable-year.js'
 import { uploadEvidenceForSitesNeedingIt } from '../helpers/bes-evidence-journey.js'
@@ -28,6 +30,7 @@ import { uploadEvidenceForSitesNeedingIt } from '../helpers/bes-evidence-journey
 // BES specs, so it does not race them.
 const CYA_PATH = '/check-your-answers'
 const SITE_LIST_PATH = '/accreditation/select-overseas-sites'
+const NEW_SITE_NAME = 'RA-926 Algiers Glass Recycling'
 const besFiles = () => $$('[data-testid^="bes-file-"]')
 
 async function reachSiteList() {
@@ -170,6 +173,45 @@ describe('ORS and BES evidence as one task @docker-only', () => {
     await expect(TaskListPage.overseasSitesStatus).toHaveText('Completed')
   })
 
+  it('refuses to go on to the declaration while a site added after completing the task has no evidence', async () => {
+    const { applicationId } = await reachSiteList()
+    await uploadEvidenceForSitesNeedingIt('business-plan.pdf')
+    await confirmSites()
+    await expect(TaskListPage.overseasSitesStatus).toHaveText('Completed')
+
+    // Adding a site does not reopen the completed task.
+    await browser.url(`${SITE_LIST_PATH}/${applicationId}`)
+    await addOverseasSiteViaWizard({
+      siteName: NEW_SITE_NAME,
+      addressLine1: '1 Rue Didouche Mourad',
+      townOrCity: 'Algiers',
+      country: 'Algeria',
+      coordinates: '36.7538, 3.0588',
+      contactName: 'Amine Haddad',
+      contactEmail: 'amine.haddad@example.com',
+      contactPhone: '+213 21 12 34 56',
+      operationCode: 'R5',
+      repatriatedLoadsDescription:
+        'Rejected loads are returned within 30 days at our expense.'
+    })
+    await expect(BesEvidencePage.evidenceNeededTags).toBeElementsArrayOfSize(1)
+
+    await TaskListPage.open(applicationId)
+    await TaskListPage.continueToSubmit()
+
+    await expect(browser).toHaveUrl(expect.stringContaining(SITE_LIST_PATH))
+    await expect(OverseasReprocessingSitesPage.errorSummary).toHaveText(
+      expect.stringContaining(NEW_SITE_NAME)
+    )
+
+    await uploadEvidenceForSitesNeedingIt('business-plan.pdf')
+    await confirmSites()
+    await TaskListPage.continueToSubmit()
+    await expect(browser).toHaveUrl(
+      expect.stringContaining('/accreditation/submit-declaration/')
+    )
+  })
+
   it('shows the evidence read-only on the site list once the application is submitted', async () => {
     await OperatorPage.navigateToExporterAccreditationGlass()
     const { applicationId } = await submitExporterApplicationForYear(
@@ -197,5 +239,13 @@ describe('ORS and BES evidence as one task @docker-only', () => {
 
     await expect($('[data-testid*="-bes-disclosure-"]')).toBeDisplayed()
     await expect(BesEvidencePage.evidenceNeededTags).toBeElementsArrayOfSize(0)
+
+    // The query task list still shows the sites and the evidence as one task.
+    await QueryTaskListPage.open(applicationId)
+    await expect(
+      QueryTaskListPage.taskTag('task-overseas-sites-bes-evidence')
+    ).toExist()
+    await expect(QueryTaskListPage.taskTag('task-overseas-sites')).not.toExist()
+    await expect(QueryTaskListPage.taskTag('task-bes-evidence')).not.toExist()
   })
 })

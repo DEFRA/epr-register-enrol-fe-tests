@@ -20,8 +20,7 @@ import {
   COMBINED_ORS_BES_TASK,
   addOverseasSiteWithInterimSite,
   confirmOverseasSites,
-  resubmitApplication,
-  uploadBesEvidenceForConfirmedSites
+  resubmitApplication
 } from '../../helpers/query-response-journey.js'
 import { signInToReex } from '../../helpers/reex-reaccreditation.js'
 import {
@@ -208,9 +207,9 @@ describe(`Case management query and determination ${accreditationYear} - integra
     })
     await confirmOverseasSites()
 
-    // Confirming the sites goes straight on to the BES evidence, and finishing
-    // that completes both sections, which are resubmitted together.
-    await uploadBesEvidenceForConfirmedSites()
+    // The new site's BES evidence was uploaded from the site itself, so
+    // confirming the sites completes both sections, which are resubmitted
+    // together.
     await expect(browser).toHaveUrl(
       expect.stringContaining('/accreditation/query-task-list/')
     )

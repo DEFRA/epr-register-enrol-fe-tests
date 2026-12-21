@@ -285,7 +285,7 @@ class BesEvidencePage extends Page {
   }
 
   // RA-926: the "Evidence needed" tags on the site list, one per site that still
-  // needs evidence. There are none while the application is queried.
+  // needs evidence.
   get evidenceNeededTags() {
     return $$('[data-testid*="-bes-needed-"]')
   }
