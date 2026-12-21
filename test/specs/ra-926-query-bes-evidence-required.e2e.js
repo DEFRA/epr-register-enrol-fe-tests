@@ -53,13 +53,9 @@ describe('RA-926: BES evidence is required in a query @docker-only', () => {
 
   it('refuses to confirm the sites and to resubmit until the Algerian site has evidence', async () => {
     await OperatorPage.navigateToExporterAccreditationGlass()
-    const {
-      organisationId,
-      registrationId,
-      materialType,
-      year,
-      applicationId
-    } = await submitExporterApplicationForYear(disposableYear(), 'Glass')
+    const year = disposableYear()
+    const { organisationId, registrationId, materialType, applicationId } =
+      await submitExporterApplicationForYear(year, 'Glass')
 
     await raiseQuery(organisationId, applicationId, {
       queryNote: 'Please review the overseas sites.',
