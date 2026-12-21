@@ -42,6 +42,10 @@ class AddOrsSiteLocationPage extends Page {
     return $('[data-testid="locked-coordinates"]')
   }
 
+  get countryError() {
+    return $('label[for="country"] + .govuk-error-message')
+  }
+
   get errorSummary() {
     return $('[data-testid="error-summary"]')
   }
