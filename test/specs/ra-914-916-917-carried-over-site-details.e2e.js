@@ -130,6 +130,32 @@ describe('RA-914/916/917: carried-over site details can be kept and saved @docke
     expect((await savedSite(siteIds.hongKong)).country).toBe('Hong Kong')
   })
 
+  // A name pasted into the country box and never picked from the list is not
+  // a country we know, so the page asks for one rather than saving the country
+  // picked before it (Afghanistan).
+  it('RA-916: refuses a pasted country the list lacks (Türkiye) with "Enter the country"', async () => {
+    await openApplicationSites()
+
+    await OverseasReprocessingSitesPage.addNewOrsButton.waitForDisplayed()
+    await OverseasReprocessingSitesPage.addNewOrsButton.click()
+    await AddOrsSiteNamePage.enterSiteName('RA-916 Pasted Country AS')
+    await AddOrsSiteNamePage.continue()
+    await AddOrsSiteLocationPage.chooseCountry('Afghanistan')
+    await AddOrsSiteLocationPage.addressLine1Input.setValue('Liman Caddesi 1')
+    await AddOrsSiteLocationPage.townOrCityInput.setValue('Izmir')
+    await AddOrsSiteLocationPage.coordinatesInput.setValue('38.4237, 27.1428')
+    await AddOrsSiteLocationPage.pasteCountry('Türkiye')
+    await AddOrsSiteLocationPage.continue()
+
+    await expect(browser).toHaveUrl(expect.stringContaining('/site-location'))
+    await expect(AddOrsSiteLocationPage.errorSummary).toHaveText(
+      expect.stringContaining('Enter the country')
+    )
+    await expect(AddOrsSiteLocationPage.countryError).toHaveText(
+      expect.stringContaining('Enter the country')
+    )
+  })
+
   it('RA-914/917: a saved site with a punctuated town and over-long coordinates, trimmed by the backend, is not Incomplete and shows and saves them trimmed', async () => {
     await openApplicationSites()
 

@@ -1,7 +1,4 @@
-import {
-  enterAutocompleteValue,
-  waitForAutocomplete
-} from 'page-objects/accessible-autocomplete'
+import { waitForAutocomplete } from 'page-objects/accessible-autocomplete'
 import { browser, expect } from '@wdio/globals'
 import { Key } from 'webdriverio'
 import { Page } from 'page-objects/page'
@@ -42,6 +39,10 @@ class AddOrsSiteLocationPage extends Page {
     return $('[data-testid="locked-coordinates"]')
   }
 
+  get countryError() {
+    return $('label[for="country"] + .govuk-error-message')
+  }
+
   get errorSummary() {
     return $('[data-testid="error-summary"]')
   }
@@ -71,9 +72,10 @@ class AddOrsSiteLocationPage extends Page {
       await this.addressLine2Input.setValue(addressLine2)
     }
     await this.townOrCityInput.setValue(townOrCity)
-    // Blurred, so the autocomplete writes it back to its <select> even when
-    // no other field is filled after it.
-    await enterAutocompleteValue(this.countryInput, country)
+    // Cleared as a user would first: a Change link or replay finds the box
+    // already holding a country, and setValue's clear goes unseen by the
+    // autocomplete (RA-916 refuses the resulting e.g. GermanyGermany).
+    await this.pasteCountry(country)
     if (coordinates) {
       await this.coordinatesInput.setValue(coordinates)
     }
@@ -101,6 +103,19 @@ class AddOrsSiteLocationPage extends Page {
     await option.waitForDisplayed()
     await option.click()
     await expect($('select[name="country"]')).toHaveValue(country)
+  }
+
+  // Puts country in the box as a paste would: clears it as a user would, types
+  // it without picking a suggestion, and blurs it. RA-916: a name the list
+  // lacks must then be refused, not saved as the country picked before.
+  async pasteCountry(country) {
+    await waitForAutocomplete(this.countryInput, { label: 'Country' })
+    await this.countryInput.click()
+    await browser.keys([Key.Ctrl, 'a'])
+    await browser.keys(Key.Backspace)
+    await this.countryInput.addValue(country)
+    await browser.execute((el) => el.blur(), await this.countryInput)
+    await expect(this.countryInput).toHaveValue(country)
   }
 
   async continue() {
