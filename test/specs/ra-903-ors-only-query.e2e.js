@@ -109,6 +109,8 @@ describe('RA-903: BES evidence on an ORS-only query @docker-only', () => {
       expect.stringContaining('/confirm-overseas-sites')
     )
 
+    await ConfirmOverseasSitesPage.confirmAndContinue()
+
     // Confirming is refused while the new site has no evidence: the site list
     // names it.
     await expect(browser).toHaveUrl(
