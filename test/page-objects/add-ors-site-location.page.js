@@ -1,7 +1,4 @@
-import {
-  enterAutocompleteValue,
-  waitForAutocomplete
-} from 'page-objects/accessible-autocomplete'
+import { waitForAutocomplete } from 'page-objects/accessible-autocomplete'
 import { browser, expect } from '@wdio/globals'
 import { Key } from 'webdriverio'
 import { Page } from 'page-objects/page'
@@ -75,9 +72,10 @@ class AddOrsSiteLocationPage extends Page {
       await this.addressLine2Input.setValue(addressLine2)
     }
     await this.townOrCityInput.setValue(townOrCity)
-    // Blurred, so the autocomplete writes it back to its <select> even when
-    // no other field is filled after it.
-    await enterAutocompleteValue(this.countryInput, country)
+    // Cleared as a user would first: a Change link or replay finds the box
+    // already holding a country, and setValue's clear goes unseen by the
+    // autocomplete (RA-916 refuses the resulting e.g. GermanyGermany).
+    await this.pasteCountry(country)
     if (coordinates) {
       await this.coordinatesInput.setValue(coordinates)
     }
