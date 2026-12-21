@@ -24,6 +24,7 @@ import {
   MANAGE_PATH,
   ACCREDITED_SITE_ID,
   registeredSiteIds,
+  extraRegisteredSiteIds,
   accreditationApplicationId
 } from '../fixtures/payment-journeys-org.js'
 
@@ -205,21 +206,21 @@ describe(`RA-600: pay for an in-year change ${DOCKER_ONLY_TAG}`, () => {
     )
   })
 
-  it('offers only bank transfer over the £5,000 card limit (RA-718 AC04)', async () => {
-    // 16 sites at £328.00 is £5,248.00.
-    await addSites(registeredSiteIds(4, 16))
+  it('offers only bank transfer over the £50,000 card limit (RA-718 AC04, RA-934)', async () => {
+    // 153 sites at £328.00 is £50,184.00.
+    await addSites(extraRegisteredSiteIds(22, 153))
     await submitThroughDeclaration()
 
     await waitForPath('/pay')
-    await expect(PayPage.total).toHaveText('£5,248.00')
+    await expect(PayPage.total).toHaveText('£50,184.00')
     await expect(PayPage.cardNotAvailable).toHaveText(
       expect.stringContaining(
-        'is more than the card payment limit of £5,000. You’ll need to pay by bank transfer.'
+        'is more than the card payment limit of £50,000. You’ll need to pay by bank transfer.'
       )
     )
     await PayPage.payByBankTransfer(PAYMENT_OPTIONS.bankTransferOnly)
     await waitForPath('/bank-transfer')
-    await expect(InYearBankTransferPage.bankAmount).toHaveText('£5,248.00')
+    await expect(InYearBankTransferPage.bankAmount).toHaveText('£50,184.00')
   })
 
   it('has no payment step for a change with no charge (RA-682 AC05)', async () => {

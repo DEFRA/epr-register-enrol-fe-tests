@@ -23,5 +23,11 @@ export const ACCREDITED_SITE_ID = 904401
 export const registeredSiteIds = (first, count) =>
   Array.from({ length: count }, (_, i) => 904400 + first + i)
 
+// RA-934: 153 more registered sites like those, 910001 to 910153 (ORS 022 to
+// 174), so adding them all (153 x £328.00 = £50,184.00) is over GOV.UK Pay's
+// £50,000 card limit. `first` is the ORS number, from 22.
+export const extraRegisteredSiteIds = (first, count) =>
+  Array.from({ length: count }, (_, i) => 910000 + first - 21 + i)
+
 export const accreditationApplicationId = (year) =>
   exporterApplicationId(ORGANISATION_ID, year)
