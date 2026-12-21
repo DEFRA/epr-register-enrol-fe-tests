@@ -107,6 +107,19 @@ class AddOrsSiteLocationPage extends Page {
     await expect($('select[name="country"]')).toHaveValue(country)
   }
 
+  // Puts country in the box as a paste would: clears it as a user would, types
+  // it without picking a suggestion, and blurs it. RA-916: a name the list
+  // lacks must then be refused, not saved as the country picked before.
+  async pasteCountry(country) {
+    await waitForAutocomplete(this.countryInput, { label: 'Country' })
+    await this.countryInput.click()
+    await browser.keys([Key.Ctrl, 'a'])
+    await browser.keys(Key.Backspace)
+    await this.countryInput.addValue(country)
+    await browser.execute((el) => el.blur(), await this.countryInput)
+    await expect(this.countryInput).toHaveValue(country)
+  }
+
   async continue() {
     await this.clickReliably(this.continueButton)
   }

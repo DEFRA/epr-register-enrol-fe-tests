@@ -141,12 +141,10 @@ describe('RA-914/916/917: carried-over site details can be kept and saved @docke
     await AddOrsSiteNamePage.enterSiteName('RA-916 Pasted Country AS')
     await AddOrsSiteNamePage.continue()
     await AddOrsSiteLocationPage.chooseCountry('Afghanistan')
-    await AddOrsSiteLocationPage.enterLocation({
-      addressLine1: 'Liman Caddesi 1',
-      townOrCity: 'Izmir',
-      country: 'Türkiye',
-      coordinates: '38.4237, 27.1428'
-    })
+    await AddOrsSiteLocationPage.addressLine1Input.setValue('Liman Caddesi 1')
+    await AddOrsSiteLocationPage.townOrCityInput.setValue('Izmir')
+    await AddOrsSiteLocationPage.coordinatesInput.setValue('38.4237, 27.1428')
+    await AddOrsSiteLocationPage.pasteCountry('Türkiye')
     await AddOrsSiteLocationPage.continue()
 
     await expect(browser).toHaveUrl(expect.stringContaining('/site-location'))
