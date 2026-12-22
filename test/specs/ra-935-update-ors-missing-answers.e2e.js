@@ -107,16 +107,17 @@ describe(`RA-935: add the answers an approved ORS lacks to its update ${DOCKER_O
     await UpdateOverseasSitePage.pageHeading.waitForDisplayed()
   }
 
-  // Follows a row's Change link to its step, which is the RA-492 question.
-  async function openStep(rowId, step) {
+  // Follows a row's Change link on the site's update to its step, which is
+  // the RA-492 question.
+  async function openStep(site, rowId, step) {
     await UpdateOverseasSitePage.openRowAction(rowId)
     await waitForPath(
-      `${updatePath(applicationId, ORS.bilbao.siteId)}/details/${step}`
+      `${updatePath(applicationId, site.siteId)}/details/${step}`
     )
   }
 
-  async function backToDetails(banner) {
-    await waitForPath(updatePath(applicationId, ORS.bilbao.siteId))
+  async function backToDetails(site, banner) {
+    await waitForPath(updatePath(applicationId, site.siteId))
     await expect(UpdateOverseasSitePage.successBanner).toHaveText(
       expect.stringContaining(banner)
     )
@@ -170,10 +171,10 @@ describe(`RA-935: add the answers an approved ORS lacks to its update ${DOCKER_O
 
   it('AC1, AC5: adds the Basel codes, which then show in place of the tag, still changeable', async () => {
     await openUpdate(ORS.bilbao)
-    await openStep('basel-codes', 'basel-codes')
+    await openStep(ORS.bilbao, 'basel-codes', 'basel-codes')
     await AddOrsBaselCodesPage.enterCodes(ADDED.baselCodes)
     await AddOrsBaselCodesPage.continue()
-    await backToDetails('Basel convention codes updated')
+    await backToDetails(ORS.bilbao, 'Basel convention codes updated')
 
     await expect(page.rowMissingTag('basel-codes')).not.toBeExisting()
     await expect(page.rowValue('basel-codes')).toHaveText(
@@ -214,17 +215,17 @@ describe(`RA-935: add the answers an approved ORS lacks to its update ${DOCKER_O
     requireStage(this, progress, 'baselAdded')
     await openUpdate(ORS.bilbao)
 
-    await openStep('recycling-operation', 'recycling-operation')
+    await openStep(ORS.bilbao, 'recycling-operation', 'recycling-operation')
     const code = await AddOrsRecyclingOperationPage.selectPrimaryOperationCode()
     await AddOrsRecyclingOperationPage.continue()
-    await backToDetails('Recycling operations updated')
+    await backToDetails(ORS.bilbao, 'Recycling operations updated')
     await expect(page.rowMissingTag('recycling-operation')).not.toBeExisting()
     await expect(page.rowValue('recycling-operation')).toHaveText(code)
 
-    await openStep('conditions-of-export', 'conditions-of-export')
+    await openStep(ORS.bilbao, 'conditions-of-export', 'conditions-of-export')
     await AddOrsConditionsOfExportPage.selectYes()
     await AddOrsConditionsOfExportPage.continue()
-    await backToDetails('Conditions of export updated')
+    await backToDetails(ORS.bilbao, 'Conditions of export updated')
     await expect(page.rowMissingTag('conditions-of-export')).not.toBeExisting()
     await expect(page.rowValue('conditions-of-export')).toHaveText(
       ADDED.conditionsOfExport
@@ -238,9 +239,7 @@ describe(`RA-935: add the answers an approved ORS lacks to its update ${DOCKER_O
 
   it('AC6: with nothing missing, the change application goes on to the declaration', async function () {
     requireStage(this, progress, 'allAdded')
-    await ManageRegistrationAccreditationPage.open(
-      `${MANAGE_PATH}/change-application`
-    )
+    await AccreditationRequestsPage.open(MANAGE_PATH)
     await AccreditationRequestsPage.pageHeading.waitForDisplayed()
     await expect(
       AccreditationRequestsPage.errorRequest(ORS.bilbao.orsId)
