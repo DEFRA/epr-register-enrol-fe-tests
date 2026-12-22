@@ -16,8 +16,8 @@ import AccreditationRequestsPage from 'page-objects/accreditation-requests.page'
 // 50018 four ORSs, 50019 six (one never registered, so not listed) and 50021
 // four, and no spec adds an ORS to any of them: they only move registered
 // sites onto the accreditation. So their sites are all on page 1, and paging
-// is covered by the frontend's page tests instead. Org 50044 has 21 ORSs, so
-// a spec reading one past ORS 010 finds its page with goToSite.
+// is covered by the frontend's page tests instead. Org 50044 has 174 ORSs
+// (RA-934), so a spec reading one past ORS 010 finds its page with goToSite.
 //
 // RA-492 adds the in-year change request to it: an "Add to accreditation"
 // button on each registered site not yet in a request, and banners for the

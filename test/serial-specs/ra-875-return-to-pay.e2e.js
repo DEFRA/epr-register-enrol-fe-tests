@@ -52,8 +52,9 @@ import {
 // Serial: it drives org 50044 (test/fixtures/payment-journeys-org.js) with
 // ra-600-pay-for-in-year-changes.e2e.js, whose change requests would share
 // its draft were the two to run at once. It clears the org's change requests
-// first, so it can be re-run, and uses the two registered sites ra-600
-// leaves alone (ORS 020 and 021), one submission each, in file order.
+// first, so it can be re-run, and uses registered sites ORS 020 and 021,
+// which ra-600 (ORS 001 to 003 and 022 to 174) leaves alone, one submission
+// each, in file order.
 describe(`RA-875: return to pay for an in-year change ${DOCKER_ONLY_TAG}`, () => {
   const [CARD_SITE_ID, BANK_TRANSFER_SITE_ID] = registeredSiteIds(20, 2)
   const CHARGE = '£328.00'
