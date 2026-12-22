@@ -8,6 +8,7 @@ import ChangeRequestResponsePage from 'page-objects/change-request-response.page
 import AddOrsSiteNamePage from 'page-objects/add-ors-site-name.page'
 import AddOrsSiteContactPage from 'page-objects/add-ors-site-contact.page'
 import AddOrsRepatriatedLoadsPage from 'page-objects/add-ors-repatriated-loads.page'
+import AddOrsBaselCodesPage from 'page-objects/add-ors-basel-codes.page'
 import AddInterimSiteSiteNamePage from 'page-objects/add-interim-site-site-name.page'
 import AddInterimSiteSiteLocationPage from 'page-objects/add-interim-site-site-location.page'
 import AddInterimSiteSiteContactPage from 'page-objects/add-interim-site-site-contact.page'
@@ -43,8 +44,10 @@ import { seededRegistrationYear } from '../fixtures/year-suffix.js'
  *     Change link (Upload, for BES evidence) on only the fields the query
  *     leaves open: the ORS name,
  *     location, contact details, arrangements for rejected or returned loads
- *     and BES evidence. Recycling operations, Basel codes and conditions of
- *     export stay read-only;
+ *     and BES evidence. RA-935: and the Basel codes, which the approved ORS
+ *     holds none of (as a Re/Ex import leaves it), tagged "Missing
+ *     information" until added. The recycling operations, which it holds, stay
+ *     read-only, and a Plastic ORS has no conditions of export;
  *   - each field has its own page, which refuses invalid values, and whose
  *     location page greys out the country and coordinates;
  *   - each interim site has a Change link to its own summary page, whose name,
@@ -57,7 +60,9 @@ import { seededRegistrationYear } from '../fixtures/year-suffix.js'
  *     one-active-change rule): the manage page still links to the overseas
  *     sites page, Add a new ORS shows there, and the change application opens;
  *   - the backend refuses a locked field with a 422 (the UI offers no way to
- *     send one, so the API is called directly);
+ *     send one, so the API is called directly), but takes Basel codes while the
+ *     ORS holds none (RA-935);
+ *   - (RA-935) the response can't be sent until the Basel codes are added;
  *   - the declaration (full name and job title) sends the response; the manage
  *     page says "Application updated" and the item becomes Updated, with no Change
  *     links and no way back into the response pages.
@@ -87,6 +92,8 @@ const SEEDED_NAME = `${NAME} (${ITEM.orsId})`
 const LIST_PATH = `${MANAGE_PATH}/change-requests`
 
 const CHANGED = {
+  // RA-935: the ORS holds no Basel codes, so the response must add them.
+  baselCodes: ['B3011'],
   siteName: 'Rotterdam Recycling Europe BV',
   address: {
     addressLine1: '45 Havenstraat',
@@ -213,14 +220,17 @@ describe(`RA-698: answer a regulator's query on an in-year change request ${DOCK
       'Recycling operations'
     )
 
-    // Change links on exactly the editable fields, and Upload for BES evidence;
-    // none on recycling operations, Basel codes or conditions of export.
+    // Change links on exactly the editable fields, and Upload for BES evidence.
+    // RA-935: the Basel codes, which the ORS holds none of, are open too, and
+    // tagged Missing information; the recycling operations it holds are not,
+    // and a Plastic ORS has no conditions of export.
     expect(await detail.rowIdsWithActions()).toEqual([
       'site-name',
       'location',
       'contact-name',
       'contact-email',
       'contact-phone',
+      'basel-codes',
       'repatriated-loads',
       'bes-evidence'
     ])
@@ -230,13 +240,16 @@ describe(`RA-698: answer a regulator's query on an in-year change request ${DOCK
     await expect(detail.rowAction('bes-evidence')).toHaveText(
       expect.stringContaining('Upload')
     )
-    for (const locked of [
-      'recycling-operation',
-      'basel-codes',
-      'conditions-of-export'
-    ]) {
-      await expect(detail.rowAction(locked)).not.toBeExisting()
-    }
+    await expect(detail.rowMissingTag('basel-codes')).toHaveText(
+      'Missing information'
+    )
+    await expect(detail.rowAction('basel-codes')).toHaveAttribute(
+      'href',
+      `${itemUrlPath}/basel-codes`
+    )
+    await expect(detail.rowAction('recycling-operation')).not.toBeExisting()
+    await expect(detail.rowMissingTag('recycling-operation')).not.toBeExisting()
+    await expect(detail.rowValue('conditions-of-export')).not.toBeExisting()
 
     // Each of the ORS's current interim sites has a Change link; the removed
     // one is not listed.
@@ -561,19 +574,57 @@ describe(`RA-698: answer a regulator's query on an in-year change request ${DOCK
     )
   })
 
-  it('refuses a locked field server-side: the country, coordinates and recycling operations', async () => {
+  // RA-935: the BES evidence is in, so the Basel codes are what is missing.
+  it("won't send the response while the Basel codes are missing", async () => {
+    await openItem()
+    await ChangeRequestDetailPage.saveAndContinue()
+
+    // The declaration sends the operator back to the item, saying why.
+    await waitForPath(itemUrlPath)
+    await expect(ChangeRequestDetailPage.errorSummaryLink).toHaveText(
+      'Add the missing information before you continue.'
+    )
+    await expect(
+      ChangeRequestDetailPage.rowMissingTag('basel-codes')
+    ).toBeDisplayed()
+  })
+
+  it('adds the Basel codes the ORS holds none of', async () => {
+    await openStep('basel-codes', 'basel-codes')
+    await AddOrsBaselCodesPage.enterCodes(CHANGED.baselCodes)
+    await AddOrsBaselCodesPage.continue()
+    await waitForPath(itemUrlPath)
+
+    const detail = ChangeRequestDetailPage
+    await expectSuccessBanner('Basel convention codes updated')
+    await expect(detail.rowMissingTag('basel-codes')).not.toBeExisting()
+    await expect(detail.rowValue('basel-codes')).toHaveText(
+      CHANGED.baselCodes.join(', ')
+    )
+    // Still open, so the codes can be corrected before the response is sent.
+    await expect(detail.rowAction('basel-codes')).toBeDisplayed()
+  })
+
+  it('refuses a locked field server-side: the country, coordinates, recycling operations the ORS holds and conditions of export', async () => {
     const answers = (body, options) =>
       patchQueriedItem(ORGANISATION_ID, applicationId, itemId, body, options)
 
+    // RA-935: the recycling operations are refused because the ORS holds them,
+    // and conditions of export because a Plastic ORS has none.
     for (const body of [
       { country: 'Germany' },
       { coordinates: '52.3676, 4.9041' },
       { operationCodes: ['R4'] },
-      { baselCodes: ['B1010'] },
       { conditionsOfExport: true }
     ]) {
       expect((await answers(body)).statusCode).toBe(422)
     }
+
+    // RA-935: but the Basel codes, which the ORS holds none of, are taken
+    // (the same codes again, so the response is unchanged).
+    expect((await answers({ baselCodes: CHANGED.baselCodes })).statusCode).toBe(
+      200
+    )
 
     // An interim site's country and recycling operations are locked too, and
     // only an active interim site of the queried ORS can be answered.
@@ -626,6 +677,10 @@ describe(`RA-698: answer a regulator's query on an in-year change request ${DOCK
     await expect(detail.rowValue('contact-name')).toHaveText(
       CHANGED.contact.name
     )
+    await expect(detail.rowValue('basel-codes')).toHaveText(
+      CHANGED.baselCodes.join(', ')
+    )
+    await expect(detail.rowMissingTag('basel-codes')).not.toBeExisting()
 
     // No Change or Upload links, and no Change links on the interim sites.
     expect(await detail.rowIdsWithActions()).toEqual([])
@@ -636,6 +691,7 @@ describe(`RA-698: answer a regulator's query on an in-year change request ${DOCK
     for (const step of [
       'site-name',
       'location',
+      'basel-codes',
       'bes-evidence',
       'declaration'
     ]) {

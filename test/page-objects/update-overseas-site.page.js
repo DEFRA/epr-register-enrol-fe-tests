@@ -52,6 +52,13 @@ class UpdateOverseasSitePage extends Page {
     return $(`[data-testid="row-${id}-action"]`)
   }
 
+  // RA-935: the red "Missing information" tag shown in place of the value of
+  // an answer the approved ORS holds none of (Basel codes, recycling
+  // operations, conditions of export) until the update adds it.
+  rowMissingTag(id) {
+    return $(`[data-testid="row-${id}-missing"]`)
+  }
+
   interimLine(key) {
     return $(`[data-testid="${key}-line"]`)
   }
