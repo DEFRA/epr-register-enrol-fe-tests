@@ -42,10 +42,12 @@ import {
 //               Change link
 //   3 AC1, AC5  adding its Basel codes: the tag goes, the row shows them and
 //               keeps its Change link; the other two are still missing
-//   4 AC6       the change application refuses to go on to the declaration
-//               while the ORS is still missing information
+//   4 AC6       Save and continue stays on the ORS while it is still missing
+//               information, its error linking to the first missing row; the
+//               change application refuses to go on to the declaration too
 //   5 AC2, AC3  adding its recycling operations and conditions of export
-//   6 AC6       the change application now goes on to the declaration
+//   6 AC6       Save and continue goes to the change application, which now
+//               goes on to the declaration
 //
 // The update is not submitted: the sandbox runs no case management, so it
 // would never be granted. Owns org 50052, so it runs alongside the other
@@ -187,12 +189,29 @@ describe(`RA-935: add the answers an approved ORS lacks to its update ${DOCKER_O
     progress.baselAdded = true
   })
 
-  it('AC6: the change application will not go on while the ORS is still missing information', async function () {
+  it('AC6: neither Save and continue nor the change application will go on while the ORS is still missing information', async function () {
     requireStage(this, progress, 'baselAdded')
     await openUpdate(ORS.bilbao)
     await page.saveAndContinue()
-    await waitForPath(`${MANAGE_PATH}/change-application`)
+    await waitForPath(
+      `${updatePath(applicationId, ORS.bilbao.siteId)}/continue`
+    )
+    await expect(page.errorSummary).toBeDisplayed()
+    await expect(page.errorMessage).toHaveText(
+      'Add the missing information before you continue.'
+    )
+    // Basel codes are added, so the first missing row is the recycling
+    // operations.
+    await expect(page.errorMessage).toHaveAttribute(
+      'href',
+      '#row-recycling-operation'
+    )
+    await expect(page.rowMissingTag('recycling-operation')).toBeDisplayed()
 
+    // Another ORS could still be missing information, so the change
+    // application keeps its own check.
+    await AccreditationRequestsPage.open(MANAGE_PATH)
+    await AccreditationRequestsPage.pageHeading.waitForDisplayed()
     await AccreditationRequestsPage.continue()
     expect(new URL(await browser.getUrl()).pathname).toBe(
       `${MANAGE_PATH}/change-application`
@@ -237,9 +256,11 @@ describe(`RA-935: add the answers an approved ORS lacks to its update ${DOCKER_O
     progress.allAdded = true
   })
 
-  it('AC6: with nothing missing, the change application goes on to the declaration', async function () {
+  it('AC6: with nothing missing, Save and continue goes to the change application, which goes on to the declaration', async function () {
     requireStage(this, progress, 'allAdded')
-    await AccreditationRequestsPage.open(MANAGE_PATH)
+    await openUpdate(ORS.bilbao)
+    await page.saveAndContinue()
+    await waitForPath(`${MANAGE_PATH}/change-application`)
     await AccreditationRequestsPage.pageHeading.waitForDisplayed()
     await expect(
       AccreditationRequestsPage.errorRequest(ORS.bilbao.orsId)

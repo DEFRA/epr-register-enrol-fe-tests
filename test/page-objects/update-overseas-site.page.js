@@ -22,6 +22,16 @@ class UpdateOverseasSitePage extends Page {
     return $('[data-testid="success-banner"]')
   }
 
+  // RA-935: Save and continue with an answer still missing stays on the ORS;
+  // the summary's link goes to the first missing row.
+  get errorSummary() {
+    return $('[data-testid="error-summary"]')
+  }
+
+  get errorMessage() {
+    return $('[data-testid="error-message"]')
+  }
+
   get pendingInset() {
     return $('[data-testid="pending-inset"]')
   }
