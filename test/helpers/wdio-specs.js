@@ -2,10 +2,12 @@ import { existsSync, globSync } from 'node:fs'
 import path from 'node:path'
 
 // RA-941: how many browser sessions a run against the compose stack uses at
-// once. E2E_SESSIONS is the one setting: wdio.github.conf.js takes it as
-// maxInstances and compose.yml as selenium's SE_NODE_MAX_SESSIONS, so the two
-// can't drift apart. run-journey-tests sets it from its `sessions` input.
-// Unset, both default to 4: change the two defaults together.
+// once. wdio.github.conf.js takes E2E_SESSIONS as maxInstances and compose.yml
+// as selenium's SE_NODE_MAX_SESSIONS, and the two must stay equal. They read
+// it at different times (compose at `docker compose up`, wdio at each run),
+// so set it before both. run-journey-tests sets it for both steps from its
+// `sessions` input. Unset, both default to 4: change the two defaults
+// together.
 export const DEFAULT_E2E_SESSIONS = 4
 
 /** @returns {number} */

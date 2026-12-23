@@ -145,9 +145,14 @@ runs:
       # test:github:serial runs the rest one at a time: they change state
       # every spec shares (a MongoDB fail point). All load
       # docker/config/journey-tests.env.
+      # A fe-tests branch cut before RA-941 has no lanes config, and its
+      # serial config still runs every test/serial-specs file, so the lanes
+      # step is skipped there.
       run: |
         npm run test:github
-        npm run test:github:lanes
+        if [ -f wdio.github.lanes.conf.js ]; then
+          npm run test:github:lanes
+        fi
         npm run test:github:serial
         npm run report
 
