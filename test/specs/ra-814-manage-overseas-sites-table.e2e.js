@@ -164,7 +164,7 @@ describe(`RA-814: one table of overseas reprocessing sites ${DOCKER_ONLY_TAG}`, 
       )
       await expect(page.requestsBanner).toHaveText(
         expect.stringContaining(
-          'There’s currently a change application ready to submit.'
+          "There's currently a change application ready to submit."
         )
       )
       await expect(page.viewRequestsLink).toHaveText('View change application')

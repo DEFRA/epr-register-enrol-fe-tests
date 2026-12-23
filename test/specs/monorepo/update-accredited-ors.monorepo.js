@@ -507,7 +507,7 @@ describe('RA-682: change accredited ORSs alongside adding one @monorepo', () => 
       SUBMISSION_REFERENCE
     )
     await expect(UpdateOverseasSitePage.submittedNext).toHaveText(
-      'A regulator will assess your application and email you when they’ve made their determination.'
+      "A regulator will assess your application and email you when they've made their determination."
     )
 
     // Case management may record the submission after the operator's page

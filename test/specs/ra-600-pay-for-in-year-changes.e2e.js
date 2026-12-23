@@ -215,7 +215,7 @@ describe(`RA-600: pay for an in-year change ${DOCKER_ONLY_TAG}`, () => {
     await expect(PayPage.total).toHaveText('£50,184.00')
     await expect(PayPage.cardNotAvailable).toHaveText(
       expect.stringContaining(
-        'is more than the card payment limit of £50,000. You’ll need to pay by bank transfer.'
+        "is more than the card payment limit of £50,000. You'll need to pay by bank transfer."
       )
     )
     await PayPage.payByBankTransfer(PAYMENT_OPTIONS.bankTransferOnly)

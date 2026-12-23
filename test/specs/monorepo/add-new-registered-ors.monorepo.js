@@ -154,7 +154,7 @@ describe('RA-659: add a new registered ORS to the change application @monorepo',
       SUBMISSION_REFERENCE
     )
     await expect(UpdateOverseasSitePage.submittedNext).toHaveText(
-      'A regulator will assess your application and email you when they’ve made their determination.'
+      "A regulator will assess your application and email you when they've made their determination."
     )
     progress.submitted = true
   })
