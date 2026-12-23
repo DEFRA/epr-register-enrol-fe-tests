@@ -148,13 +148,20 @@ runs:
       # A fe-tests branch cut before RA-941 has no lanes config, and its
       # serial config still runs every test/serial-specs file, so the lanes
       # step is skipped there.
+      # Every phase runs even if an earlier one fails, so every spec runs and
+      # is reported; the step fails at the end if any phase failed.
       run: |
-        npm run test:github
+        failed=()
+        npm run test:github || failed+=(parallel)
         if [ -f wdio.github.lanes.conf.js ]; then
-          npm run test:github:lanes
+          npm run test:github:lanes || failed+=(lanes)
         fi
-        npm run test:github:serial
+        npm run test:github:serial || failed+=(serial)
         npm run report
+        if [ ${#failed[@]} -gt 0 ]; then
+          echo "::error::Journey test phases failed: ${failed[*]}"
+          exit 1
+        fi
 
     - name: Collect logs
       if: always()
