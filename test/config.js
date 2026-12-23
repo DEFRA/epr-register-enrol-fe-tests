@@ -20,9 +20,9 @@ export const frontendSharedSecret = process.env.AUTH_SHARED_SECRET__FRONTEND
 // the compose backend, for the /admin API calls in test/helpers/admin-api.js.
 // "admin" is the one client the /admin routes accept; "reader" is any other
 // known client, which they must refuse. Required, with no defaults: the
-// compose runs (npm run test:github, test:github:serial, test:local) load them
-// from docker/config/journey-tests.env, and a spec that needs one throws,
-// naming it, when it is not set. Only @docker-only specs use them, so a run
+// compose runs (npm run test:github, test:github:lanes, test:github:serial,
+// test:local) load them from docker/config/journey-tests.env, and a spec that
+// needs one throws, naming it, when it is not set. Only @docker-only specs use them, so a run
 // against a deployed environment, whose admin secret this suite does not
 // hold, skips them before they are read.
 function requiredEnv(name) {
