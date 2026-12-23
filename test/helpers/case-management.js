@@ -419,6 +419,26 @@ export async function patchChangeRequestSite(
   return { statusCode, body: await body.json() }
 }
 
+// RA-935: takes a site's change back out of the in-progress change request
+// (the last one out deletes the draft), so a spec that started one through the
+// API leaves the request as it found it. Returns only the status code.
+export async function removeChangeRequestSite(
+  organisationId,
+  applicationId,
+  siteId
+) {
+  const { statusCode, body } = await request(
+    accreditationChangesUrl(
+      organisationId,
+      applicationId,
+      `/requests/current/sites/${siteId}`
+    ),
+    { method: 'DELETE', headers: frontendAuthHeaders() }
+  )
+  await body.dump()
+  return statusCode
+}
+
 // RA-698: asks the backend to change a Queried item's answers, or one of its
 // interim sites' (the item-keyed route, not the draft's), and returns the
 // status code and the parsed body, so a spec can prove the server-side lock on

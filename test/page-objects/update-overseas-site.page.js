@@ -22,6 +22,16 @@ class UpdateOverseasSitePage extends Page {
     return $('[data-testid="success-banner"]')
   }
 
+  // RA-935: Save and continue with an answer still missing stays on the ORS;
+  // the summary's link goes to the first missing row.
+  get errorSummary() {
+    return $('[data-testid="error-summary"]')
+  }
+
+  get errorMessage() {
+    return $('[data-testid="error-message"]')
+  }
+
   get pendingInset() {
     return $('[data-testid="pending-inset"]')
   }
@@ -50,6 +60,13 @@ class UpdateOverseasSitePage extends Page {
 
   rowAction(id) {
     return $(`[data-testid="row-${id}-action"]`)
+  }
+
+  // RA-935: the red "Missing information" tag shown in place of the value of
+  // an answer the approved ORS holds none of (Basel codes, recycling
+  // operations, conditions of export) until the update adds it.
+  rowMissingTag(id) {
+    return $(`[data-testid="row-${id}-missing"]`)
   }
 
   interimLine(key) {

@@ -152,6 +152,18 @@ class ChangeRequestDetailPage extends Page {
     return $('[data-testid="cancel-link"]')
   }
 
+  // RA-935: the red "Missing information" tag shown, in place of its value,
+  // on an answer the approved ORS holds none of, until the response adds it.
+  rowMissingTag(id) {
+    return $(`[data-testid="row-${id}-missing"]`)
+  }
+
+  // The problem the page was sent back with, e.g. by the declaration while an
+  // answer the ORS lacks is still missing (RA-935).
+  get errorSummaryLink() {
+    return $('[data-testid="error-summary-link"]')
+  }
+
   // The row's Change (or Upload) link, which only an open field has.
   rowAction(id) {
     return $(`[data-testid="row-${id}-action"]`)
