@@ -4,6 +4,10 @@ import { Page } from 'page-objects/page'
 // in-progress changes to the registration, with each row's charge and the
 // total (AC03/AC04), at {managePath}/change-application (RA-659).
 class AccreditationRequestsPage extends Page {
+  open(managePath) {
+    return super.open(`${managePath}/change-application`)
+  }
+
   get pageHeading() {
     return $('[data-testid="page-heading"]')
   }

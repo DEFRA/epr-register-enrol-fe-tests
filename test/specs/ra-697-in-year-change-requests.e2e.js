@@ -259,7 +259,8 @@ async function expectRequestDetails(
   // is the exception: it offers Change links (Upload for BES evidence) on the
   // fields the query leaves open, a Change link on each interim site and Save
   // and continue, so the operator can answer. Answering is covered by
-  // test/serial-specs/ra-698-in-year-query-response.e2e.js.
+  // test/serial-specs/ra-698-in-year-query-response.e2e.js. RA-935: the
+  // Basel codes, which the approved ORS holds none of, are open too.
   if (queried) {
     expect(await detail.rowIdsWithActions()).toEqual([
       'site-name',
@@ -267,6 +268,7 @@ async function expectRequestDetails(
       'contact-name',
       'contact-email',
       'contact-phone',
+      'basel-codes',
       'repatriated-loads',
       'bes-evidence'
     ])
