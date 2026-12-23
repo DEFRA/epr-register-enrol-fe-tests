@@ -206,7 +206,7 @@ describe('RA-676: withdraw an accredited ORS from the accreditation @monorepo', 
       `will be withdrawn from your ${year} accreditation for ${MATERIAL.toLowerCase()}, along with the 2 interim sites`
     )
     await expect(page.staysOnRegistration).toHaveText(
-      'will stay on your registration so that you can still export to it'
+      'will stay on your registration so that you can still record any packaging waste that you export to it'
     )
     await expect(page.addBackLater).toHaveText(
       'You can apply to add it back to your accreditation at a later date if you need to.'
