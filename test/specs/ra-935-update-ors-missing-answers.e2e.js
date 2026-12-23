@@ -12,6 +12,11 @@ import {
   DOCKER_ONLY_TAG,
   skipDockerOnlyOnDeployedEnvironment
 } from '../helpers/docker-only.js'
+import {
+  addSiteToChangeRequest,
+  patchChangeRequestSite,
+  removeChangeRequestSite
+} from '../helpers/case-management.js'
 import { reportDetails } from '../helpers/report-step.js'
 import { requireStage } from '../helpers/require-stage.js'
 import { clearSandboxChangeRequests } from '../helpers/sandbox-mongo.js'
@@ -38,15 +43,17 @@ import {
 //   1 AC4, AC8  ORS 001 (holds all but the conditions of export) shows its Basel
 //               code and rejected loads arrangements, read-only; only the
 //               conditions of export are missing, with a Change link
-//   2 AC1-3     ORS 002 (holds none of the three): each is missing, with a
+//   2 AC4       the backend refuses a change to ORS 001's Basel code (the UI
+//               offers no way to send one, so the API is called directly)
+//   3 AC1-3     ORS 002 (holds none of the three): each is missing, with a
 //               Change link
-//   3 AC1, AC5  adding its Basel codes: the tag goes, the row shows them and
+//   4 AC1, AC5  adding its Basel codes: the tag goes, the row shows them and
 //               keeps its Change link; the other two are still missing
-//   4 AC6       Save and continue stays on the ORS while it is still missing
+//   5 AC6       Save and continue stays on the ORS while it is still missing
 //               information, its error linking to the first missing row; the
 //               change application refuses to go on to the declaration too
-//   5 AC2, AC3  adding its recycling operations and conditions of export
-//   6 AC6       Save and continue goes to the change application, which now
+//   6 AC2, AC3  adding its recycling operations and conditions of export
+//   7 AC6       Save and continue goes to the change application, which now
 //               goes on to the declaration
 //
 // The update is not submitted: the sandbox runs no case management, so it
@@ -149,6 +156,40 @@ describe(`RA-935: add the answers an approved ORS lacks to its update ${DOCKER_O
       'Missing information'
     )
     await expect(page.rowAction('conditions-of-export')).toBeDisplayed()
+  })
+
+  it('AC4: refuses a change to the Basel code an ORS holds, server-side', async () => {
+    // An update of ORS 001 is started through the API for this, and taken back
+    // out after (the last site out deletes the draft), so the steps below
+    // start from no change application.
+    const { siteId } = ORS.duisburg
+    expect(
+      await addSiteToChangeRequest(
+        ORGANISATION_ID,
+        applicationId,
+        siteId,
+        'update-overseas-site'
+      )
+    ).toBe(201)
+    let removed
+    try {
+      // Not the B3011 it holds.
+      const refused = await patchChangeRequestSite(
+        ORGANISATION_ID,
+        applicationId,
+        siteId,
+        { baselCodes: ['B1010'] }
+      )
+      expect(refused.statusCode).toBe(400)
+      expect(Object.keys(refused.body.errors)).toEqual(['baselCodes'])
+    } finally {
+      removed = await removeChangeRequestSite(
+        ORGANISATION_ID,
+        applicationId,
+        siteId
+      )
+    }
+    expect(removed).toBe(204)
   })
 
   it('AC1-3: tags each answer an ORS lacks Missing information, with a Change link', async () => {
