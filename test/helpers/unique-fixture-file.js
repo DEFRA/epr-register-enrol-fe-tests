@@ -46,7 +46,7 @@ function registerCleanupOnExit() {
 // the same application submission (sampling plan + every overseas site's
 // BES evidence together). Several specs upload the same on-disk fixture
 // (e.g. business-plan.pdf) more than once per application — once per
-// overseas site via BesEvidencePage.uploadAllEvidence, or once for the
+// overseas site via uploadEvidenceForSitesNeedingIt, or once for the
 // sampling plan and again as BES evidence — and a `<input type="file">`
 // always submits the file's own OS basename, so the browser would
 // otherwise send that identical filename every time. Copying the fixture

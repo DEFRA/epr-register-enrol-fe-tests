@@ -21,6 +21,7 @@ import { disposableYear } from '../helpers/disposable-year.js'
 // The reported journey, and the broken back-link chain behind it:
 //
 //   site list  /accreditation/upload-evidence-for-overseas-site/{appId}
+//              (since RA-926, /accreditation/select-overseas-sites/{appId})
 //     -> Amend Evidence
 //   CYA        /accreditation/cya-evidence-for-overseas-site/{appId}/{siteId}
 //     -> back  landed on /accreditation/upload-more-evidence/{appId}/{siteId}
@@ -42,10 +43,8 @@ import { disposableYear } from '../helpers/disposable-year.js'
 // covers that.
 //
 // This spec deliberately stops short of submitting. The amend entry point is
-// gated only on a site having uploads - the site list's action link switches
-// to the CYA review screen as soon as `besEvidenceUploads` is non-empty
-// (`hasUploads` in upload-evidence-for-overseas-site/controller.js), with no
-// condition on the application being queried. So RA-570's much more expensive
+// gated only on a site having uploads, with no condition on the application
+// being queried. So RA-570's much more expensive
 // submit-then-query setup is not needed here, and because the application
 // stays a Draft the second hop is the ordinary task list rather than the
 // query task list (task-list/controller.js branches on
