@@ -501,7 +501,7 @@ describe(`Accreditation workflow ${accreditationYear} on the run's organisation 
         )
         await expect(CmWorkItemPage.flashBanner).toHaveText(
           expect.stringContaining(
-            'The applicant has been contacted and accreditation is granted.'
+            'The applicant has been contacted and their accreditation is granted.'
           )
         )
         await expect(CmWorkItemPage.pendingContactBanner).not.toBeExisting()

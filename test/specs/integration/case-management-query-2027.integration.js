@@ -266,7 +266,7 @@ describe(`Case management query and determination ${accreditationYear} - integra
     await expect(CmWorkItemPage.stateTag).toHaveText(WORK_ITEM_STATES.granted)
     await expect(CmWorkItemPage.flashBanner).toHaveText(
       expect.stringContaining(
-        'The applicant has been contacted and accreditation is granted.'
+        'The applicant has been contacted and their accreditation is granted.'
       )
     )
     await expect(CmWorkItemPage.decisionMetadata).toBeDisplayed()
