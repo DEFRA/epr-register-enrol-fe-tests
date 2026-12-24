@@ -4,7 +4,6 @@ import OperatorPage from 'page-objects/operator.page'
 import TaskListPage from 'page-objects/tasklist.page'
 import OverseasReprocessingSitesPage from 'page-objects/overseas-reprocessing-sites.page'
 import ConfirmOverseasSitesPage from 'page-objects/confirm-overseas-sites.page'
-import BesEvidencePage from 'page-objects/bes-evidence.page'
 import QueryTaskListPage from 'page-objects/query-task-list.page'
 import QueryDeclarationPage from 'page-objects/query-declaration.page'
 import {
@@ -106,16 +105,8 @@ describe('RA-583: BES status after an ORS+BES query resubmission @docker-only', 
     )
     await ConfirmOverseasSitesPage.confirmAndContinue()
 
-    // Operator confirms BES evidence — already uploaded and Clean, so this
-    // just walks through the evidence list to Continue. RA-698: confirming the
-    // sites goes straight to it.
-    await expect(browser).toHaveUrl(
-      expect.stringContaining(
-        '/accreditation/upload-evidence-for-overseas-site/'
-      )
-    )
-    await BesEvidencePage.uploadAllEvidence('business-plan.pdf')
-
+    // The evidence is already uploaded and Clean for every site, so confirming
+    // the sites completes both sections and returns to the query task list.
     await browser.waitUntil(
       async () =>
         (await browser.getUrl()).includes('/accreditation/query-task-list/'),

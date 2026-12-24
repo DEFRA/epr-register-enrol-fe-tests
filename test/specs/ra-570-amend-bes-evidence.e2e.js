@@ -202,24 +202,14 @@ describe('RA-570: Amend BES evidence @docker-only', () => {
     ).toHaveText('Queried')
 
     // AC01: Amend is now available. The combined task opens the sites list
-    // (RA-903), so go on to the evidence list, whose site row links to the
-    // review screen ("Amend evidence") now that files exist for it.
+    // (RA-903); the evidence is managed from each site, so go on to the
+    // site's evidence review screen ("Amend evidence").
     const { siteId } = await getEvidenceSite()
     await QueryTaskListPage.taskLink('task-overseas-sites-bes-evidence').click()
     await expect(browser).toHaveUrl(
       expect.stringContaining('/accreditation/select-overseas-sites')
     )
-    await browser.url(
-      `/accreditation/upload-evidence-for-overseas-site/${applicationId}`
-    )
-    await expect(browser).toHaveUrl(
-      expect.stringContaining(
-        '/accreditation/upload-evidence-for-overseas-site/'
-      )
-    )
-    await BesEvidencePage.clickReliably(
-      $(`[data-testid="upload-link-${siteId}"]`)
-    )
+    await browser.url(reviewUrl(siteId))
     await expect(browser).toHaveUrl(expect.stringContaining(reviewUrl(siteId)))
     await expect(await $('[data-testid="read-only-notice"]').isExisting()).toBe(
       false
@@ -270,20 +260,25 @@ describe('RA-570: Amend BES evidence @docker-only', () => {
     )
     expect((await BesEvidencePage.fileRowIds()).length).toBe(1)
 
-    // Confirm the (amended) evidence, then Continue on the evidence list to
-    // head back to the query task list, so the resubmit wait below has
-    // something driving the navigation instead of relying on it happening
-    // on its own.
+    // Confirm the (amended) evidence. That returns to the site list, where
+    // confirming the sites completes both sections and goes back to the query
+    // task list.
     await BesEvidencePage.confirmEvidence()
     await browser.waitUntil(
       async () =>
-        (await browser.getUrl()).includes('/upload-evidence-for-overseas-site'),
+        (await browser.getUrl()).includes(
+          '/accreditation/select-overseas-sites'
+        ),
       {
         timeout: 10000,
-        timeoutMsg: 'Did not return to evidence list after confirming'
+        timeoutMsg: 'Did not return to the site list after confirming'
       }
     )
-    await BesEvidencePage.clickReliably(BesEvidencePage.continueButton)
+    await OverseasReprocessingSitesPage.continue()
+    await expect(browser).toHaveUrl(
+      expect.stringContaining('/confirm-overseas-sites')
+    )
+    await ConfirmOverseasSitesPage.confirmAndContinue()
 
     // AC02: resubmitting after amendment works, following the same
     // resubmit flow as query-resubmit.e2e.js.

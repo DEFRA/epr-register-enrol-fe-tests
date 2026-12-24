@@ -112,15 +112,8 @@ describe('RA-903: BES evidence from the site check-your-answers page @docker-onl
       expect.stringContaining('/confirm-overseas-sites')
     )
     await ConfirmOverseasSitesPage.confirmAndContinue()
-    await expect(browser).toHaveUrl(
-      expect.stringContaining(
-        '/accreditation/upload-evidence-for-overseas-site/'
-      )
-    )
-    // Evidence was added on the site pages, so every site is done here.
-    await expect($$('.govuk-tag--grey')).toBeElementsArrayOfSize(0)
-    await BesEvidencePage.clickReliably(BesEvidencePage.continueButton)
-
+    // Evidence was added on the site pages, so confirming completes both
+    // sections and returns to the query task list.
     await browser.waitUntil(
       async () =>
         (await browser.getUrl()).includes('/accreditation/query-task-list/'),
