@@ -12,8 +12,8 @@ import { randomInt } from 'node:crypto'
 //
 // wdio runs each spec file in its own worker and gives it an id ("0-15"). The
 // number after the dash is the spec's index in the run, and each index gets
-// its own block of 100 years in 5000-9999, so two spec files in the same run
-// cannot pick the same year. That holds for up to 50 spec files: past that
+// its own block of 50 years in 5000-9999, so two spec files in the same run
+// cannot pick the same year. That holds for up to 100 spec files: past that
 // the blocks wrap and two spec files share one.
 //
 // Which block an index gets is shifted by an offset chosen once per run (see
@@ -24,10 +24,10 @@ import { randomInt } from 'node:crypto'
 // it, as withdrawal is final. Within a block the year is random, and one
 // process never hands out the same year twice. A retried spec is a new
 // process with the same index, so it can get the failed attempt's year back
-// (1 in 100). Four digits, because stubs build dates like `${year}-01-01`.
+// (1 in 50). Four digits, because stubs build dates like `${year}-01-01`.
 const FIRST_YEAR = 5000
-const BLOCK_SIZE = 100
-const BLOCKS = 50 // 5000-9999
+const BLOCK_SIZE = 50
+const BLOCKS = 100 // 5000-9999
 const OFFSET_ENV = 'DISPOSABLE_YEAR_OFFSET'
 
 const handedOut = new Set()

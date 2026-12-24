@@ -16,21 +16,24 @@ import { raiseQuery } from '../helpers/case-management.js'
 import { regulatorQueryDisabledFrontendUrl } from '../config.js'
 import { skipDockerOnlyOnDeployedEnvironment } from '../helpers/docker-only.js'
 import { disposableYear } from '../helpers/disposable-year.js'
+import {
+  ANALYTICS_CONSENT_COOKIE,
+  encodeConsentRecord
+} from '../helpers/cookie-consent.js'
 
 // Reachability is checked directly against the container's own healthcheck
 // endpoint (see compose.yml), not by swallowing errors from the actual
 // login/navigation flow - that would let a genuine infra hiccup in this
 // suite's own sandbox skip the test instead of failing it.
+//
+// RA-941: checked from the browser, which is what visits the container.
+// The container name resolves only inside the compose network, where the
+// selenium-chrome container is; a fetch from the test runner, on the host,
+// never resolved it, so the test always skipped, in CI too.
 async function isRegulatorQueryDisabledFrontendReachable() {
   try {
-    const controller = new AbortController()
-    const timeout = setTimeout(() => controller.abort(), 5000)
-    const response = await fetch(
-      `${regulatorQueryDisabledFrontendUrl}/health`,
-      { signal: controller.signal }
-    )
-    clearTimeout(timeout)
-    return response.ok
+    await browser.url(`${regulatorQueryDisabledFrontendUrl}/health`)
+    return (await $('body').getText()).includes('success')
   } catch {
     return false
   }
@@ -161,26 +164,25 @@ describe('RA-439: REGULATOR_QUERY_TEXT_DISABLED kill switch for the regulator-qu
   // config, not by this suite. Beyond that reachability check, nothing else
   // is caught here - a failure past this point is a real test failure.
   it('hides the regulator query banner when REGULATOR_QUERY_TEXT_DISABLED is true', async function () {
-    await reachQueriedApplication()
-
     if (!(await isRegulatorQueryDisabledFrontendReachable())) {
       return this.skip()
     }
+    // Back from the health page to where beforeEach left the browser.
+    await OperatorPage.open()
 
-    await browser.url(`${regulatorQueryDisabledFrontendUrl}/auth/stub/login`)
-    await $('input[type="radio"]').waitForExist({ timeout: 8000 })
+    await reachQueriedApplication()
 
-    await browser.execute(() => {
-      // eslint-disable-next-line no-undef
-      document.querySelector('input[type="radio"]').click()
+    // The wdio config answers the cookie banner on the primary frontend only.
+    // Answer it on this host too, or the banner's button is the first
+    // button.govuk-button on the sign-in page and gets the click.
+    await browser.url(`${regulatorQueryDisabledFrontendUrl}/health`)
+    await browser.setCookies({
+      name: ANALYTICS_CONSENT_COOKIE,
+      value: encodeConsentRecord('rejected'),
+      path: '/'
     })
-    const submitBtn = await $('button.govuk-button')
-    await submitBtn.waitForClickable()
-    await submitBtn.click()
-    await browser.waitUntil(
-      async () => !(await browser.getUrl()).includes('/stub/login'),
-      { timeout: 15000, timeoutMsg: 'Stub login did not redirect after login' }
-    )
+    await browser.url(`${regulatorQueryDisabledFrontendUrl}/auth/stub/login`)
+    await LoginPage.loginAsOperator()
 
     // The application landing page is what registers the org against this
     // fresh session - jumping straight to an accreditation sub-route on a
