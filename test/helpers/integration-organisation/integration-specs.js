@@ -8,8 +8,17 @@
 // test:integration). On the run's one organisation, accreditation-workflow
 // submits one reprocessor and one exporter application and works both through
 // case management. in-year-changes then grants the plastic exporter's
-// accreditation, which no other spec applies for, and makes in-year changes
-// to its overseas sites.
+// accreditation and makes in-year changes to its overseas sites.
+//
+// Each applies for its own materials, so neither finds an accreditation the
+// other (or its own earlier attempt, as wdio retries a failed spec file from
+// the start) has already applied for:
+//
+//   accreditation-workflow  reprocessor: aluminium, then any free one
+//                           exporter: paper, then wood, then fibre (seeded
+//                           alike)
+//   in-year-changes         exporter: plastic, then aluminium; a granted one
+//                           is reused only once neither is free
 //
 // Elsewhere (dev) only wdio.integration.conf.js runs any, signing in through
 // GOV.UK One Login. In order rather than globbed: the case management journey

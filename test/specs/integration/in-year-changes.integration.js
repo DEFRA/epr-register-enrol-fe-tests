@@ -19,28 +19,29 @@ import {
 import {
   findSubmissionInCaseManagement,
   grantExporterAccreditation,
-  inYearChanges
+  inYearChanges,
+  openAccreditation
 } from '../../helpers/integration-organisation/in-year-changes-journey.js'
 import { requireSeededOrganisation } from '../../helpers/integration-organisation/index.js'
 import { openRegisterEnrolPage } from '../../helpers/integration-organisation/register-enrol-sign-in.js'
-import { OVERSEAS_SITES_MATERIAL } from '../../helpers/integration-organisation/seeded-organisation.js'
 import { reportDetails, reportStep } from '../../helpers/report-step.js'
 import { waitForPath } from '../../helpers/wait-for-url.js'
 
 // In-year changes on the run's seeded organisation, after its accreditation is
 // granted. onPrepare seeds the organisation once, with overseas reprocessing
-// sites (ORSs) on its plastic exporter registration: accredited (approved) and
-// registered only (seeded-organisation.js). No other spec applies for the
-// plastic exporter's accreditation, so this one:
+// sites (ORSs) on its plastic and aluminium exporter registrations: accredited
+// (approved) and registered only (seeded-organisation.js). No other spec
+// applies for either, so this one:
 //
-//   Setup   grants it, keeping the approved ORSs and leaving the registered ones
-//           registered, so both are there to change in year.
+//   Setup   grants the first of them not yet applied for (plastic on a fresh
+//           organisation), keeping the approved ORSs and leaving the
+//           registered ones registered, so both are there to change in year.
 //   Test 1  one change application holding several in-year changes: a new ORS
 //           for the registration only, an update to an approved ORS (its
 //           contact and a new interim site) and a new ORS added to the
 //           accreditation, in India so with new BES evidence (the seeded
-//           plastic ORSs are all in the EU, where an approved ORS's BES
-//           evidence is read-only). Submitted, and paid by card on GOV.UK
+//           ORSs are all in the EU, where an approved ORS's BES evidence is
+//           read-only). Submitted, and paid by card on GOV.UK
 //           Pay's sandbox. In case management: found by its submission
 //           reference, its organisation, submission and payment references
 //           checked, every change listed. The regulator queries the new
@@ -58,6 +59,13 @@ import { waitForPath } from '../../helpers/wait-for-url.js'
 // clearing whatever an earlier, failed attempt left in the change application.
 
 const YEAR = Number(process.env.ACCREDITATION_YEAR || 2027)
+// The exporter materials this spec applies for, in order, each seeded with
+// approved and registered overseas sites (seeded-organisation.js). Setup takes
+// the first not yet applied for, so a rerun or retry on the same organisation
+// starts on a fresh accreditation; only when neither is free does it reuse a
+// granted one. accreditation-workflow applies for none of them
+// (integration-specs.js).
+const MATERIALS = ['plastic', 'aluminium']
 const runId = Date.now().toString(36).slice(-5).toUpperCase()
 // An add-ORS approval's effective date must fall in the accreditation year:
 // today, or the year's first day while it is still to come.
@@ -204,21 +212,51 @@ describe('In-year changes on a granted exporter accreditation - test environment
 
   before(function () {
     organisation = requireSeededOrganisation()
-    registration = organisation.registrations.find(
-      (candidate) =>
-        candidate.wasteProcessingType === 'exporter' &&
-        candidate.material === OVERSEAS_SITES_MATERIAL &&
-        !candidate.glassRecyclingProcess
-    )
-    if (!registration) {
-      throw new Error(
-        `Organisation ${organisation.orgId} has no ${OVERSEAS_SITES_MATERIAL} exporter registration`
-      )
-    }
-    iyc = inYearChanges(organisation, registration)
   })
 
-  it(`Setup: grants the ${OVERSEAS_SITES_MATERIAL} exporter's ${YEAR} accreditation with its registered sites left registered`, async function () {
+  // The first of MATERIALS whose accreditation can still be applied for, or
+  // failing that the first already granted.
+  async function chooseRegistration() {
+    const candidates = MATERIALS.map((material) =>
+      organisation.registrations.find(
+        (candidate) =>
+          candidate.wasteProcessingType === 'exporter' &&
+          candidate.material === material &&
+          !candidate.glassRecyclingProcess
+      )
+    ).filter(Boolean)
+    const statuses = []
+    let granted
+    for (const candidate of candidates) {
+      const status = await openAccreditation(organisation, candidate, YEAR)
+      statuses.push(`${candidate.material}: ${status}`)
+      if (['NOT STARTED', 'IN PROGRESS'].includes(status)) {
+        return { registration: candidate, statuses }
+      }
+      if (status === 'GRANTED' && !granted) {
+        granted = candidate
+      }
+    }
+    if (!granted) {
+      throw new Error(
+        `None of ${MATERIALS.join(', ')} can be applied for or used on organisation ${organisation.orgId}: ${statuses.join('; ') || 'no such exporter registrations'}`
+      )
+    }
+    return { registration: granted, statuses }
+  }
+
+  it(`Setup: grants an exporter's ${YEAR} accreditation (${MATERIALS.join(' or ')}) with its registered sites left registered`, async function () {
+    const chosen = await reportStep(
+      `Operator: choose the first of ${MATERIALS.join(', ')} not yet applied for`,
+      () => chooseRegistration()
+    )
+    registration = chosen.registration
+    reportDetails('Exporter registration', {
+      material: registration.material,
+      registrationNumber: registration.registrationNumber,
+      statuses: chosen.statuses
+    })
+    iyc = inYearChanges(organisation, registration)
     const result = await grantExporterAccreditation(
       organisation,
       registration,
