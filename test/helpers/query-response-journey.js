@@ -4,7 +4,6 @@ import QueryTaskListPage from 'page-objects/query-task-list.page'
 import QueryDeclarationPage from 'page-objects/query-declaration.page'
 import OverseasReprocessingSitesPage from 'page-objects/overseas-reprocessing-sites.page'
 import ConfirmOverseasSitesPage from 'page-objects/confirm-overseas-sites.page'
-import BesEvidencePage from 'page-objects/bes-evidence.page'
 import AddOrsSiteNamePage from 'page-objects/add-ors-site-name.page'
 import AddOrsSiteLocationPage from 'page-objects/add-ors-site-location.page'
 import AddOrsSiteContactPage from 'page-objects/add-ors-site-contact.page'
@@ -110,9 +109,9 @@ export async function addOverseasSiteWithInterimSite({
 
 /**
  * Confirms the overseas sites. In a query that completes the queried ORS
- * section; otherwise it completes the task, so the BES evidence every site
- * still needs is uploaded from that site's own page first. While queried no
- * site is tagged "Evidence needed", so nothing is uploaded.
+ * section; otherwise it completes the task. The BES evidence every site still
+ * needs is uploaded from that site's own page first, as confirming is refused
+ * without it, in a query as well.
  *
  * @param {object} [options]
  * @param {(pageName: string) => Promise<void>} [options.checkPage] e.g. an
@@ -196,30 +195,6 @@ export async function updateQueriedSamplingPlan(baseName) {
  * task on the query task list.
  */
 export const COMBINED_ORS_BES_TASK = 'task-overseas-sites-bes-evidence'
-
-/**
- * RA-698: after confirming the sites of a combined ORS and BES query, the
- * operator lands straight on the BES evidence list instead of the query task
- * list. Uploads the evidence still outstanding, which goes back to the query
- * task list with both sections done.
- */
-export async function uploadBesEvidenceForConfirmedSites() {
-  await expect(browser).toHaveUrl(
-    expect.stringContaining('/accreditation/upload-evidence-for-overseas-site/')
-  )
-  await BesEvidencePage.uploadAllEvidence(EVIDENCE_FIXTURE)
-  await waitForQueryTaskList()
-}
-
-/** Uploads BES evidence for every site still showing "Not uploaded". */
-export async function uploadOutstandingBesEvidence() {
-  await QueryTaskListPage.taskLink('task-bes-evidence').click()
-
-  await expect(browser).toHaveUrl(
-    expect.stringContaining('/accreditation/upload-evidence-for-overseas-site/')
-  )
-  await BesEvidencePage.uploadAllEvidence(EVIDENCE_FIXTURE)
-}
 
 /**
  * Signs the resubmission declaration, sending the updated application back to

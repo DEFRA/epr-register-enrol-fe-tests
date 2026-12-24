@@ -4,7 +4,6 @@ import OperatorPage from 'page-objects/operator.page'
 import TaskListPage from 'page-objects/tasklist.page'
 import OverseasReprocessingSitesPage from 'page-objects/overseas-reprocessing-sites.page'
 import ConfirmOverseasSitesPage from 'page-objects/confirm-overseas-sites.page'
-import BesEvidencePage from 'page-objects/bes-evidence.page'
 import QueryTaskListPage from 'page-objects/query-task-list.page'
 import QueryDeclarationPage from 'page-objects/query-declaration.page'
 import {
@@ -15,6 +14,7 @@ import {
 } from '../helpers/case-management.js'
 import { addOverseasSiteViaWizard } from '../helpers/overseas-site-wizard.js'
 import { submitExporterApplicationForYear } from '../helpers/accreditation-journey.js'
+import { uploadEvidenceForSitesNeedingIt } from '../helpers/bes-evidence-journey.js'
 import { skipDockerOnlyOnDeployedEnvironment } from '../helpers/docker-only.js'
 import { disposableYear } from '../helpers/disposable-year.js'
 import { STATUS_TAG_CLASSES } from '../helpers/status-tags.js'
@@ -82,7 +82,6 @@ describe('RA-903: BES evidence on an ORS-only query @docker-only', () => {
     await expect(
       QueryTaskListPage.taskTag('task-overseas-sites-bes-evidence')
     ).toHaveElementClass(STATUS_TAG_CLASSES.Queried)
-    await expect(QueryTaskListPage.taskTag('task-bes-evidence')).not.toExist()
 
     await QueryTaskListPage.taskLink('task-overseas-sites-bes-evidence').click()
     await expect(browser).toHaveUrl(
@@ -109,18 +108,25 @@ describe('RA-903: BES evidence on an ORS-only query @docker-only', () => {
     await expect(browser).toHaveUrl(
       expect.stringContaining('/confirm-overseas-sites')
     )
+
     await ConfirmOverseasSitesPage.confirmAndContinue()
 
-    // Confirming the sites goes straight to the BES evidence, which is
-    // editable rather than the read-only view an ORS-only query used to give.
+    // Confirming is refused while the new site has no evidence: the site list
+    // names it.
     await expect(browser).toHaveUrl(
-      expect.stringContaining(
-        '/accreditation/upload-evidence-for-overseas-site/'
-      )
+      expect.stringContaining('/accreditation/select-overseas-sites')
     )
-    await expect($('[data-testid="read-only-notice"]')).not.toExist()
-    await expect(BesEvidencePage.pendingUploadLink).toExist()
-    await BesEvidencePage.uploadAllEvidence('business-plan.pdf')
+    await expect($('[data-testid="error-summary"]')).toHaveText(
+      expect.stringContaining(NEW_SITE_NAME)
+    )
+
+    // Evidence is managed from the site itself.
+    await uploadEvidenceForSitesNeedingIt('business-plan.pdf')
+    await OverseasReprocessingSitesPage.continue()
+    await expect(browser).toHaveUrl(
+      expect.stringContaining('/confirm-overseas-sites')
+    )
+    await ConfirmOverseasSitesPage.confirmAndContinue()
 
     await browser.waitUntil(
       async () =>
