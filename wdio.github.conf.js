@@ -1,6 +1,7 @@
 import allure from 'allure-commandline'
 import { seedCookieConsentOnNavigation } from './test/helpers/cookie-consent.js'
 import { chooseDisposableYearOffset } from './test/helpers/disposable-year.js'
+import { e2eSessions, specsWithGroups } from './test/helpers/wdio-specs.js'
 
 // Picked once in the launcher; the workers inherit it. See
 // test/helpers/disposable-year.js.
@@ -24,17 +25,36 @@ export const config = {
 
   // Connection to remote chromedriver
   hostname: process.env.CHROMEDRIVER_URL || '127.0.0.1',
-  port: process.env.CHROMEDRIVER_PORT || 4444,
+  // A number: wdio refuses the string an env var gives, e.g. a run whose
+  // stack publishes selenium on another port (CHROMEDRIVER_PORT=14444).
+  port: Number(process.env.CHROMEDRIVER_PORT || 4444),
 
-  // Tests to run
-  specs: ['./test/specs/**/*.js'],
+  // Tests to run. Each inner array of `groups` runs in one worker, one file
+  // after another, so its specs never overlap (see specsWithGroups).
+  specs: specsWithGroups({
+    rootDir: import.meta.dirname,
+    pattern: 'test/specs/**/*.js',
+    groups: [
+      // Org 50013, the fixed interim-site test org
+      // (page-objects/operator.page.js navigateToInterimSiteTestOrg): all
+      // three add sites to its one accreditation and count what they find.
+      // Run at the same time they see each other's sites, and in another
+      // order interim-site finds ra-603's; this order passes.
+      [
+        'test/specs/interim-site.e2e.js',
+        'test/specs/ra-603-multiple-interim-sites.e2e.js',
+        'test/specs/ra-754-admin-operator-journey-versions.e2e.js'
+      ]
+    ]
+  }),
   // Tests to exclude
   // test/specs/integration/** drives a deployed environment through its real
   // sign-in, not this localhost stack - it has its own wdio.integration.conf.js.
   // test/specs/monorepo/** runs only against the epr-register-enrol monorepo's
   // local stack - it has its own wdio.monorepo.conf.js.
   exclude: ['./test/specs/integration/**', './test/specs/monorepo/**'],
-  maxInstances: 3,
+  // RA-941: E2E_SESSIONS, which also sets selenium's sessions (compose.yml).
+  maxInstances: e2eSessions(),
 
   capabilities: [
     {

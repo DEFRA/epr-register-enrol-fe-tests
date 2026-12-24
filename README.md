@@ -345,7 +345,7 @@ Steps:
 
 1. Edit the compose.yml to include your services.
 2. Modify the scripts in docker/scripts to pre-populate the database, if required and create any localstack resources.
-3. Test the setup locally with `docker compose up`, `npm run test:github` and then `npm run test:github:serial`, which runs `test/serial-specs` alone, as CI does. Both load the test runner's environment from `docker/config/journey-tests.env`.
+3. Test the setup locally with `docker compose up`, `npm run test:github`, then `npm run test:github:lanes` and `npm run test:github:serial`, as CI does. The lanes run the `test/serial-specs` that only share a seeded org with a parallel spec, side by side (`wdio.github.lanes.conf.js`); the serial run takes the rest of `test/serial-specs` one at a time. All three load the test runner's environment from `docker/config/journey-tests.env`. `E2E_SESSIONS` (default 4) sets how many browser sessions run at once, for both wdio and the selenium container: set it before `docker compose up` too.
    To run the suite in this repo's Docker image instead (on Windows `npx wdio` can't run on the host), follow the epr-register-enrol monorepo README's "Running the frontend E2E journey tests locally". It covers the runner's environment, the Docker host and compose project the `@docker-only` specs' MongoDB helpers need, the serial run, and starting the stack without host ports.
 4. Set up the workflow trigger in `.github/workflows/journey-tests`.
 
