@@ -13,6 +13,9 @@ allure-results/
 # The API tests run on their own (ALLURE_RESULTS_DIR=api-allure-results)
 api-allure-report/
 api-allure-results/
+# The accreditation API performance tests' Allure report and results
+allure-report-perf/
+allure-results-perf/
 FAILED
 
 # Local secrets, e.g. for npm run seed:organisation
