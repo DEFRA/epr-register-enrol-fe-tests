@@ -14,11 +14,14 @@
 // other (or its own earlier attempt, as wdio retries a failed spec file from
 // the start) has already applied for:
 //
-//   accreditation-workflow  reprocessor: aluminium, then any free one
+//   accreditation-workflow  reprocessor: steel, then glass
 //                           exporter: paper, then wood, then fibre (seeded
 //                           alike)
 //   in-year-changes         exporter: plastic, then aluminium; a granted one
 //                           is reused only once neither is free
+//
+// as SPEC_MATERIALS below, which the specs read. materials-per-run, run after
+// them, fails should two applications of one run share a material.
 //
 // Elsewhere (dev) only wdio.integration.conf.js runs any, signing in through
 // GOV.UK One Login. In order rather than globbed: the case management journey
@@ -29,10 +32,22 @@
 // neither: each would submit another application on test, beside the
 // workflow's.
 
+/**
+ * The materials each spec applies for, in the order it tries them, taking the
+ * first not yet applied for. No material is in two lists, so no spec can
+ * apply for one another (or its own earlier attempt) already has.
+ */
+export const SPEC_MATERIALS = Object.freeze({
+  workflowReprocessor: ['steel', 'glass'],
+  workflowExporter: ['paper', 'wood', 'fibre'],
+  inYearChanges: ['plastic', 'aluminium']
+})
+
 export const TEST_ENVIRONMENT_INTEGRATION_SPECS = [
   './test/specs/integration/seeded-organisation.integration.js',
   './test/specs/integration/accreditation-workflow.integration.js',
   './test/specs/integration/in-year-changes.integration.js',
+  './test/specs/integration/materials-per-run.integration.js',
   './test/specs/integration/ra-460-sign-out.integration.js'
 ]
 

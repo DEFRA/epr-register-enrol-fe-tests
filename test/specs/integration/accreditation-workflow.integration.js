@@ -23,6 +23,7 @@ import {
   ACCREDITATION_APPLICATIONS_FILE,
   recordAccreditationApplication
 } from '../../helpers/integration-organisation/accreditation-applications.js'
+import { SPEC_MATERIALS } from '../../helpers/integration-organisation/integration-specs.js'
 import { requireSeededOrganisation } from '../../helpers/integration-organisation/index.js'
 import { openRegisterEnrolPage } from '../../helpers/integration-organisation/register-enrol-sign-in.js'
 import {
@@ -107,15 +108,15 @@ import { reportDetails, reportStep } from '../../helpers/report-step.js'
 // is appended to .integration/accreditation-applications.jsonl as it is
 // submitted.
 
-// Reprocessor materials to try first; then any.
-const REPROCESSOR_MATERIALS = ['aluminium']
+// Reprocessor materials, tried in order (integration-specs.js).
+const REPROCESSOR_MATERIALS = SPEC_MATERIALS.workflowReprocessor
 // The exporter materials seeded with overseas sites laid out alike, which its
 // overseas sites task needs some of to keep, and how many of each: as
 // seeded-organisation.js seeds them. Tried in order, skipping one already
 // applied for, so a retry of this spec, which starts again from Test 1,
 // applies for wood (then fibre) rather than finding paper already granted.
 // None is plastic or aluminium, which in-year-changes applies for.
-const EXPORTER_MATERIALS = ['paper', 'wood', 'fibre']
+const EXPORTER_MATERIALS = SPEC_MATERIALS.workflowExporter
 const EXPORTER_SITES = { accredited: 2, registered: 1 }
 
 // Test 3's query response: a different spending split from the one the
@@ -603,8 +604,13 @@ describe(`Accreditation workflow ${accreditationYear} on the run's organisation 
   }
 
   it('Test 1: should apply for reprocessor accreditation', async () => {
+    // Only its own materials, so it never takes one another spec uses.
     await applyForAccreditation(
-      seededRegistrations('reprocessor', REPROCESSOR_MATERIALS, organisation),
+      seededRegistrations(
+        'reprocessor',
+        REPROCESSOR_MATERIALS,
+        organisation
+      ).filter(({ material }) => REPROCESSOR_MATERIALS.includes(material)),
       { isExporter: false }
     )
   })

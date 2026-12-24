@@ -22,6 +22,7 @@ import {
   inYearChanges,
   openAccreditation
 } from '../../helpers/integration-organisation/in-year-changes-journey.js'
+import { SPEC_MATERIALS } from '../../helpers/integration-organisation/integration-specs.js'
 import { requireSeededOrganisation } from '../../helpers/integration-organisation/index.js'
 import { openRegisterEnrolPage } from '../../helpers/integration-organisation/register-enrol-sign-in.js'
 import { reportDetails, reportStep } from '../../helpers/report-step.js'
@@ -65,7 +66,7 @@ const YEAR = Number(process.env.ACCREDITATION_YEAR || 2027)
 // starts on a fresh accreditation; only when neither is free does it reuse a
 // granted one. accreditation-workflow applies for none of them
 // (integration-specs.js).
-const MATERIALS = ['plastic', 'aluminium']
+const MATERIALS = SPEC_MATERIALS.inYearChanges
 const runId = Date.now().toString(36).slice(-5).toUpperCase()
 // An add-ORS approval's effective date must fall in the accreditation year:
 // today, or the year's first day while it is still to come.

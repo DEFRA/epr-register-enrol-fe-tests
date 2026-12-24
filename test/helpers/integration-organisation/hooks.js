@@ -97,6 +97,10 @@ export const seedingFailure = () => seedingError
  * usual. Never throws.
  */
 export async function prepareSeededOrganisationOrRecordFailure() {
+  // When the run started, for materials-per-run to tell this run's
+  // applications from earlier ones. Set before the workers start, so they
+  // inherit it.
+  process.env.INTEGRATION_RUN_STARTED_AT = new Date().toISOString()
   seedingError = undefined
   try {
     await prepareSeededOrganisation()
