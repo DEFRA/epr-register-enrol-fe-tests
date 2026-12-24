@@ -7,7 +7,9 @@
 // onPrepare. wdio.integration.conf.js runs the same ones on their own (npm run
 // test:integration). On the run's one organisation, accreditation-workflow
 // submits one reprocessor and one exporter application and works both through
-// case management.
+// case management. in-year-changes then grants the plastic exporter's
+// accreditation, which no other spec applies for, and makes in-year changes
+// to its overseas sites.
 //
 // Elsewhere (dev) only wdio.integration.conf.js runs any, signing in through
 // GOV.UK One Login. In order rather than globbed: the case management journey
@@ -21,6 +23,7 @@
 export const TEST_ENVIRONMENT_INTEGRATION_SPECS = [
   './test/specs/integration/seeded-organisation.integration.js',
   './test/specs/integration/accreditation-workflow.integration.js',
+  './test/specs/integration/in-year-changes.integration.js',
   './test/specs/integration/ra-460-sign-out.integration.js'
 ]
 

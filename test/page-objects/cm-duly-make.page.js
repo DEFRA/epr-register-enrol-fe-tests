@@ -28,6 +28,29 @@ class CmDulyMakePage extends Page {
     return $('[data-testid="duly-making-submit"]')
   }
 
+  // RA-720: paid by card, the payment date is already known, and the page
+  // instead asks to confirm every document has been submitted.
+  get documentsSubmittedCheckbox() {
+    return $('[data-testid="duly-making-documents-submitted"]')
+  }
+
+  get cardPaymentDate() {
+    return $('[data-testid="duly-making-card-payment-date"]')
+  }
+
+  get paymentReference() {
+    return $('[data-testid="duly-making-payment-reference"]')
+  }
+
+  get errorSummary() {
+    return $('[data-testid="duly-making-error-summary"]')
+  }
+
+  async confirmDocumentsSubmitted() {
+    // GOV.UK checkbox inputs are visually hidden behind their label.
+    await this.clickReliably($('label[for="documentsSubmitted"]'))
+  }
+
   async enterPaymentDate(date) {
     await this.dayInput.waitForDisplayed({ timeout: 30000 })
     await this.dayInput.setValue(String(date.getDate()))
