@@ -138,8 +138,9 @@ export const config = {
   // The deployed environment is reached over the Defra VPN, which now and then
   // drops out from under a run. The seeded-organisation journeys resume where
   // they stopped (the same in-progress application, finished tasks skipped),
-  // so one rerun in a fresh browser carries them through.
-  specFileRetries: 1,
+  // so one rerun in a fresh browser carries them through. SPEC_FILE_RETRIES=0
+  // runs each spec file once, to see whether it passes first time.
+  specFileRetries: Number(process.env.SPEC_FILE_RETRIES ?? 1),
 
   // The Re-Ex frontend, where the journey starts. The register-enrol frontend
   // is reached only by following the in-page hand-off link, so it needs no

@@ -2,7 +2,6 @@ import { browser, expect, $ } from '@wdio/globals'
 import ChangeRequestDetailPage from 'page-objects/change-request-detail.page'
 import ChangeRequestResponsePage from 'page-objects/change-request-response.page'
 import ChangeRequestsPage from 'page-objects/change-requests.page'
-import CmDulyMakePage from 'page-objects/cm-duly-make.page'
 import CmWorkItemPage from 'page-objects/cm-work-item.page'
 import ManageRegistrationAccreditationPage from 'page-objects/manage-registration-accreditation.page'
 import SubmitApplicationPage from 'page-objects/submit-application.page'
@@ -18,6 +17,7 @@ import {
 } from '../../helpers/case-management-journey.js'
 import {
   findSubmissionInCaseManagement,
+  dulyMakeOpenWorkItem,
   grantExporterAccreditation,
   inYearChanges,
   openAccreditation
@@ -143,51 +143,6 @@ describe('In-year changes on a granted exporter accreditation - test environment
   async function openWorkItem(workItemId) {
     await browser.url(`${caseManagementFrontendUrl}/work-items/${workItemId}`)
     await CmWorkItemPage.waitUntilLoaded()
-  }
-
-  // Duly makes the open work item. A card payment has its date already; a
-  // charged item without one is given today's.
-  async function dulyMakeOpenItem({ paymentReference } = {}) {
-    await CmWorkItemPage.startDulyMaking()
-    await expect(browser).toHaveUrl(expect.stringContaining('/duly-make'))
-    await CmDulyMakePage.submitButton.waitForDisplayed({ timeout: 30000 })
-    const details = {
-      charge: (
-        await $('[data-testid="duly-making-charge-amount"]')
-          .getText()
-          .catch(() => '')
-      ).trim(),
-      paymentReference: (
-        await $('[data-testid="duly-making-payment-reference"]')
-          .getText()
-          .catch(() => '')
-      ).trim()
-    }
-    if (paymentReference) {
-      expect(details.paymentReference).toBe(paymentReference)
-    }
-    details.cardPaymentDate = (
-      await CmDulyMakePage.cardPaymentDate.getText().catch(() => '')
-    ).trim()
-    if (await CmDulyMakePage.documentsSubmittedCheckbox.isExisting()) {
-      await CmDulyMakePage.confirmDocumentsSubmitted()
-    } else if (await CmDulyMakePage.dayInput.isExisting()) {
-      await CmDulyMakePage.enterPaymentDate(new Date())
-    }
-    await CmDulyMakePage.completeDulyMaking()
-    await browser.waitUntil(
-      async () =>
-        (await CmWorkItemPage.stateTag.isDisplayed()) ||
-        (await CmDulyMakePage.errorSummary.isDisplayed()),
-      { timeout: 30000, timeoutMsg: 'Duly making did not finish' }
-    )
-    if (await CmDulyMakePage.errorSummary.isDisplayed()) {
-      throw new Error(
-        `Duly making was refused: ${await CmDulyMakePage.errorSummary.getText()}`
-      )
-    }
-    await expect(CmWorkItemPage.stateTag).toHaveText(WORK_ITEM_STATES.dulyMade)
-    return details
   }
 
   // The operator's "Change requests" page: each of the submission's items by
@@ -379,7 +334,7 @@ describe('In-year changes on a granted exporter accreditation - test environment
         `Case management: duly make ${item.requestType} (${item.reference})`,
         async () => {
           await openWorkItem(item.workItemId)
-          const details = await dulyMakeOpenItem()
+          const details = await dulyMakeOpenWorkItem()
           reportDetails(`${item.requestType} payment details`, details)
           item.payment = details
         }
@@ -594,7 +549,9 @@ describe('In-year changes on a granted exporter accreditation - test environment
       `Case management: duly make ${item.reference}`,
       async () => {
         await openWorkItem(item.workItemId)
-        await dulyMakeOpenItem({ paymentReference: payment?.paymentReference })
+        await dulyMakeOpenWorkItem({
+          paymentReference: payment?.paymentReference
+        })
       }
     )
     await reportStep(

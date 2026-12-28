@@ -10,6 +10,7 @@ import AddOrsSiteNamePage from 'page-objects/add-ors-site-name.page'
 import AddToAccreditationPage from 'page-objects/add-to-accreditation.page'
 import ApplicationSubmittedPage from 'page-objects/application-submitted.page'
 import BesEvidencePage from 'page-objects/bes-evidence.page'
+import CmDulyMakePage from 'page-objects/cm-duly-make.page'
 import CmWorkItemPage from 'page-objects/cm-work-item.page'
 import CmWorkItemsPage from 'page-objects/cm-work-items.page'
 import GovukPayPage, { SANDBOX_CARD } from 'page-objects/govuk-pay.page'
@@ -47,11 +48,11 @@ import {
   manageUrl
 } from './seeded-accreditation-journey.js'
 
-// In-year changes on the run's seeded organisation (in-year-changes.
-// integration.js): granting an exporter's accreditation with its registered
-// overseas sites left registered, then the operator's in-year change
-// application (Manage overseas reprocessing sites) and paying for it on
-// GOV.UK Pay.
+// In-year changes on the run's seeded organisation (in-year-changes and
+// tonnage-upgrade integration specs): granting an accreditation (an
+// exporter's with its registered overseas sites left registered), then the
+// operator's in-year change application (Manage overseas reprocessing sites),
+// paying for it on GOV.UK Pay, and duly making it in case management.
 
 const REJECTED_LOADS =
   'Rejected loads are returned to the UK exporter at its own cost and reprocessed at its UK facility.'
@@ -143,8 +144,11 @@ async function testIds(prefix) {
 // leaving its registered ones registered (never added to the application),
 // so they are there to add in year. Returns the material and the registered
 // sites' ORS ids.
-async function completeExporterTasks(applicationId) {
-  const material = await completeOutstandingTasks({ isExporter: false })
+async function completeExporterTasks(applicationId, { tonnageBand } = {}) {
+  const material = await completeOutstandingTasks({
+    isExporter: false,
+    tonnageBand
+  })
   await completeIncompleteOverseasSites(applicationId, {
     section: 'accredited-site'
   })
@@ -172,11 +176,22 @@ async function completeExporterTasks(applicationId) {
       `${registerEnrolFrontendUrl()}/accreditation/task-list/${applicationId}`
     )
   }
-  await completeOutstandingTasks({ isExporter: true })
+  // Confirming the overseas sites can reopen the PERN tonnage task, which is
+  // then done again: on the same band, not on one picked at random.
+  await completeOutstandingTasks({
+    isExporter: true,
+    tonnageBand,
+    tonnageAlreadyDone: true
+  })
   return { material, registeredOrsIds }
 }
 
-async function grantInCaseManagement(organisation, reference) {
+async function grantInCaseManagement(
+  organisation,
+  reference,
+  applicantType = 'Exporter',
+  { tonnageBand } = {}
+) {
   await signInToCaseManagement()
   let workItem
   await reportStep(`Case management: find ${reference}`, () =>
@@ -186,7 +201,7 @@ async function grantInCaseManagement(organisation, reference) {
         try {
           workItem = await findWorkItem({
             organisation: organisation.name,
-            applicantType: 'Exporter',
+            applicantType,
             state: WORK_ITEM_STATES.notStarted,
             reference
           })
@@ -204,6 +219,23 @@ async function grantInCaseManagement(organisation, reference) {
   )
   await CmWorkItemsPage.openWorkItem(workItem.workItemId)
   await CmWorkItemPage.waitUntilLoaded()
+  if (tonnageBand) {
+    // The band the operator chose and saw on the PRN check answers page,
+    // as the submitted application holds it.
+    await reportStep(
+      `Case management: the application's PRN tonnage is ${tonnageBand}`,
+      async () => {
+        const text = await $('main').getText()
+        const submitted = text.match(/PRN tonnage\s+([^\n]+)/)?.[1]?.trim()
+        reportDetails('PRN tonnage', {
+          chosen: tonnageBand,
+          submitted,
+          workItem: await browser.getUrl()
+        })
+        expect(submitted).toBe(tonnageBand)
+      }
+    )
+  }
   await reportStep(
     'Case management: duly make, approve and grant',
     async () => {
@@ -222,19 +254,25 @@ async function grantInCaseManagement(organisation, reference) {
 }
 
 /**
- * Applies for the exporter registration's accreditation for the year, keeping
- * its accredited overseas sites and leaving its registered ones registered,
- * submits it, has case management grant it, and waits until the operator sees
- * it GRANTED. Does nothing but report it when it is GRANTED already, so a rerun
- * on the same organisation (SEEDED_ORGANISATION_ID) goes straight on.
+ * Applies for the registration's accreditation for the year (an exporter's
+ * keeping its accredited overseas sites and leaving its registered ones
+ * registered), submits it, has case management grant it, and waits until the
+ * operator sees it GRANTED. Does nothing but report it when it is GRANTED
+ * already, so a rerun on the same organisation (SEEDED_ORGANISATION_ID) goes
+ * straight on.
  *
+ * @param {object} options
+ * @param {number} options.year
+ * @param {string} [options.tonnageBand] the PRN tonnage band to apply for, by
+ *   its label; one at random when not given
  * @returns {Promise<{status: string, applicationReference?: string, registeredOrsIds?: string[]}>}
  */
-export async function grantExporterAccreditation(
+export async function grantAccreditation(
   organisation,
   registration,
-  { year }
+  { year, tonnageBand }
 ) {
+  const isExporter = registration.wasteProcessingType === 'exporter'
   const status = await openAccreditation(organisation, registration, year)
   if (status === 'GRANTED') {
     return { status }
@@ -249,8 +287,18 @@ export async function grantExporterAccreditation(
   const taskList = await next('/accreditation/task-list/', { timeout: 30000 })
   const applicationId = new URL(taskList).pathname.split('/').pop()
   const { material, registeredOrsIds } = await reportStep(
-    'Operator: complete every task, leaving the registered sites registered',
-    () => completeExporterTasks(applicationId)
+    isExporter
+      ? 'Operator: complete every task, leaving the registered sites registered'
+      : 'Operator: complete every task',
+    async () =>
+      isExporter
+        ? completeExporterTasks(applicationId, { tonnageBand })
+        : {
+            material: await completeOutstandingTasks({
+              isExporter: false,
+              tonnageBand
+            })
+          }
   )
   await TaskListPage.assertAllTasksCompleted({ isExporter: false })
   const applicationReference = await reportStep(
@@ -273,7 +321,12 @@ export async function grantExporterAccreditation(
     applicationReference
   })
 
-  await grantInCaseManagement(organisation, applicationReference)
+  await grantInCaseManagement(
+    organisation,
+    applicationReference,
+    isExporter ? 'Exporter' : 'Reprocessor',
+    { tonnageBand }
+  )
 
   await reportStep('Operator: the application reads GRANTED', () =>
     browser.waitUntil(
@@ -288,6 +341,77 @@ export async function grantExporterAccreditation(
     )
   )
   return { status: 'GRANTED', applicationReference, registeredOrsIds }
+}
+
+// The exporter's, as in-year-changes names it.
+export const grantExporterAccreditation = grantAccreditation
+
+/**
+ * From /pay, pays by card on GOV.UK Pay's sandbox and comes back to the
+ * payment confirmation.
+ *
+ * @returns {Promise<{paymentReference: string, amount: string}>}
+ */
+export async function payByCard(card = SANDBOX_CARD) {
+  await PayPage.payByCard.click()
+  await PayPage.continueButton.click()
+  await GovukPayPage.waitForCardDetails()
+  const amount = (await GovukPayPage.amount.getText().catch(() => '')).trim()
+  await GovukPayPage.payWithCard(card)
+  await waitForUrl(
+    (url) => /\/payment\/return\//.test(new URL(url).pathname),
+    'Did not come back from GOV.UK Pay',
+    { timeout: 90000 }
+  )
+  const reference = $('[data-testid="payment-reference"]')
+  await reference.waitForDisplayed({
+    timeout: 60000,
+    timeoutMsg: `The payment confirmation shows no payment reference: ${await mainText()}`
+  })
+  return { paymentReference: (await reference.getText()).trim(), amount }
+}
+
+/**
+ * Duly makes the case management work item the browser is on. Paid by card,
+ * it confirms the documents are in (the payment date is known); a charged one
+ * otherwise gets today's payment date. Checks the payment reference when
+ * given one.
+ *
+ * @returns {Promise<{charge: string, paymentReference: string, cardPaymentDate: string}>}
+ */
+export async function dulyMakeOpenWorkItem({ paymentReference } = {}) {
+  await CmWorkItemPage.startDulyMaking()
+  await expect(browser).toHaveUrl(expect.stringContaining('/duly-make'))
+  await CmDulyMakePage.submitButton.waitForDisplayed({ timeout: 30000 })
+  const text = async (element) =>
+    (await element.getText().catch(() => '')).trim()
+  const details = {
+    charge: await text(CmDulyMakePage.chargeAmount),
+    paymentReference: await text(CmDulyMakePage.paymentReference),
+    cardPaymentDate: await text(CmDulyMakePage.cardPaymentDate)
+  }
+  if (paymentReference) {
+    expect(details.paymentReference).toBe(paymentReference)
+  }
+  if (await CmDulyMakePage.documentsSubmittedCheckbox.isExisting()) {
+    await CmDulyMakePage.confirmDocumentsSubmitted()
+  } else if (await CmDulyMakePage.dayInput.isExisting()) {
+    await CmDulyMakePage.enterPaymentDate(new Date())
+  }
+  await CmDulyMakePage.completeDulyMaking()
+  await browser.waitUntil(
+    async () =>
+      (await CmWorkItemPage.stateTag.isDisplayed()) ||
+      (await CmDulyMakePage.errorSummary.isDisplayed()),
+    { timeout: 30000, timeoutMsg: 'Duly making did not finish' }
+  )
+  if (await CmDulyMakePage.errorSummary.isDisplayed()) {
+    throw new Error(
+      `Duly making was refused: ${await CmDulyMakePage.errorSummary.getText()}`
+    )
+  }
+  await expect(CmWorkItemPage.stateTag).toHaveText(WORK_ITEM_STATES.dulyMade)
+  return details
 }
 
 // ── In-year changes (Manage overseas reprocessing sites) ────────────────────
@@ -645,31 +769,6 @@ export function inYearChanges(organisation, registration) {
       ? await (await PayPage.references)[0].getText()
       : await UpdateOverseasSitePage.submittedReference.getText()
     return { submissionReference: reference.trim(), charged }
-  }
-
-  /**
-   * From /pay, pays by card on GOV.UK Pay's sandbox and comes back to the
-   * payment confirmation.
-   *
-   * @returns {Promise<{paymentReference: string, amount: string}>}
-   */
-  async function payByCard(card = SANDBOX_CARD) {
-    await PayPage.payByCard.click()
-    await PayPage.continueButton.click()
-    await GovukPayPage.waitForCardDetails()
-    const amount = (await GovukPayPage.amount.getText().catch(() => '')).trim()
-    await GovukPayPage.payWithCard(card)
-    await waitForUrl(
-      (url) => /\/payment\/return\//.test(new URL(url).pathname),
-      'Did not come back from GOV.UK Pay',
-      { timeout: 90000 }
-    )
-    const reference = $('[data-testid="payment-reference"]')
-    await reference.waitForDisplayed({
-      timeout: 60000,
-      timeoutMsg: `The payment confirmation shows no payment reference: ${await mainText()}`
-    })
-    return { paymentReference: (await reference.getText()).trim(), amount }
   }
 
   return {

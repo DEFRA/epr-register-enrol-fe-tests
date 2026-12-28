@@ -1,7 +1,9 @@
 import { expect } from '@wdio/globals'
-import { existsSync, readFileSync } from 'node:fs'
 
-import { ACCREDITATION_APPLICATIONS_FILE } from '../../helpers/integration-organisation/accreditation-applications.js'
+import {
+  applicationsThisRun,
+  materialOf
+} from '../../helpers/integration-organisation/accreditation-applications.js'
 import { SPEC_MATERIALS } from '../../helpers/integration-organisation/integration-specs.js'
 import { requireSeededOrganisation } from '../../helpers/integration-organisation/index.js'
 import { reportDetails } from '../../helpers/report-step.js'
@@ -17,32 +19,6 @@ import { reportDetails } from '../../helpers/report-step.js'
 // since the run started (INTEGRATION_RUN_STARTED_AT, set by onPrepare). A
 // spec's retry records its applications too, so they count.
 
-// A glass registration is recorded by its recycling process
-// (glass_re_melt, glass_other).
-const materialOf = (recorded) =>
-  recorded.startsWith('glass') ? 'glass' : recorded
-
-function applicationsThisRun(organisation) {
-  const startedAt = process.env.INTEGRATION_RUN_STARTED_AT
-  if (!startedAt) {
-    throw new Error(
-      'INTEGRATION_RUN_STARTED_AT is not set: run this spec through wdio.conf.js or wdio.integration.conf.js, whose onPrepare sets it'
-    )
-  }
-  if (!existsSync(ACCREDITATION_APPLICATIONS_FILE)) {
-    return []
-  }
-  return readFileSync(ACCREDITATION_APPLICATIONS_FILE, 'utf8')
-    .split('\n')
-    .filter(Boolean)
-    .map((line) => JSON.parse(line))
-    .filter(
-      (application) =>
-        application.organisationId === organisation.id &&
-        application.submittedAt >= startedAt
-    )
-}
-
 describe("Materials per run on the run's organisation - test environment", function () {
   let applications = []
 
@@ -51,7 +27,7 @@ describe("Materials per run on the run's organisation - test environment", funct
       this.skip()
     }
     const organisation = requireSeededOrganisation()
-    applications = applicationsThisRun(organisation)
+    applications = applicationsThisRun(organisation.id)
     reportDetails(
       'Applications submitted this run',
       applications.map(
@@ -89,10 +65,15 @@ describe("Materials per run on the run's organisation - test environment", funct
 
   it("applies for each material only from its spec's own list", () => {
     const allowed = {
-      reprocessor: SPEC_MATERIALS.workflowReprocessor,
+      reprocessor: [
+        ...SPEC_MATERIALS.workflowReprocessor,
+        ...SPEC_MATERIALS.tonnageReprocessor,
+        ...SPEC_MATERIALS.tonnageRefusedReprocessor
+      ],
       exporter: [
         ...SPEC_MATERIALS.workflowExporter,
-        ...SPEC_MATERIALS.inYearChanges
+        ...SPEC_MATERIALS.inYearChanges,
+        ...SPEC_MATERIALS.tonnageExporter
       ]
     }
     const outside = applications

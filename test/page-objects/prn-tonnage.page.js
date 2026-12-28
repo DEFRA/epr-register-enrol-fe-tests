@@ -54,6 +54,30 @@ class PrnTonnagePage extends Page {
     return label.getText()
   }
 
+  // Chooses the band by its label, e.g. 'Up to 5,000 tonnes', and returns
+  // the label, as selectRandomOption does.
+  async selectBand(label) {
+    const labels = [...(await this.radioLabels)]
+    const inputs = [...(await this.radioInputs)]
+    await labels[0]?.waitForDisplayed()
+    for (const [index, candidate] of labels.entries()) {
+      if ((await candidate.getText()).trim() === label) {
+        // GOV.UK radio inputs are visually hidden behind their labels, so
+        // the label is clicked, and the radio forced should the click miss
+        // (as selectRandomOption does).
+        await this.clickReliably(candidate)
+        if (!(await inputs[index].isSelected())) {
+          await browser.execute((el) => {
+            el.checked = true
+            el.dispatchEvent(new Event('change', { bubbles: true }))
+          }, inputs[index])
+        }
+        return label
+      }
+    }
+    throw new Error(`No PRN tonnage band reads "${label}"`)
+  }
+
   async saveAndContinue() {
     await this.clickReliably(this.saveAndContinueButton)
   }

@@ -1,4 +1,4 @@
-import { appendFileSync, mkdirSync } from 'node:fs'
+import { appendFileSync, existsSync, mkdirSync, readFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -39,5 +39,54 @@ export function recordAccreditationApplication(application) {
       environment: process.env.ENVIRONMENT,
       submittedAt: new Date().toISOString()
     })}\n`
+  )
+}
+
+/**
+ * The applications recorded on the organisation (its id, not its orgId) since
+ * the run started (INTEGRATION_RUN_STARTED_AT, which onPrepare sets), retries
+ * included.
+ *
+ * @param {string} organisationId
+ * @returns {AccreditationApplication[]}
+ */
+export function applicationsThisRun(organisationId) {
+  const startedAt = process.env.INTEGRATION_RUN_STARTED_AT
+  if (!startedAt) {
+    throw new Error(
+      'INTEGRATION_RUN_STARTED_AT is not set: run through wdio.conf.js or wdio.integration.conf.js, whose onPrepare sets it'
+    )
+  }
+  if (!existsSync(ACCREDITATION_APPLICATIONS_FILE)) {
+    return []
+  }
+  return readFileSync(ACCREDITATION_APPLICATIONS_FILE, 'utf8')
+    .split('\n')
+    .filter(Boolean)
+    .map((line) => JSON.parse(line))
+    .filter(
+      (application) =>
+        application.organisationId === organisationId &&
+        application.submittedAt >= startedAt
+    )
+}
+
+// A glass registration is recorded by its recycling process (glass_re_melt,
+// glass_other): both are glass.
+export const materialOf = (recorded) =>
+  recorded.startsWith('glass') ? 'glass' : recorded
+
+/**
+ * The materials applied for on the organisation so far this run, whichever
+ * spec applied, so a spec can choose one not yet used.
+ *
+ * @param {string} organisationId
+ * @returns {Set<string>}
+ */
+export function materialsAppliedForThisRun(organisationId) {
+  return new Set(
+    applicationsThisRun(organisationId).map(({ material }) =>
+      materialOf(material)
+    )
   )
 }

@@ -29,8 +29,9 @@ export async function signInToCaseManagement() {
 }
 
 /**
- * Filters the work item list by organisation and returns the first work item
- * matching the given applicant type and state.
+ * Filters the work item list by organisation (or, given only a reference,
+ * searches it by that reference) and returns the first work item matching
+ * the given applicant type and state.
  *
  * @param {object} options
  * @param {string} options.organisation   Organisation name to search for.
@@ -55,7 +56,14 @@ export async function findWorkItem({
   submissionReference
 }) {
   await CmWorkItemsPage.open()
-  await CmWorkItemsPage.filterApplications(organisation, { applicationType })
+  // The list shows 20 work items a page, so one application of an
+  // organisation with more is searched for by its reference, which no other
+  // work item shares; otherwise the organisation's first page is read.
+  if (reference && !applicationType) {
+    await CmWorkItemsPage.searchByReference(reference)
+  } else {
+    await CmWorkItemsPage.filterApplications(organisation, { applicationType })
+  }
 
   const workItems = await CmWorkItemsPage.workItems()
   // An in-year change card gives its SUB reference with its request count

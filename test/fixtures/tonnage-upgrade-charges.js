@@ -17,6 +17,11 @@ const POUNDS = new Intl.NumberFormat('en-GB', {
   currency: 'GBP'
 })
 
+// The tonnage band line alone (the two bands' fee difference), as the pay
+// page shows it, e.g. "£1,092.00" from UpTo5000 to UpTo10000.
+export const tonnageBandCharge = (from, to) =>
+  POUNDS.format(BAND_FEES_POUNDS[to] - BAND_FEES_POUNDS[from])
+
 // The charge for an upgrade from one band to another, as the pages show it,
 // e.g. "£1,192.00" from UpTo5000 to UpTo10000.
 export const tonnageUpgradeCharge = (from, to) =>

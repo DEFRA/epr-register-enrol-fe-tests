@@ -63,6 +63,12 @@ class CmWorkItemsPage extends Page {
       await this.clickReliably(this.referenceFilterToggle)
     }
     await this.referenceFilterInput.setValue(reference)
+    // The list keeps its filters from one visit to the next, so one an
+    // earlier search left (an organisation) is emptied, not combined.
+    await this.clearFilterInput(
+      this.organisationFilterToggle,
+      this.organisationFilterInput
+    )
     await this.clickReliably(this.applyFiltersButton)
     await this.removeActiveFilter('Your applications')
   }
@@ -88,6 +94,12 @@ class CmWorkItemsPage extends Page {
       await this.clickReliably(this.organisationFilterToggle)
     }
     await this.organisationFilterInput.setValue(name)
+    // As searchByReference empties the organisation, this empties a reference
+    // an earlier search left, which would otherwise hide every other work item.
+    await this.clearFilterInput(
+      this.referenceFilterToggle,
+      this.referenceFilterInput
+    )
     if (applicationType) {
       if (
         (await this.applicationTypeFilterSection.getAttribute('open')) === null
@@ -111,6 +123,20 @@ class CmWorkItemsPage extends Page {
     // filter, which hides every unassigned work item — including one just
     // submitted — so it is removed rather than left to silently empty the list.
     await this.removeActiveFilter('Your applications')
+  }
+
+  // Empties a filter's text input, opening its section first should it be
+  // closed; a section the page does not have is left alone.
+  async clearFilterInput(toggle, input) {
+    if (!(await toggle.isExisting())) {
+      return
+    }
+    if (!(await input.isDisplayed())) {
+      await this.clickReliably(toggle)
+    }
+    if (await input.getValue()) {
+      await input.clearValue()
+    }
   }
 
   async removeActiveFilter(label) {
