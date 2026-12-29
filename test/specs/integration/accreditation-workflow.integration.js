@@ -23,6 +23,7 @@ import {
   ACCREDITATION_APPLICATIONS_FILE,
   recordAccreditationApplication
 } from '../../helpers/integration-organisation/accreditation-applications.js'
+import { SPEC_MATERIALS } from '../../helpers/integration-organisation/integration-specs.js'
 import { requireSeededOrganisation } from '../../helpers/integration-organisation/index.js'
 import { openRegisterEnrolPage } from '../../helpers/integration-organisation/register-enrol-sign-in.js'
 import {
@@ -61,7 +62,9 @@ import { reportDetails, reportStep } from '../../helpers/report-step.js'
 //                  reprocess and export every material, linked to a new Defra
 //                  ID user (whose Defra organisation holds both roles), with
 //                  registered and accredited overseas sites on its paper
-//                  exporter registration
+//                  exporter registration (and on its wood and fibre ones,
+//                  applied for instead when paper already has been, as on a
+//                  retry)
 //   Test 1         apply for reprocessor accreditation, record the application
 //   Test 2         apply for exporter accreditation: keep the accredited
 //                  overseas sites, add the registered one, and add a new site
@@ -105,12 +108,15 @@ import { reportDetails, reportStep } from '../../helpers/report-step.js'
 // is appended to .integration/accreditation-applications.jsonl as it is
 // submitted.
 
-// Reprocessor materials to try first; then any.
-const REPROCESSOR_MATERIALS = ['aluminium']
-// The exporter material seeded with overseas sites, which its overseas sites
-// task needs some of to keep, and how many of each: as seeded-organisation.js
-// seeds them.
-const EXPORTER_MATERIAL = 'paper'
+// Reprocessor materials, tried in order (integration-specs.js).
+const REPROCESSOR_MATERIALS = SPEC_MATERIALS.workflowReprocessor
+// The exporter materials seeded with overseas sites laid out alike, which its
+// overseas sites task needs some of to keep, and how many of each: as
+// seeded-organisation.js seeds them. Tried in order, skipping one already
+// applied for, so a retry of this spec, which starts again from Test 1,
+// applies for fibre rather than finding paper already granted. No other spec
+// applies for either as an exporter (integration-specs.js).
+const EXPORTER_MATERIALS = SPEC_MATERIALS.workflowExporter
 const EXPORTER_SITES = { accredited: 2, registered: 1 }
 
 // Test 3's query response: a different spending split from the one the
@@ -196,8 +202,8 @@ const UPDATE_APPROVAL_NOTE =
 
 describe(`Accreditation workflow ${accreditationYear} on the run's organisation - test environment`, function () {
   let organisation
-  // The names of the paper exporter's overseas sites the organisation is
-  // seeded with.
+  // The names of the overseas sites the organisation is seeded with on the
+  // exporter registration Test 2 applies for.
   let seededSiteNames = []
   // By waste processing type: the registration applied for, and the
   // application's id and reference once submitted.
@@ -276,7 +282,8 @@ describe(`Accreditation workflow ${accreditationYear} on the run's organisation 
       material: registration.glassRecyclingProcess ?? registration.material,
       registrationNumber: registration.registrationNumber,
       applicationId,
-      applicationReference
+      applicationReference,
+      spec: 'accreditation-workflow'
     })
     process.stdout.write(
       `${registration.wasteProcessingType} application ${applicationReference} ` +
@@ -475,6 +482,43 @@ describe(`Accreditation workflow ${accreditationYear} on the run's organisation 
   }
 
   /**
+   * Case management: reopens the work item until `check` passes. The work
+   * item can show Updated a moment before the resubmitted answers reach it,
+   * so a single read can still show what was first submitted. Fails with
+   * check's last error if the answers never arrive.
+   */
+  async function untilWorkItemShows(workItemId, check, timeout = 90000) {
+    let lastError
+    let attempts = 0
+    await browser
+      .waitUntil(
+        async () => {
+          attempts++
+          if (attempts > 1) {
+            await CmWorkItemPage.open(workItemId)
+            await CmWorkItemPage.waitUntilLoaded()
+          }
+          try {
+            await check()
+            return true
+          } catch (error) {
+            lastError = error
+            return false
+          }
+        },
+        { timeout, interval: 5000 }
+      )
+      .catch(() => {
+        throw lastError
+      })
+    if (attempts > 1) {
+      reportDetails('Case management showed the update after', {
+        reads: attempts
+      })
+    }
+  }
+
+  /**
    * Case management: the two-step determination. Approving leaves the work
    * item Approved, pending contact; confirming the applicant has been
    * contacted then grants it.
@@ -562,12 +606,11 @@ describe(`Accreditation workflow ${accreditationYear} on the run's organisation 
     // Fails, saying why, should seeding have failed.
     organisation = requireSeededOrganisation()
 
-    const exporter = organisation.registrations.find(
+    const exporters = organisation.registrations.filter(
       (registration) =>
         registration.wasteProcessingType === 'exporter' &&
-        registration.material === EXPORTER_MATERIAL
+        EXPORTER_MATERIALS.includes(registration.material)
     )
-    seededSiteNames = exporter?.overseasSiteNames ?? []
     reportDetails('Organisation', {
       orgId: organisation.orgId,
       id: organisation.id,
@@ -576,11 +619,16 @@ describe(`Accreditation workflow ${accreditationYear} on the run's organisation 
       defraIdEmail: organisation.email,
       defraIdUserId: organisation.defraUserId ?? null,
       defraOrganisation: organisation.defraOrganisation,
-      paperExporterOverseasSites: seededSiteNames
+      exporterOverseasSites: Object.fromEntries(
+        exporters.map(({ material, overseasSiteNames }) => [
+          material,
+          overseasSiteNames ?? []
+        ])
+      )
     })
-    // A reused organisation (SEEDED_ORGANISATION_ID) may have no paper
-    // exporter; only Tests 2 and 4 need one.
-    if (exporter) {
+    // A reused organisation (SEEDED_ORGANISATION_ID) may have neither, or
+    // only paper; only Tests 2 and 4 need one.
+    for (const exporter of exporters) {
       expect(Object.keys(exporter.overseasSites)).toHaveLength(
         EXPORTER_SITES.accredited + EXPORTER_SITES.registered
       )
@@ -594,22 +642,29 @@ describe(`Accreditation workflow ${accreditationYear} on the run's organisation 
   }
 
   it('Test 1: should apply for reprocessor accreditation', async () => {
+    // Only its own materials, so it never takes one another spec uses.
     await applyForAccreditation(
-      seededRegistrations('reprocessor', REPROCESSOR_MATERIALS, organisation),
+      seededRegistrations(
+        'reprocessor',
+        REPROCESSOR_MATERIALS,
+        organisation
+      ).filter(({ material }) => REPROCESSOR_MATERIALS.includes(material)),
       { isExporter: false }
     )
   })
 
   it('Test 2: should apply for exporter accreditation', async () => {
-    // Paper only: it is the one seeded with the overseas sites the journey
-    // adds to and builds on, so falling back to another material would only
-    // fail later, and less clearly.
+    // Only the materials seeded with the overseas sites the journey adds to
+    // and builds on: falling back to another would only fail later, and less
+    // clearly.
     await applyForAccreditation(
-      seededRegistrations('exporter', [EXPORTER_MATERIAL], organisation).filter(
-        ({ material }) => material === EXPORTER_MATERIAL
+      seededRegistrations('exporter', EXPORTER_MATERIALS, organisation).filter(
+        ({ material }) => EXPORTER_MATERIALS.includes(material)
       ),
       { isExporter: true, completeTasks: completeExporterTasks }
     )
+    seededSiteNames =
+      applications.exporter?.registration.overseasSiteNames ?? []
   })
 
   for (const [type, test] of [
@@ -655,18 +710,22 @@ describe(`Accreditation workflow ${accreditationYear} on the run's organisation 
     await reopenUpdatedWorkItem(workItemId)
     await reportStep(
       'Case management: the updated business plan and sampling plan show',
-      async () => {
-        await expect(
-          $('[data-testid="app-detail-value-business-plan"]')
-        ).toHaveText(
-          expect.stringContaining(
-            `New infrastructure — ${UPDATED_BUSINESS_PLAN[0]}% of PRN income`
+      () =>
+        untilWorkItemShows(workItemId, async () => {
+          await expect(
+            $('[data-testid="app-detail-value-business-plan"]')
+          ).toHaveText(
+            expect.stringContaining(
+              `New infrastructure — ${UPDATED_BUSINESS_PLAN[0]}% of PRN income`
+            ),
+            { wait: 2000 }
           )
-        )
-        await expect(
-          $('[data-testid="app-detail-value-sampling-inspection-plan"]')
-        ).toHaveText(expect.stringContaining(UPDATED_SAMPLING_PLAN))
-      }
+          await expect(
+            $('[data-testid="app-detail-value-sampling-inspection-plan"]')
+          ).toHaveText(expect.stringContaining(UPDATED_SAMPLING_PLAN), {
+            wait: 2000
+          })
+        })
     )
 
     await approveAndConfirmContact()
@@ -714,18 +773,20 @@ describe(`Accreditation workflow ${accreditationYear} on the run's organisation 
     await reopenUpdatedWorkItem(workItemId)
     await reportStep(
       'Case management: the overseas sites and BES evidence the query added show',
-      async () => {
-        // The site and interim site the query added, beside the ones
-        // submitted.
-        await expectOverseasSitesInCaseManagement([
-          ...submittedSiteNames,
-          QUERY_SITE.name,
-          QUERY_INTERIM_SITE.name
-        ])
-        await expect(CmWorkItemPage.besValue).toHaveText(
-          expect.stringContaining(QUERY_SITE.name)
-        )
-      }
+      () =>
+        untilWorkItemShows(workItemId, async () => {
+          // The site and interim site the query added, beside the ones
+          // submitted.
+          await expectOverseasSitesInCaseManagement([
+            ...submittedSiteNames,
+            QUERY_SITE.name,
+            QUERY_INTERIM_SITE.name
+          ])
+          await expect(CmWorkItemPage.besValue).toHaveText(
+            expect.stringContaining(QUERY_SITE.name),
+            { wait: 2000 }
+          )
+        })
     )
 
     await approveAndConfirmContact()

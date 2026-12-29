@@ -74,6 +74,18 @@ if (!headed) {
   chromeArgs.push('--headless=new')
 }
 
+// SPEC_FILE_RETRIES as a whole number of retries, 0 or more; unset, empty or
+// anything else gives the default, 1, so a blank CI variable never turns the
+// VPN-drop retry off unnoticed.
+function specFileRetries(value) {
+  const retries = Number.parseInt(value, 10)
+  return Number.isInteger(retries) &&
+    retries >= 0 &&
+    String(retries) === String(value).trim()
+    ? retries
+    : 1
+}
+
 export const config = {
   runner: 'local',
 
@@ -138,8 +150,9 @@ export const config = {
   // The deployed environment is reached over the Defra VPN, which now and then
   // drops out from under a run. The seeded-organisation journeys resume where
   // they stopped (the same in-progress application, finished tasks skipped),
-  // so one rerun in a fresh browser carries them through.
-  specFileRetries: 1,
+  // so one rerun in a fresh browser carries them through. SPEC_FILE_RETRIES=0
+  // runs each spec file once, to see whether it passes first time.
+  specFileRetries: specFileRetries(process.env.SPEC_FILE_RETRIES),
 
   // The Re-Ex frontend, where the journey starts. The register-enrol frontend
   // is reached only by following the in-page hand-off link, so it needs no

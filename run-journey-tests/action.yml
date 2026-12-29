@@ -36,25 +36,41 @@ runs:
         ref: ${{ inputs.branch }}
 
     # ── Frontend image ─────────────────────────────────────────────────
-    # Falls back to building fe main from source whenever the caller didn't
-    # supply a pre-built tag (e.g. no matching branch found upstream), so we
-    # never silently fall through to a possibly-stale `:latest` image.
+    # Whenever the caller didn't supply a pre-built tag: a matching branch is
+    # built from source, otherwise main's released image is pulled by its
+    # version tag (never a possibly-stale `:latest`).
     - name: Resolve operator-fe branch
       if: inputs.journey-test-pr != 'false' || inputs.epr-register-enrol-fe == ''
       id: operator-fe-branch
       shell: bash
       env:
         HEAD_REF: ${{ github.head_ref }}
+      # A branch of the same name is built from source. Otherwise the
+      # newest release image is pulled from Docker Hub instead of building
+      # main: each merge to main publishes one, tagged with the version, so
+      # it is main's head, and pulling it takes seconds where building took
+      # minutes. Should the pull fail (say the release is still publishing),
+      # main is built as before.
       run: |
         BRANCH="$HEAD_REF"
-        if git ls-remote --heads https://github.com/DEFRA/epr-register-enrol-frontend.git "$BRANCH" | grep -q .; then
+        if [ -n "$BRANCH" ] && git ls-remote --heads https://github.com/DEFRA/epr-register-enrol-frontend.git "$BRANCH" | grep -q .; then
           echo "ref=$BRANCH" >> "$GITHUB_OUTPUT"
+          echo "build=true" >> "$GITHUB_OUTPUT"
+          exit 0
+        fi
+        TAG=$(git ls-remote --tags --refs https://github.com/DEFRA/epr-register-enrol-frontend.git \
+          | sed 's#.*refs/tags/##' | grep -E '^[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -1)
+        if [ -n "$TAG" ] && docker pull --quiet "defradigital/epr-register-enrol-frontend:$TAG"; then
+          echo "Using released image defradigital/epr-register-enrol-frontend:$TAG (main)"
+          echo "image=$TAG" >> "$GITHUB_OUTPUT"
+          echo "build=false" >> "$GITHUB_OUTPUT"
         else
           echo "ref=main" >> "$GITHUB_OUTPUT"
+          echo "build=true" >> "$GITHUB_OUTPUT"
         fi
 
     - name: Checkout operator-fe
-      if: inputs.journey-test-pr != 'false' || inputs.epr-register-enrol-fe == ''
+      if: steps.operator-fe-branch.outputs.build == 'true'
       uses: actions/checkout@v4
       with:
         repository: DEFRA/epr-register-enrol-frontend
@@ -62,7 +78,7 @@ runs:
         path: epr-register-enrol-frontend
 
     - name: Build operator-fe Docker image from source
-      if: inputs.journey-test-pr != 'false' || inputs.epr-register-enrol-fe == ''
+      if: steps.operator-fe-branch.outputs.build == 'true'
       id: docker-operator-fe
       shell: bash
       run: |
@@ -79,16 +95,32 @@ runs:
       shell: bash
       env:
         HEAD_REF: ${{ github.head_ref }}
+      # A branch of the same name is built from source. Otherwise the
+      # newest release image is pulled from Docker Hub instead of building
+      # main: each merge to main publishes one, tagged with the version, so
+      # it is main's head, and pulling it takes seconds where building took
+      # minutes. Should the pull fail (say the release is still publishing),
+      # main is built as before.
       run: |
         BRANCH="$HEAD_REF"
-        if git ls-remote --heads https://github.com/DEFRA/epr-register-enrol-backend.git "$BRANCH" | grep -q .; then
+        if [ -n "$BRANCH" ] && git ls-remote --heads https://github.com/DEFRA/epr-register-enrol-backend.git "$BRANCH" | grep -q .; then
           echo "ref=$BRANCH" >> "$GITHUB_OUTPUT"
+          echo "build=true" >> "$GITHUB_OUTPUT"
+          exit 0
+        fi
+        TAG=$(git ls-remote --tags --refs https://github.com/DEFRA/epr-register-enrol-backend.git \
+          | sed 's#.*refs/tags/##' | grep -E '^[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -1)
+        if [ -n "$TAG" ] && docker pull --quiet "defradigital/epr-register-enrol-backend:$TAG"; then
+          echo "Using released image defradigital/epr-register-enrol-backend:$TAG (main)"
+          echo "image=$TAG" >> "$GITHUB_OUTPUT"
+          echo "build=false" >> "$GITHUB_OUTPUT"
         else
           echo "ref=main" >> "$GITHUB_OUTPUT"
+          echo "build=true" >> "$GITHUB_OUTPUT"
         fi
 
     - name: Checkout operator-be
-      if: inputs.journey-test-pr != 'false' || inputs.epr-register-enrol-be == ''
+      if: steps.operator-be-branch.outputs.build == 'true'
       uses: actions/checkout@v4
       with:
         repository: DEFRA/epr-register-enrol-backend
@@ -100,7 +132,7 @@ runs:
     # own PR check (Run Pull Request Checks) runs them on its branches, and
     # main has passed them.
     - name: Build operator-be Docker image from source
-      if: inputs.journey-test-pr != 'false' || inputs.epr-register-enrol-be == ''
+      if: steps.operator-be-branch.outputs.build == 'true'
       id: docker-operator-be
       shell: bash
       run: |
@@ -132,8 +164,8 @@ runs:
       env:
         E2E_SESSIONS: ${{ inputs.sessions }}
       run: |
-        EPR_REGISTER_ENROL_FRONTEND=${{ steps.docker-operator-fe.outputs.image || inputs.epr-register-enrol-fe }} \
-        EPR_REGISTER_ENROL_BACKEND=${{ steps.docker-operator-be.outputs.image || inputs.epr-register-enrol-be }} \
+        EPR_REGISTER_ENROL_FRONTEND=${{ steps.docker-operator-fe.outputs.image || steps.operator-fe-branch.outputs.image || inputs.epr-register-enrol-fe }} \
+        EPR_REGISTER_ENROL_BACKEND=${{ steps.docker-operator-be.outputs.image || steps.operator-be-branch.outputs.image || inputs.epr-register-enrol-be }} \
         docker compose up --wait --wait-timeout 300 -d --quiet-pull
 
     - name: Run the tests

@@ -37,6 +37,42 @@ class CmWorkItemsPage extends Page {
     return $('[data-testid="filter-section-application-type-toggle"]')
   }
 
+  // RA-863: "Application or submission reference", matched case-insensitively.
+  get referenceFilterSection() {
+    return $('[data-testid="filter-section-application-reference"]')
+  }
+
+  get referenceFilterToggle() {
+    return $('[data-testid="filter-section-application-reference-toggle"]')
+  }
+
+  get referenceFilterInput() {
+    return $('[data-testid="work-items-filter-application-reference"]')
+  }
+
+  /**
+   * Searches the list by an application or submission reference (an in-year
+   * change application's SUB-... reference lists each of its requests).
+   * Removes the "Your applications" filter that applying the form adds.
+   *
+   * @param {string} reference
+   */
+  async searchByReference(reference) {
+    await this.referenceFilterToggle.waitForDisplayed({ timeout: 30000 })
+    if (!(await this.referenceFilterInput.isDisplayed())) {
+      await this.clickReliably(this.referenceFilterToggle)
+    }
+    await this.referenceFilterInput.setValue(reference)
+    // The list keeps its filters from one visit to the next, so one an
+    // earlier search left (an organisation) is emptied, not combined.
+    await this.clearFilterInput(
+      this.organisationFilterToggle,
+      this.organisationFilterInput
+    )
+    await this.clickReliably(this.applyFiltersButton)
+    await this.removeActiveFilter('Your applications')
+  }
+
   // An "Application type" option's checkbox, by value: re-accreditation,
   // new-ors, update-ors, withdraw-ors or tonnage-band-upgrade.
   applicationTypeOption(value) {
@@ -58,6 +94,12 @@ class CmWorkItemsPage extends Page {
       await this.clickReliably(this.organisationFilterToggle)
     }
     await this.organisationFilterInput.setValue(name)
+    // As searchByReference empties the organisation, this empties a reference
+    // an earlier search left, which would otherwise hide every other work item.
+    await this.clearFilterInput(
+      this.referenceFilterToggle,
+      this.referenceFilterInput
+    )
     if (applicationType) {
       if (
         (await this.applicationTypeFilterSection.getAttribute('open')) === null
@@ -81,6 +123,20 @@ class CmWorkItemsPage extends Page {
     // filter, which hides every unassigned work item — including one just
     // submitted — so it is removed rather than left to silently empty the list.
     await this.removeActiveFilter('Your applications')
+  }
+
+  // Empties a filter's text input, opening its section first should it be
+  // closed; a section the page does not have is left alone.
+  async clearFilterInput(toggle, input) {
+    if (!(await toggle.isExisting())) {
+      return
+    }
+    if (!(await input.isDisplayed())) {
+      await this.clickReliably(toggle)
+    }
+    if (await input.getValue()) {
+      await input.clearValue()
+    }
   }
 
   async removeActiveFilter(label) {
@@ -124,9 +180,12 @@ class CmWorkItemsPage extends Page {
    * request count, its site line and its request type; other cards leave
    * those empty.
    *
+   * The organisation line reads "{Org name} ({Org ID})" (RA-739).
+   *
    * @returns {Promise<Array<{workItemId: string, reference: string,
    *   state: string, material: string, applicantType: string,
-   *   submissionReference: string, site: string, requestType: string}>>}
+   *   submissionReference: string, site: string, requestType: string,
+   *   organisation: string, registrationNumber: string}>>}
    */
   async workItems() {
     return browser.execute(() =>
@@ -145,7 +204,9 @@ class CmWorkItemsPage extends Page {
             applicantType: text('applicant-type'),
             submissionReference: text('submission-reference'),
             site: text('application-site'),
-            requestType: text('request-type')
+            requestType: text('request-type'),
+            organisation: text('application-org'),
+            registrationNumber: text('registration-number')
           }
         }
       )

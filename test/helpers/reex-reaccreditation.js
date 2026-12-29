@@ -194,11 +194,19 @@ async function outstandingTask(link) {
  * @param {boolean} options.isExporter  Also complete the two exporter-only tasks.
  * @param {(pageName: string) => Promise<void>} [options.checkPage]  Called on
  *   each page of each task as it is reached, e.g. to run an accessibility check.
+ * @param {string} [options.tonnageBand]  The PRN tonnage band to choose, by
+ *   its label (e.g. 'Up to 5,000 tonnes'); one at random when not given.
+ * @param {boolean} [options.tonnageAlreadyDone]  The tonnage task was done on
+ *   tonnageBand earlier in this journey, so its being complete is expected
+ *   (otherwise, given a band, a completed task fails: it was done on some
+ *   other band, which the task list gives no way back into).
  * @returns {Promise<string>} The material, as this journey names it.
  */
 export async function completeOutstandingTasks({
   isExporter,
-  checkPage = async () => {}
+  checkPage = async () => {},
+  tonnageBand,
+  tonnageAlreadyDone = false
 }) {
   await expect(browser).toHaveUrl(
     expect.stringContaining('/accreditation/task-list/')
@@ -208,7 +216,13 @@ export async function completeOutstandingTasks({
   await checkPage('Task list')
 
   if (await outstandingTask(TaskListPage.PRNTonnageLink)) {
-    await completeTonnage(checkPage)
+    await completeTonnage(checkPage, tonnageBand)
+  } else if (tonnageBand && !tonnageAlreadyDone) {
+    // A completed task has no link back into it, so the band it was done on
+    // stays: fail rather than submit on a band nobody chose.
+    throw new Error(
+      `The PRN tonnage task is already completed, so it cannot be done on ${tonnageBand}: start from an application not yet started`
+    )
   }
 
   if (await outstandingTask(TaskListPage.businessPlanLink)) {
@@ -232,13 +246,15 @@ export async function completeOutstandingTasks({
   return material
 }
 
-async function completeTonnage(checkPage) {
+async function completeTonnage(checkPage, band) {
   await TaskListPage.PRNTonnageLink.click()
   await expect(browser).toHaveUrl(
     expect.stringContaining('/accreditation/tonnage')
   )
   await checkPage('PRN tonnage')
-  const tonnageBand = await PrnTonnagePage.selectRandomOption()
+  const tonnageBand = band
+    ? await PrnTonnagePage.selectBand(band)
+    : await PrnTonnagePage.selectRandomOption()
   await PrnTonnagePage.saveAndContinue()
 
   await expect(browser).toHaveUrl(
