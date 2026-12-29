@@ -1,5 +1,4 @@
-import { browser, $ } from '@wdio/globals'
-import ChangeRequestsPage from 'page-objects/change-requests.page'
+import { browser } from '@wdio/globals'
 import ManageRegistrationAccreditationPage from 'page-objects/manage-registration-accreditation.page'
 import PayPage from 'page-objects/pay.page'
 import SubmitApplicationPage from 'page-objects/submit-application.page'
@@ -7,12 +6,19 @@ import UpgradeTonnageBandPage from 'page-objects/upgrade-tonnage-band.page'
 import UpgradeTonnageReviewPage from 'page-objects/upgrade-tonnage-review.page'
 
 import {
+  TONNAGE_BANDS,
+  TONNAGE_BAND_LABELS,
   tonnageBandCharge,
   tonnageUpgradeCharge
 } from '../../fixtures/tonnage-upgrade-charges.js'
 import { waitForUrl } from '../wait-for-url.js'
 import { registerEnrolFrontendUrl } from './accreditation-links.js'
 import { openRegisterEnrolPage } from './register-enrol-sign-in.js'
+import {
+  mainText,
+  readChangeRequests,
+  waitOrDescribe
+} from './operator-pages.js'
 import { manageUrl } from './seeded-accreditation-journey.js'
 
 // RA-497 in year, on the run's seeded organisation (tonnage-upgrade.
@@ -22,14 +28,9 @@ import { manageUrl } from './seeded-accreditation-journey.js'
 // page.
 
 // The bands by the backend's names, lowest first, with the labels the pages
-// and the PRN tonnage task give them.
-export const BANDS = ['UpTo500', 'UpTo5000', 'UpTo10000', 'Over10000']
-export const BAND_LABELS = {
-  UpTo500: 'Up to 500 tonnes',
-  UpTo5000: 'Up to 5,000 tonnes',
-  UpTo10000: 'Up to 10,000 tonnes',
-  Over10000: 'More than 10,000 tonnes'
-}
+// and the PRN tonnage task give them (test/fixtures/tonnage-upgrade-charges.js).
+export const BANDS = TONNAGE_BANDS
+export const BAND_LABELS = TONNAGE_BAND_LABELS
 
 export const ADMIN_FEE = '£100.00'
 
@@ -41,15 +42,6 @@ export const bandsAtOrBelow = (band) => BANDS.slice(0, BANDS.indexOf(band) + 1)
 
 export { tonnageBandCharge, tonnageUpgradeCharge }
 
-const mainText = async () =>
-  (
-    await $('main')
-      .getText()
-      .catch(() => '(no main)')
-  )
-    .replace(/\s+/g, ' ')
-    .slice(0, 1500)
-
 /**
  * @param {import('./seeded-organisation.js').SeededOrganisation} organisation
  * @param {import('./seeded-organisation.js').SeededRegistration} registration
@@ -57,8 +49,7 @@ const mainText = async () =>
 export function tonnageUpgrade(organisation, registration) {
   const manage = () =>
     manageUrl(registerEnrolFrontendUrl(), registration, organisation)
-  const changeRequestsUrl = (submissionReference) =>
-    `${manage()}/change-requests?reference=${encodeURIComponent(submissionReference)}`
+  const changeRequestsUrl = () => `${manage()}/change-requests`
 
   /**
    * Follows the manage page's Upgrade tonnage link, as an operator would, and
@@ -67,11 +58,13 @@ export function tonnageUpgrade(organisation, registration) {
    */
   async function followUpgradeTonnageLink() {
     await openRegisterEnrolPage(manage(), organisation.email)
-    await ManageRegistrationAccreditationPage.upgradeTonnageLink.waitForDisplayed(
-      {
-        timeout: 30000,
-        timeoutMsg: `${registration.registrationNumber}'s manage page has no Upgrade tonnage link: ${await mainText()}`
-      }
+    await waitOrDescribe(
+      () =>
+        ManageRegistrationAccreditationPage.upgradeTonnageLink.waitForDisplayed(
+          { timeout: 30000 }
+        ),
+      async () =>
+        `${registration.registrationNumber}'s manage page has no Upgrade tonnage link: ${await mainText()}`
     )
     await ManageRegistrationAccreditationPage.openUpgradeTonnage()
     return new URL(await browser.getUrl()).pathname
@@ -79,10 +72,12 @@ export function tonnageUpgrade(organisation, registration) {
 
   /** The band page: its "Your current tonnage is ..." and the bands offered. */
   async function readBandPage() {
-    await UpgradeTonnageBandPage.pageHeading.waitForDisplayed({
-      timeout: 30000,
-      timeoutMsg: `The Upgrade tonnage band page did not show: ${await mainText()}`
-    })
+    await waitOrDescribe(
+      () =>
+        UpgradeTonnageBandPage.pageHeading.waitForDisplayed({ timeout: 30000 }),
+      async () =>
+        `The Upgrade tonnage band page did not show: ${await mainText()}`
+    )
     return {
       currentBand: (await UpgradeTonnageBandPage.currentBand.getText()).trim(),
       offered: await UpgradeTonnageBandPage.bandValues()
@@ -164,21 +159,12 @@ export function tonnageUpgrade(organisation, registration) {
   }
 
   /** The submission's rows on the operator's change requests page. */
-  async function changeRequests(submissionReference) {
-    await openRegisterEnrolPage(
-      changeRequestsUrl(submissionReference),
+  function changeRequests(submissionReference) {
+    return readChangeRequests(
+      changeRequestsUrl(),
+      submissionReference,
       organisation.email
     )
-    await ChangeRequestsPage.table.waitForDisplayed({ timeout: 30000 })
-    const rows = []
-    for (const id of await ChangeRequestsPage.rowItemIds()) {
-      rows.push({
-        id,
-        type: (await ChangeRequestsPage.type(id).getText()).trim(),
-        status: (await ChangeRequestsPage.status(id).getText()).trim()
-      })
-    }
-    return rows
   }
 
   return {

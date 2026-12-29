@@ -2,7 +2,8 @@ import { expect } from '@wdio/globals'
 
 import {
   applicationsThisRun,
-  materialOf
+  materialOf,
+  registrationKey
 } from '../../helpers/integration-organisation/accreditation-applications.js'
 import { SPEC_MATERIALS } from '../../helpers/integration-organisation/integration-specs.js'
 import { requireSeededOrganisation } from '../../helpers/integration-organisation/index.js'
@@ -10,9 +11,10 @@ import { reportDetails } from '../../helpers/report-step.js'
 
 // Run after the specs that apply for accreditation on the run's organisation
 // (integration-specs.js): checks that no two of the applications they
-// submitted in this run share a material, so none of them reopened an
-// accreditation another had already applied for, and that each is one of
-// its spec's own materials (SPEC_MATERIALS).
+// submitted in this run share a registration (waste processing type and
+// material), so none of them reopened an accreditation another had already
+// applied for, and that each is one of its spec's own materials
+// (SPEC_MATERIALS).
 //
 // Reads .integration/accreditation-applications.jsonl, where each spec
 // records an application as it submits it: those on this run's organisation
@@ -50,15 +52,13 @@ describe("Materials per run on the run's organisation - test environment", funct
     expect(applications.length).toBeGreaterThanOrEqual(1)
   })
 
-  it('gives every application this run a different material', () => {
-    const byMaterial = Object.groupBy(applications, ({ material }) =>
-      materialOf(material)
-    )
-    const shared = Object.entries(byMaterial)
+  it('gives every application this run a different registration', () => {
+    const byRegistration = Object.groupBy(applications, registrationKey)
+    const shared = Object.entries(byRegistration)
       .filter(([, sharing]) => sharing.length > 1)
       .map(
-        ([material, sharing]) =>
-          `${material}: ${sharing.map(({ wasteProcessingType, applicationReference }) => `${wasteProcessingType} ${applicationReference}`).join(', ')}`
+        ([registration, sharing]) =>
+          `${registration}: ${sharing.map(({ spec, applicationReference }) => `${applicationReference} (${spec ?? 'unknown spec'})`).join(', ')}`
       )
     expect(shared).toEqual([])
   })

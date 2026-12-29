@@ -12,6 +12,16 @@ const BAND_FEES_POUNDS = {
 
 const ADMIN_FEE_POUNDS = 100
 
+// The bands by the backend's names, lowest first, with the labels the PRN
+// tonnage task and the upgrade pages give them.
+export const TONNAGE_BANDS = Object.keys(BAND_FEES_POUNDS)
+export const TONNAGE_BAND_LABELS = Object.freeze({
+  UpTo500: 'Up to 500 tonnes',
+  UpTo5000: 'Up to 5,000 tonnes',
+  UpTo10000: 'Up to 10,000 tonnes',
+  Over10000: 'More than 10,000 tonnes'
+})
+
 const POUNDS = new Intl.NumberFormat('en-GB', {
   style: 'currency',
   currency: 'GBP'

@@ -18,13 +18,14 @@ import {
 import {
   findSubmissionInCaseManagement,
   dulyMakeOpenWorkItem,
-  grantExporterAccreditation,
+  grantAccreditation,
   inYearChanges,
   openAccreditation
 } from '../../helpers/integration-organisation/in-year-changes-journey.js'
+import { ownMaterialsThisRun } from '../../helpers/integration-organisation/accreditation-applications.js'
 import { SPEC_MATERIALS } from '../../helpers/integration-organisation/integration-specs.js'
 import { requireSeededOrganisation } from '../../helpers/integration-organisation/index.js'
-import { openRegisterEnrolPage } from '../../helpers/integration-organisation/register-enrol-sign-in.js'
+import { readChangeRequests } from '../../helpers/integration-organisation/operator-pages.js'
 import { reportDetails, reportStep } from '../../helpers/report-step.js'
 import { waitForPath } from '../../helpers/wait-for-url.js'
 
@@ -61,12 +62,15 @@ import { waitForPath } from '../../helpers/wait-for-url.js'
 
 const YEAR = Number(process.env.ACCREDITATION_YEAR || 2027)
 // The exporter materials this spec applies for, in order, each seeded with
-// approved and registered overseas sites (seeded-organisation.js). Setup takes
-// the first not yet applied for, so a rerun or retry on the same organisation
-// starts on a fresh accreditation; only when neither is free does it reuse a
-// granted one. accreditation-workflow applies for none of them
-// (integration-specs.js).
+// approved and registered overseas sites (seeded-organisation.js). A retry
+// of this spec (wdio reruns a failed spec file from the start) goes on with
+// the accreditation its earlier attempt was granted. Otherwise Setup takes
+// the first not yet applied for, so a rerun on the same organisation starts
+// on a fresh accreditation; only when neither is free does it reuse a granted
+// one. No other spec applies for either as an exporter (integration-specs.js).
 const MATERIALS = SPEC_MATERIALS.inYearChanges
+// How this spec records its applications (accreditation-applications.js).
+const SPEC = 'in-year-changes'
 const runId = Date.now().toString(36).slice(-5).toUpperCase()
 // An add-ORS approval's effective date must fall in the accreditation year:
 // today, or the year's first day while it is still to come.
@@ -127,7 +131,6 @@ describe('In-year changes on a granted exporter accreditation - test environment
   let registration
   let iyc
   let granted = false
-  let test1 = {}
 
   // Case management: the work item for one request type of the submission.
   const itemOfType = (items, pattern) => {
@@ -141,38 +144,32 @@ describe('In-year changes on a granted exporter accreditation - test environment
   }
 
   async function openWorkItem(workItemId) {
-    await browser.url(`${caseManagementFrontendUrl}/work-items/${workItemId}`)
+    await CmWorkItemPage.open(workItemId)
     await CmWorkItemPage.waitUntilLoaded()
   }
 
   // The operator's "Change requests" page: each of the submission's items by
   // its row's text, with its status.
-  async function operatorItems(submissionReference) {
-    await openRegisterEnrolPage(
-      `${iyc.changeRequestsUrl()}?reference=${encodeURIComponent(submissionReference)}`,
+  function operatorItems(submissionReference) {
+    return readChangeRequests(
+      iyc.changeRequestsUrl(),
+      submissionReference,
       organisation.email
     )
-    await ChangeRequestsPage.table.waitForDisplayed({ timeout: 30000 })
-    const items = []
-    for (const id of await ChangeRequestsPage.rowItemIds()) {
-      items.push({
-        id,
-        text: (await ChangeRequestsPage.row(id).getText())
-          .replace(/\s+/g, ' ')
-          .trim(),
-        status: (await ChangeRequestsPage.status(id).getText()).trim()
-      })
-    }
-    return items
   }
 
   before(function () {
     organisation = requireSeededOrganisation()
   })
 
-  // The first of MATERIALS whose accreditation can still be applied for, or
-  // failing that the first already granted.
+  // On a retry, the accreditation this spec's earlier attempt was granted;
+  // otherwise the first of MATERIALS whose accreditation can still be applied
+  // for, or failing that the first already granted.
   async function chooseRegistration() {
+    const own = ownMaterialsThisRun(organisation.id, {
+      wasteProcessingType: 'exporter',
+      spec: SPEC
+    })
     const candidates = MATERIALS.map((material) =>
       organisation.registrations.find(
         (candidate) =>
@@ -183,6 +180,15 @@ describe('In-year changes on a granted exporter accreditation - test environment
     ).filter(Boolean)
     const statuses = []
     let granted
+    for (const candidate of candidates.filter(({ material }) =>
+      own.has(material)
+    )) {
+      const status = await openAccreditation(organisation, candidate, YEAR)
+      statuses.push(`${candidate.material} (this spec's): ${status}`)
+      if (status === 'GRANTED') {
+        return { registration: candidate, statuses }
+      }
+    }
     for (const candidate of candidates) {
       const status = await openAccreditation(organisation, candidate, YEAR)
       statuses.push(`${candidate.material}: ${status}`)
@@ -213,13 +219,10 @@ describe('In-year changes on a granted exporter accreditation - test environment
       statuses: chosen.statuses
     })
     iyc = inYearChanges(organisation, registration)
-    const result = await grantExporterAccreditation(
-      organisation,
-      registration,
-      {
-        year: YEAR
-      }
-    )
+    const result = await grantAccreditation(organisation, registration, {
+      year: YEAR,
+      spec: SPEC
+    })
     reportDetails('Accreditation', result)
 
     // A draft request holds its site: no Change or Add to accreditation on it.
@@ -292,7 +295,6 @@ describe('In-year changes on a granted exporter accreditation - test environment
     reportDetails('Payment', payment)
     expect(payment.paymentReference).not.toBe('')
     const { submissionReference } = submitted
-    test1 = { submissionReference, ...payment }
 
     // ── Case management: the submission ───────────────────────────────────
     await signInToCaseManagement()
@@ -488,7 +490,6 @@ describe('In-year changes on a granted exporter accreditation - test environment
         expect(item.status).toMatch(/granted|approved/i)
       }
     })
-    test1.done = true
   })
 
   it('Test 2: refuses a change application, and the operator sees it refused', async function () {

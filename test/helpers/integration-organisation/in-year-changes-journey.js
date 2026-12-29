@@ -42,6 +42,7 @@ import {
   registerEnrolFrontendUrl
 } from './accreditation-links.js'
 import { recordAccreditationApplication } from './accreditation-applications.js'
+import { mainText, waitOrDescribe } from './operator-pages.js'
 import { openRegisterEnrolPage } from './register-enrol-sign-in.js'
 import {
   completeIncompleteOverseasSites,
@@ -66,15 +67,6 @@ const BASEL_CODES = {
   fibre: 'B3020'
 }
 export const baselCodeFor = (material) => BASEL_CODES[material] ?? 'B3020'
-
-const mainText = async () =>
-  (
-    await $('main')
-      .getText()
-      .catch(() => '(no main)')
-  )
-    .replace(/\s+/g, ' ')
-    .slice(0, 1500)
 
 // waitForPath, saying where the browser got to instead when it fails. A
 // suffix ending in / is a path prefix still to be followed by an id.
@@ -194,28 +186,34 @@ async function grantInCaseManagement(
 ) {
   await signInToCaseManagement()
   let workItem
+  // findWorkItem's own error says what the list held instead, so the last
+  // one is kept for the failure.
+  let lastError
   await reportStep(`Case management: find ${reference}`, () =>
     // Case management lists a submission once it has processed it.
-    browser.waitUntil(
-      async () => {
-        try {
-          workItem = await findWorkItem({
-            organisation: organisation.name,
-            applicantType,
-            state: WORK_ITEM_STATES.notStarted,
-            reference
-          })
-          return true
-        } catch {
-          return false
-        }
-      },
-      {
-        timeout: 2 * 60 * 1000,
-        interval: 10000,
-        timeoutMsg: `Case management never listed ${reference} for ${organisation.name}`
-      }
-    )
+    browser
+      .waitUntil(
+        async () => {
+          try {
+            workItem = await findWorkItem({
+              organisation: organisation.name,
+              applicantType,
+              state: WORK_ITEM_STATES.notStarted,
+              reference
+            })
+            return true
+          } catch (error) {
+            lastError = error
+            return false
+          }
+        },
+        { timeout: 2 * 60 * 1000, interval: 10000 }
+      )
+      .catch(() => {
+        throw new Error(
+          `Case management never listed ${reference} for ${organisation.name}: ${lastError?.message ?? 'no attempt finished'}`
+        )
+      })
   )
   await CmWorkItemsPage.openWorkItem(workItem.workItemId)
   await CmWorkItemPage.waitUntilLoaded()
@@ -265,12 +263,14 @@ async function grantInCaseManagement(
  * @param {number} options.year
  * @param {string} [options.tonnageBand] the PRN tonnage band to apply for, by
  *   its label; one at random when not given
+ * @param {string} [options.spec] the integration spec applying, recorded with
+ *   the application
  * @returns {Promise<{status: string, applicationReference?: string, registeredOrsIds?: string[]}>}
  */
 export async function grantAccreditation(
   organisation,
   registration,
-  { year, tonnageBand }
+  { year, tonnageBand, spec }
 ) {
   const isExporter = registration.wasteProcessingType === 'exporter'
   const status = await openAccreditation(organisation, registration, year)
@@ -318,7 +318,8 @@ export async function grantAccreditation(
     material: registration.material,
     registrationNumber: registration.registrationNumber,
     applicationId,
-    applicationReference
+    applicationReference,
+    spec
   })
 
   await grantInCaseManagement(
@@ -343,9 +344,6 @@ export async function grantAccreditation(
   return { status: 'GRANTED', applicationReference, registeredOrsIds }
 }
 
-// The exporter's, as in-year-changes names it.
-export const grantExporterAccreditation = grantAccreditation
-
 /**
  * From /pay, pays by card on GOV.UK Pay's sandbox and comes back to the
  * payment confirmation.
@@ -364,10 +362,11 @@ export async function payByCard(card = SANDBOX_CARD) {
     { timeout: 90000 }
   )
   const reference = $('[data-testid="payment-reference"]')
-  await reference.waitForDisplayed({
-    timeout: 60000,
-    timeoutMsg: `The payment confirmation shows no payment reference: ${await mainText()}`
-  })
+  await waitOrDescribe(
+    () => reference.waitForDisplayed({ timeout: 60000 }),
+    async () =>
+      `The payment confirmation shows no payment reference: ${await mainText()}`
+  )
   return { paymentReference: (await reference.getText()).trim(), amount }
 }
 

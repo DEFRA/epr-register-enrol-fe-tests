@@ -9,7 +9,10 @@ import {
   refuseWorkItem,
   signInToCaseManagement
 } from '../../helpers/case-management-journey.js'
-import { materialsAppliedForThisRun } from '../../helpers/integration-organisation/accreditation-applications.js'
+import {
+  materialsAppliedForThisRun,
+  ownMaterialsThisRun
+} from '../../helpers/integration-organisation/accreditation-applications.js'
 import {
   dulyMakeOpenWorkItem,
   findSubmissionInCaseManagement,
@@ -32,9 +35,11 @@ import { reportDetails, reportStep } from '../../helpers/report-step.js'
 
 // RA-497 in year, on the run's seeded organisation: a tonnage band upgrade on
 // a granted accreditation, for an exporter and for a reprocessor, each
-// granted, and for another reprocessor, refused. Each is on a material no
-// other application this run has used (materials-per-run checks it): the
-// first of its list (SPEC_MATERIALS) not yet applied for.
+// granted, and for another reprocessor, refused. Each is on a registration no
+// other spec has applied for this run (materials-per-run checks it): its one
+// material (SPEC_MATERIALS). A retry of this spec reuses the accreditation
+// its earlier attempt was granted, and says so if that attempt left it part
+// way.
 //
 // For each, in order, each skipping when the one before did not get as far
 // as it needs:
@@ -57,6 +62,9 @@ import { reportDetails, reportStep } from '../../helpers/report-step.js'
 
 const YEAR = Number(process.env.ACCREDITATION_YEAR || 2027)
 const runId = Date.now().toString(36).slice(-5).toUpperCase()
+
+// How this spec records its applications (accreditation-applications.js).
+const SPEC = 'tonnage-upgrade'
 
 const FROM = 'UpTo500'
 const TO = 'UpTo5000'
@@ -84,7 +92,8 @@ const SCENARIOS = [
 
 describe('Tonnage band upgrades in year on granted accreditations - test environment', function () {
   let organisation
-  // Materials this spec has chosen, beside those applied for this run.
+  // Registrations this spec has chosen ("type material"), beside those
+  // applied for this run.
   const chosen = new Set()
 
   before(function () {
@@ -100,17 +109,26 @@ describe('Tonnage band upgrades in year on granted accreditations - test environ
   }
 
   async function openWorkItem(workItemId) {
-    await browser.url(`${caseManagementFrontendUrl}/work-items/${workItemId}`)
+    await CmWorkItemPage.open(workItemId)
     await CmWorkItemPage.waitUntilLoaded()
   }
 
-  // The first registration of the type on one of `materials`, not applied for
-  // this run, whose accreditation is not started yet.
+  // The first registration of the type on one of `materials` that no other
+  // spec has applied for this run, whose accreditation is not started yet;
+  // or, on a retry, the one this spec's earlier attempt was granted.
   async function chooseRegistration({ wasteProcessingType, materials }) {
-    const used = materialsAppliedForThisRun(organisation.id)
+    const used = materialsAppliedForThisRun(organisation.id, {
+      wasteProcessingType,
+      exceptSpec: SPEC
+    })
+    const own = ownMaterialsThisRun(organisation.id, {
+      wasteProcessingType,
+      spec: SPEC
+    })
     const statuses = []
     for (const material of materials) {
-      if (used.has(material) || chosen.has(material)) {
+      const key = `${wasteProcessingType} ${material}`
+      if (used.has(material) || chosen.has(key)) {
         statuses.push(`${material}: used this run`)
         continue
       }
@@ -131,8 +149,20 @@ describe('Tonnage band upgrades in year on granted accreditations - test environ
       // Not one in progress: its PRN tonnage task may be done already, on
       // another band, which the task list then offers no way back into.
       if (status === 'NOT STARTED') {
-        chosen.add(material)
+        chosen.add(key)
         return { registration, statuses }
+      }
+      if (own.has(material)) {
+        // A retry: this spec's earlier attempt applied for it.
+        // grantAccreditation goes straight on from a granted one. Left part
+        // way (submitted, or in case management), it cannot be picked up.
+        if (status === 'GRANTED') {
+          chosen.add(key)
+          return { registration, statuses, resumed: true }
+        }
+        throw new Error(
+          `This spec's earlier attempt applied for the ${material} ${wasteProcessingType} accreditation and left it ${status}, which a retry cannot pick up: rerun on a freshly seeded organisation`
+        )
       }
     }
     throw new Error(
@@ -147,18 +177,20 @@ describe('Tonnage band upgrades in year on granted accreditations - test environ
     const state = {}
 
     it(`${title}: grants its accreditation on ${BAND_LABELS[FROM]}, on a material not used this run`, async function () {
-      const { registration, statuses } = await reportStep(
+      const { registration, statuses, resumed } = await reportStep(
         `Operator: choose a ${scenario.wasteProcessingType} material not used this run (${scenario.materials.join(', ')})`,
         () => chooseRegistration(scenario)
       )
       reportDetails(`${title} registration`, {
         material: registration.material,
         registrationNumber: registration.registrationNumber,
-        statuses
+        statuses,
+        resumed: Boolean(resumed)
       })
       const result = await grantAccreditation(organisation, registration, {
         year: YEAR,
-        tonnageBand: BAND_LABELS[FROM]
+        tonnageBand: BAND_LABELS[FROM],
+        spec: SPEC
       })
       reportDetails(`${title} accreditation`, result)
 

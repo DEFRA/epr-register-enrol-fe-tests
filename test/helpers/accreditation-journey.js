@@ -18,6 +18,10 @@ import { addOverseasSiteViaWizard } from './overseas-site-wizard.js'
 import { addInterimSite } from './interim-site-journey.js'
 import { disposableYear } from './disposable-year.js'
 import { uploadEvidenceForSitesNeedingIt } from './bes-evidence-journey.js'
+import {
+  TONNAGE_BANDS,
+  TONNAGE_BAND_LABELS
+} from '../fixtures/tonnage-upgrade-charges.js'
 
 const TASK_LIST_PATH = '/accreditation/task-list/'
 
@@ -183,12 +187,9 @@ export async function submitExporterApplicationForYear(
 }
 
 // RA-424: the four PRN tonnage bands, in display order, as they must now read.
-const EXPECTED_TONNAGE_LABELS = [
-  'Up to 500 tonnes',
-  'Up to 5,000 tonnes',
-  'Up to 10,000 tonnes',
-  'More than 10,000 tonnes'
-]
+const EXPECTED_TONNAGE_LABELS = TONNAGE_BANDS.map(
+  (band) => TONNAGE_BAND_LABELS[band]
+)
 
 const DEFAULT_BUSINESS_PLAN_PERCENTAGES = [15, 15, 15, 15, 15, 15, 10]
 

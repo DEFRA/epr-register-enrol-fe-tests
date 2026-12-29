@@ -70,13 +70,18 @@ class GovukPayPage {
   }
 
   async waitForCardDetails() {
-    await browser.waitUntil(
-      async () => (await browser.getUrl()).includes('/card_details/'),
-      {
-        timeout: 60000,
-        timeoutMsg: `Did not reach GOV.UK Pay's card details page (at ${await browser.getUrl()})`
-      }
-    )
+    // The message is built once the wait gives up, so it says where the
+    // browser got to rather than where it started.
+    try {
+      await browser.waitUntil(
+        async () => (await browser.getUrl()).includes('/card_details/'),
+        { timeout: 60000 }
+      )
+    } catch {
+      throw new Error(
+        `Did not reach GOV.UK Pay's card details page (at ${await browser.getUrl()})`
+      )
+    }
     await this.cardNumber.waitForDisplayed({ timeout: 30000 })
   }
 

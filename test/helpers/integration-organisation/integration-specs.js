@@ -10,23 +10,31 @@
 // case management. in-year-changes then grants the plastic exporter's
 // accreditation and makes in-year changes to its overseas sites.
 //
-// No two applications of a run share a material, so no spec finds an
-// accreditation another (or its own earlier attempt, as wdio retries a failed
-// spec file from the start) has already applied for. Each tries its list in
-// order, taking the first not yet applied for:
+// No two specs of a run apply for the same registration (waste processing
+// type and material), so none finds an accreditation another has applied
+// for. Each records its applications with its name, and tries its list in
+// order, taking the first no other spec has applied for this run:
 //
 //   accreditation-workflow  reprocessor: steel, then glass
-//                           exporter: paper, then wood, then fibre (seeded
-//                           alike)
-//   in-year-changes         exporter: plastic, then aluminium; a granted one
-//                           is reused only once neither is free
+//                           exporter: paper, then fibre (seeded alike)
+//   in-year-changes         exporter: plastic, then aluminium
 //   tonnage-upgrade         one material each, no fallback: exporter wood,
 //                           granted reprocessor aluminium, refused
 //                           reprocessor fibre
 //
-// as SPEC_MATERIALS below, which the specs read. The first choices never
-// overlap; the later ones are fallbacks for a retried spec. materials-per-run,
-// run after them, fails should two applications of one run share a material.
+// as SPEC_MATERIALS below, which the specs read. The first choices are six
+// different materials, so a run with no retries gives every application its
+// own. The lists of one waste processing type never overlap, so a fallback
+// never takes another spec's material of that type; across types a fallback
+// may share a material name (exporter fibre, reprocessor fibre), which are
+// different registrations.
+//
+// wdio retries a failed spec file from the start. in-year-changes and
+// tonnage-upgrade then reuse the accreditation their own earlier attempt was
+// granted; accreditation-workflow, whose application its earlier attempt may
+// have left part way through case management, moves on to its fallback.
+// materials-per-run, run after them, fails should two applications of one
+// run share a registration.
 //
 // Elsewhere (dev) only wdio.integration.conf.js runs any, signing in through
 // GOV.UK One Login. In order rather than globbed: the case management journey
@@ -43,7 +51,7 @@
  */
 export const SPEC_MATERIALS = Object.freeze({
   workflowReprocessor: ['steel', 'glass'],
-  workflowExporter: ['paper', 'wood', 'fibre'],
+  workflowExporter: ['paper', 'fibre'],
   inYearChanges: ['plastic', 'aluminium'],
   // One material each, no fallback: a tonnage scenario whose material is
   // already used this run fails rather than taking another.

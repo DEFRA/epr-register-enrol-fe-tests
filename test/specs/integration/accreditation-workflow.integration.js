@@ -114,8 +114,8 @@ const REPROCESSOR_MATERIALS = SPEC_MATERIALS.workflowReprocessor
 // overseas sites task needs some of to keep, and how many of each: as
 // seeded-organisation.js seeds them. Tried in order, skipping one already
 // applied for, so a retry of this spec, which starts again from Test 1,
-// applies for wood (then fibre) rather than finding paper already granted.
-// None is plastic or aluminium, which in-year-changes applies for.
+// applies for fibre rather than finding paper already granted. No other spec
+// applies for either as an exporter (integration-specs.js).
 const EXPORTER_MATERIALS = SPEC_MATERIALS.workflowExporter
 const EXPORTER_SITES = { accredited: 2, registered: 1 }
 
@@ -282,7 +282,8 @@ describe(`Accreditation workflow ${accreditationYear} on the run's organisation 
       material: registration.glassRecyclingProcess ?? registration.material,
       registrationNumber: registration.registrationNumber,
       applicationId,
-      applicationReference
+      applicationReference,
+      spec: 'accreditation-workflow'
     })
     process.stdout.write(
       `${registration.wasteProcessingType} application ${applicationReference} ` +

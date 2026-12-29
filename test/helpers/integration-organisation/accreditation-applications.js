@@ -27,6 +27,9 @@ export const ACCREDITATION_APPLICATIONS_FILE = resolve(
  * @property {string} registrationNumber
  * @property {string} applicationId
  * @property {string} applicationReference
+ * @property {string} [spec] the integration spec that applied, e.g.
+ *   'tonnage-upgrade', so a retry of it can tell its own applications from
+ *   another spec's
  */
 
 /** @param {AccreditationApplication} application */
@@ -76,17 +79,56 @@ export function applicationsThisRun(organisationId) {
 export const materialOf = (recorded) =>
   recorded.startsWith('glass') ? 'glass' : recorded
 
+// An application's registration: its waste processing type and material. A
+// reprocessor and an exporter registration of one material are different
+// registrations, each with its own accreditation.
+export const registrationKey = ({ wasteProcessingType, material }) =>
+  `${wasteProcessingType} ${materialOf(material)}`
+
 /**
- * The materials applied for on the organisation so far this run, whichever
- * spec applied, so a spec can choose one not yet used.
+ * The materials of `wasteProcessingType` applied for on the organisation so
+ * far this run by any spec but `exceptSpec`, so a spec can choose one no
+ * other spec has used. Its own (from an earlier attempt, as wdio retries a
+ * failed spec file from the start) are left out, for it to reuse.
  *
  * @param {string} organisationId
+ * @param {{wasteProcessingType: string, exceptSpec?: string}} options
  * @returns {Set<string>}
  */
-export function materialsAppliedForThisRun(organisationId) {
+export function materialsAppliedForThisRun(
+  organisationId,
+  { wasteProcessingType, exceptSpec }
+) {
   return new Set(
-    applicationsThisRun(organisationId).map(({ material }) =>
-      materialOf(material)
-    )
+    applicationsThisRun(organisationId)
+      .filter(
+        (application) =>
+          application.wasteProcessingType === wasteProcessingType &&
+          (!exceptSpec || application.spec !== exceptSpec)
+      )
+      .map(({ material }) => materialOf(material))
+  )
+}
+
+/**
+ * The materials of `wasteProcessingType` that `spec` itself applied for on
+ * the organisation this run: on a retry, what its earlier attempt submitted.
+ *
+ * @param {string} organisationId
+ * @param {{wasteProcessingType: string, spec: string}} options
+ * @returns {Set<string>}
+ */
+export function ownMaterialsThisRun(
+  organisationId,
+  { wasteProcessingType, spec }
+) {
+  return new Set(
+    applicationsThisRun(organisationId)
+      .filter(
+        (application) =>
+          application.wasteProcessingType === wasteProcessingType &&
+          application.spec === spec
+      )
+      .map(({ material }) => materialOf(material))
   )
 }

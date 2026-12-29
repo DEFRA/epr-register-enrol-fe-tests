@@ -36,10 +36,11 @@ export const OVERSEAS_SITES_MATERIAL = 'plastic'
 // journey's select-overseas-sites page has accredited sites to show and
 // registered ones to add. Each spec applies for its own materials, so no spec
 // finds one another has already applied for (integration-specs.js lists who
-// uses which). Wood and fibre are laid out as paper is: accreditation-workflow
-// applies for one of them when paper is already taken, as on a retry of that
-// spec. Aluminium is in-year-changes' second material, after plastic. The
-// reprocessor ones need no sites.
+// uses which). Fibre is laid out as paper is: accreditation-workflow applies
+// for it when paper is already taken, as on a retry of that spec. Wood, which
+// tonnage-upgrade's exporter applies for, is laid out alike too. Aluminium is
+// in-year-changes' second material, after plastic. The reprocessor ones need
+// no sites.
 const OVERSEAS_SITES = [
   { material: OVERSEAS_SITES_MATERIAL, accredited: 3, registered: 2 },
   { material: 'paper', accredited: 2, registered: 1 },
