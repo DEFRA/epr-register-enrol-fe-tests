@@ -481,6 +481,43 @@ describe(`Accreditation workflow ${accreditationYear} on the run's organisation 
   }
 
   /**
+   * Case management: reopens the work item until `check` passes. The work
+   * item can show Updated a moment before the resubmitted answers reach it,
+   * so a single read can still show what was first submitted. Fails with
+   * check's last error if the answers never arrive.
+   */
+  async function untilWorkItemShows(workItemId, check, timeout = 90000) {
+    let lastError
+    let attempts = 0
+    await browser
+      .waitUntil(
+        async () => {
+          attempts++
+          if (attempts > 1) {
+            await CmWorkItemPage.open(workItemId)
+            await CmWorkItemPage.waitUntilLoaded()
+          }
+          try {
+            await check()
+            return true
+          } catch (error) {
+            lastError = error
+            return false
+          }
+        },
+        { timeout, interval: 5000 }
+      )
+      .catch(() => {
+        throw lastError
+      })
+    if (attempts > 1) {
+      reportDetails('Case management showed the update after', {
+        reads: attempts
+      })
+    }
+  }
+
+  /**
    * Case management: the two-step determination. Approving leaves the work
    * item Approved, pending contact; confirming the applicant has been
    * contacted then grants it.
@@ -672,18 +709,22 @@ describe(`Accreditation workflow ${accreditationYear} on the run's organisation 
     await reopenUpdatedWorkItem(workItemId)
     await reportStep(
       'Case management: the updated business plan and sampling plan show',
-      async () => {
-        await expect(
-          $('[data-testid="app-detail-value-business-plan"]')
-        ).toHaveText(
-          expect.stringContaining(
-            `New infrastructure — ${UPDATED_BUSINESS_PLAN[0]}% of PRN income`
+      () =>
+        untilWorkItemShows(workItemId, async () => {
+          await expect(
+            $('[data-testid="app-detail-value-business-plan"]')
+          ).toHaveText(
+            expect.stringContaining(
+              `New infrastructure — ${UPDATED_BUSINESS_PLAN[0]}% of PRN income`
+            ),
+            { wait: 2000 }
           )
-        )
-        await expect(
-          $('[data-testid="app-detail-value-sampling-inspection-plan"]')
-        ).toHaveText(expect.stringContaining(UPDATED_SAMPLING_PLAN))
-      }
+          await expect(
+            $('[data-testid="app-detail-value-sampling-inspection-plan"]')
+          ).toHaveText(expect.stringContaining(UPDATED_SAMPLING_PLAN), {
+            wait: 2000
+          })
+        })
     )
 
     await approveAndConfirmContact()
@@ -731,18 +772,20 @@ describe(`Accreditation workflow ${accreditationYear} on the run's organisation 
     await reopenUpdatedWorkItem(workItemId)
     await reportStep(
       'Case management: the overseas sites and BES evidence the query added show',
-      async () => {
-        // The site and interim site the query added, beside the ones
-        // submitted.
-        await expectOverseasSitesInCaseManagement([
-          ...submittedSiteNames,
-          QUERY_SITE.name,
-          QUERY_INTERIM_SITE.name
-        ])
-        await expect(CmWorkItemPage.besValue).toHaveText(
-          expect.stringContaining(QUERY_SITE.name)
-        )
-      }
+      () =>
+        untilWorkItemShows(workItemId, async () => {
+          // The site and interim site the query added, beside the ones
+          // submitted.
+          await expectOverseasSitesInCaseManagement([
+            ...submittedSiteNames,
+            QUERY_SITE.name,
+            QUERY_INTERIM_SITE.name
+          ])
+          await expect(CmWorkItemPage.besValue).toHaveText(
+            expect.stringContaining(QUERY_SITE.name),
+            { wait: 2000 }
+          )
+        })
     )
 
     await approveAndConfirmContact()
