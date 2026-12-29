@@ -53,7 +53,8 @@ class WithdrawOverseasSitePage extends Page {
     return $('[data-testid="withdraw-withdrawn"]')
   }
 
-  // "will stay on your registration so that you can still export to it"
+  // "will stay on your registration so that you can still record any packaging
+  // waste that you export to it"
   get staysOnRegistration() {
     return $('[data-testid="withdraw-stays"]')
   }

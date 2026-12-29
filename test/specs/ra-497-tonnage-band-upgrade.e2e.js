@@ -61,7 +61,7 @@ describe(`RA-497: upgrade tonnage band ${DOCKER_ONLY_TAG}`, () => {
   }
   const ADMIN_FEE = '£100.00'
   const ADMIN_FEE_NOTICE =
-    'There’s a £100 admin charge for tonnage band upgrades.'
+    "There's a £100 admin charge for tonnage band upgrades."
   const ASSUMED_BAND_NOTICE =
     'We do not have a tonnage band recorded for this accreditation, so we have shown it as Up to 500 tonnes. If this is wrong, contact your regulator before you continue.'
   const TONNAGE_CHANGE_REQUESTS_QUERY = `?type=${TONNAGE_UPGRADE_TYPE_ID}`
